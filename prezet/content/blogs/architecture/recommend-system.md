@@ -1,207 +1,33 @@
 ---
-title: Recommendation System Deep Dive (Ranking, ANN, Feature Store, Real-time Personalization)
-excerpt: "Handbook production-level về recommendation system: multi-stage ranking, embedding, ANN, feature store, real-time pipeline, A/B testing, failure và incident thực tế."
+title: "Recommendation: Từ baseline phổ biến đến xếp hạng cá nhân hóa"
+excerpt: "Thiết kế ô gợi ý với baseline, độ mới của feature, ngân sách độ trễ và phép thử đủ để quyết định có cần ANN."
 date: 2026-04-27
 category: architecture
 image: /prezet/img/ogimages/blogs-laravel-index.webp
-tags: [ratelimit]
+tags: [recommendation, ranking, system-design]
 ---
 
-## Glossary (Thuật ngữ nâng cao)
+Trang chủ cần chọn 10 nội dung khi người dùng chưa nhập truy vấn. Tiêu chí là nội dung phù hợp và đủ đa dạng, với độ trễ UI chấp nhận được. [Search](/blogs/architecture/search-system) trả lời một truy vấn có điều kiện lọc và ý định do người dùng thể hiện.
 
-* Candidate: tập item ban đầu
-* Ranking: sắp xếp kết quả
-* Embedding: vector biểu diễn user/item
-* ANN: Approximate Nearest Neighbor (tìm gần đúng)
-* Feature store: nơi lưu feature
-* Online learning: update realtime
-* Offline learning: training batch
+## Đặt baseline và chỉ thêm tầng khi thấy thiếu
 
-## 1. Bản chất hệ thống
+Bắt đầu bằng nội dung phổ biến theo nhóm ngôn ngữ trong bảy ngày, lọc dữ liệu người dùng không có quyền thấy. Dùng baseline cho người mới và khi feature cá nhân thiếu. Nếu tập ứng viên quá lớn mới thử retrieval theo embedding. So ANN với tìm láng giềng chính xác trên cùng vector và filter để đo độ giữ được các láng giềng top K. Đo thêm recall của ứng viên trên tập outcome đã chọn. Hai phép đo trả lời hai câu hỏi khác nhau. ANN giữ tốt láng giềng vẫn có thể bỏ sót nội dung hữu ích nếu embedding không phù hợp.
 
-> Recommendation = Multi-stage decision system
+Giả sử ô gợi ý có 120 ms. Dành trần 45 ms cho retrieval rồi tối đa 50 ms cho ranker, giữ 25 ms cho filter và phản hồi. Ranking chỉ xếp lại mục đã lấy được. Reranker có thể giới hạn các mục cùng tác giả và áp dụng điều kiện hiển thị. Candidate thiếu trước khi xếp hạng sẽ không được khôi phục bằng ranker tốt hơn.
 
-## 2. Multi-stage Architecture (Production)
+## Feature có thời điểm
 
-```
-Candidate → Pre-ranking → Ranking → Re-ranking
-```
+Lượt xem phát event sau khi nhận, còn bộ tổng hợp feature cập nhật nền. Click ở request trước có thể chưa ảnh hưởng request kế tiếp. Lưu mốc event time hoặc phiên bản, đo độ cũ và có cutoff để dùng baseline khi feature quá cũ. Khi train, dựng feature theo thông tin có tại thời điểm impression để giảm leakage. Khi serve, đối chiếu phiên bản phép biến đổi và default. Dùng một feature store vẫn cần kiểm hai điều kiện này.
 
-#### Giải thích
+| Ca lỗi | Hành vi và chủ phục hồi |
+| --- | --- |
+| Retrieval hoặc model quá deadline | Serving trả baseline còn đủ quyền hiển thị. Chủ recommender đo tỷ lệ fallback và p95 theo từng stage |
+| Event xem bài đến trùng hoặc sai thứ tự | Data owner dùng event ID ổn định và định nghĩa thứ tự/phiên bản cho feature có thể ghi đè. Giữ tuổi dữ liệu hiển thị trong metric |
+| Cache đề xuất có mục vừa bị gỡ hoặc đổi quyền | Kiểm điều kiện hiển thị tại đường trả kết quả. Chủ catalog chịu trạng thái nguồn và vô hiệu hóa cache theo policy |
+| CTR tăng nhưng tỷ lệ ẩn bài cũng tăng | Đội sản phẩm kiểm guardrail đã chốt, exposure và cỡ mẫu. Rollback phiên bản model nếu vi phạm điều kiện dừng |
 
-* Candidate: lấy ~1000 item
-* Pre-ranking: giảm còn ~100
-* Ranking: model chính
-* Re-ranking: rule business
+Dùng phân nhóm A/B ổn định theo người dùng và log impression thật. Đọc CTR kèm coverage, tỷ lệ ẩn, p95 và tỷ lệ fallback. Chi phí ANN, recall và thay đổi KPI cần đo trên dữ liệu và hành vi của sản phẩm.
 
-#### Insight
+## Khi danh sách biên tập đã đủ
 
-> Multi-stage giúp giảm latency + tăng accuracy
-
-## 3. Candidate Generation (Deep)
-
-#### 3.1 Embedding
-
-* user/item → vector
-
-#### 3.2 ANN Search
-
-* tìm item gần nhất trong vector space
-
-#### Trade-off
-
-| Type  | Ưu        | Nhược  |
-| ----- | --------- | ------ |
-| Exact | chính xác | chậm   |
-| ANN   | nhanh     | sai số |
-
-## 4. Ranking System (Deep)
-
-#### Formula
-
-```
-score = model(user, item, context)
-```
-
-#### Feature
-
-* user behavior
-* item info
-* context (time, device)
-
-#### Business Logic
-
-* boost ads
-* boost new content
-
-## 5. Feature Store (Deep Dive)
-
-#### Online Feature
-
-* dùng cho serving (low latency)
-
-#### Offline Feature
-
-* dùng training
-
-#### Problem
-
-* mismatch giữa training và serving
-
-#### Fix
-
-* shared feature store
-
-## 6. Real-time Personalization
-
-#### Flow
-
-```
-User action → Event → Update feature → Update ranking
-```
-
-#### Example
-
-* user click → update interest ngay
-
-## 7. Online vs Offline Learning
-
-| Type    | Use          |
-| ------- | ------------ |
-| Offline | train model  |
-| Online  | update nhanh |
-
-#### Hybrid
-
-* train offline + update online
-
-## 8. A/B Testing System
-
-#### Mục tiêu
-
-* test model
-
-#### Flow
-
-* user split group
-* compare CTR
-
-## 9. Metrics System
-
-* CTR (click)
-* retention
-* watch time
-* revenue
-
-## 10. Failure Matrix (Cực sâu)
-
-| Failure            | Nguyên nhân    | Hậu quả       | Fix      |
-| ------------------ | -------------- | ------------- | -------- |
-| bad model          | training lỗi   | UX kém        | rollback |
-| feature mismatch   | data sai       | sai ranking   | validate |
-| cold start         | thiếu data     | đề xuất kém   | fallback |
-| feedback loop bias | self reinforce | lệch hệ thống | explore  |
-
-## 11. Real Incident
-
-#### Case 1: CTR drop
-
-* deploy model mới
-
-→ CTR giảm mạnh
-
-#### Fix
-
-* rollback model
-
-#### Case 2: Feature lỗi
-
-* data sai → recommend sai
-
-## 12. Scaling Strategy
-
-| Level | Strategy       |
-| ----- | -------------- |
-| 1     | simple ranking |
-| 2     | cache          |
-| 3     | distributed    |
-| 4     | ML system      |
-
-## 13. Cost
-
-* compute model rất tốn
-
-#### Fix
-
-* multi-stage
-* cache result
-
-## 14. Observability
-
-* CTR
-* latency
-* error rate
-
-## 15. Code Example
-
-```php
-$items = RecommendService::get($userId);
-```
-
-## 16. Checklist Production
-
-* [ ] multi-stage ranking
-* [ ] embedding + ANN
-* [ ] feature store
-* [ ] A/B testing
-* [ ] monitoring
-
-## 17. Final Architect Insight
-
-> Recommendation system = decision engine của product
-
-Trade-off:
-
-* accuracy
-* latency
-* cost
+Catalog nhỏ hoặc ô giới thiệu khóa học ít thay đổi có thể dùng danh sách biên tập theo ngôn ngữ và kiểm quyền trước khi trả. Với lịch sử ít, baseline phổ biến theo nhóm là bước tiếp theo có chi phí thấp. Chỉ thêm model, streaming feature hoặc ANN khi đã ghi nhận thiếu sót cụ thể của baseline.

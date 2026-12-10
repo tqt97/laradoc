@@ -1,278 +1,47 @@
 ---
-title: Rate Limiting Deep Dive (Token Bucket, Sliding Window, Distributed, Redis, Lua)
-excerpt: "Handbook production-level về rate limiting: thuật toán, distributed design, Redis/Lua, failure, cost, scaling, incident."
+title: "Rate Limiting: Quota, burst và quyết định khi bộ đếm lỗi"
+excerpt: "Dùng một quota theo tài khoản để kiểm ranh giới cửa sổ, tính nguyên tử và lựa chọn khi Redis timeout hoặc failover."
 date: 2026-04-27
 category: architecture
 image: /prezet/img/ogimages/blogs-laravel-index.webp
 tags: [ratelimit]
 ---
 
-## Glossary (Thuật ngữ)
+Endpoint export nhận quota theo tài khoản. Cần định nghĩa giới hạn tuyệt đối hay mục tiêu giới hạn gần đúng khi nhiều replica cùng phục vụ. [Circuit breaker](/blogs/architecture/circuit-breaker-pattern) quyết định khi nào ngừng gọi dependency theo tín hiệu lỗi. Limiter ở đây quyết định phần tải được nhận trước khi tạo job.
 
-* Rate limiting: giới hạn số request trong 1 khoảng thời gian
-* Throttle: giảm tốc độ
-* Burst: spike ngắn hạn
-* Fixed window / Sliding window / Token bucket / Leaky bucket: thuật toán
-* QPS: request/giây
-* Key: định danh (user/ip/api_key)
-* Atomic: thao tác không bị race condition
-* Clock drift: lệch thời gian giữa node
+## Chọn điều khoản quota trước thuật toán
 
-## 1. Bản chất kỹ thuật
+Với fixed window 100 lượt/phút, 100 lượt ngay cuối phút rồi 100 lượt đầu phút sau có thể qua. Nếu yêu cầu thực là 100 lượt trong bất kỳ 60 giây nào, cần sliding window. Log chính xác giữ một entry cho mỗi lượt tính phí trong khoảng cần xét. Counter gần đúng tốn ít state hơn nhưng phải ghi rõ sai số. Token bucket với capacity 20 và refill 2 mỗi giây cho tối đa 20 lượt ngay khi đầy, sau đó hồi 2 token mỗi giây. Muốn làm mượt tốc độ xử lý, dùng hàng đợi hữu hạn và drain rate riêng.
 
-Rate limiting = **control layer** trước khi request chạm business/DB
-
-Mục tiêu:
-
-* bảo vệ hệ thống (backpressure)
-* fairness giữa user
-* cost control
-
-## 2. Decision Tree (chọn chiến lược)
-
-```
-if API public → bắt buộc rate limit
-if cần burst → token bucket
-if cần chính xác cao → sliding window
-if đơn giản → fixed window
-if multi-node → Redis + atomic
-```
-
-## 3. Thuật toán (Deep Dive)
-
-#### 3.1 Fixed Window
-
-* Đếm trong cửa sổ cố định
-* Redis:
-
-```
-INCR key
-EXPIRE key 60
-```
-
-* Fail: burst tại boundary (cuối window + đầu window)
-
-#### 3.2 Sliding Window
-
-###### 2 cách:
-
-* Log-based (ZSET timestamp)
-* Counter-based (approximate)
-
-###### Redis ZSET (chuẩn)
+Một phép kiểm fixed window minh họa dùng Redis với key gồm account, route và mốc cửa sổ. Tất cả instance dùng một quy ước thời gian đã chốt, TTL dài đủ để key không hết hạn khi cửa sổ còn được tính. Script dưới đây giả định key chuyên dụng, limit và TTL nguyên dương đã kiểm. Bộ đếm chỉ tăng khi cấp lượt.
 
 ```lua
--- add timestamp, remove old, count
-```
-
-Ưu: chính xác
-Nhược: tốn RAM/CPU
-
-#### 3.3 Token Bucket (khuyên dùng)
-
-* Có capacity + refill rate
-* Cho phép burst có kiểm soát
-
-Pseudo:
-
-```
-now = time()
-tokens = min(capacity, tokens + (now-last)*rate)
-if tokens >= 1:
-  tokens -= 1
-  allow
-else:
-  reject
-```
-
-#### 3.4 Leaky Bucket
-
-* Output rate cố định
-* Dùng khi cần làm mượt traffic (smoothing)
-
-## 4. So sánh & Khi nào FAIL
-
-| Algo    | Ưu        | Nhược          | Fail khi        |
-| ------- | --------- | -------------- | --------------- |
-| Fixed   | đơn giản  | burst          | traffic spike   |
-| Sliding | chính xác | tốn tài nguyên | QPS cao         |
-| Token   | linh hoạt | phức tạp       | config sai rate |
-| Leaky   | mượt      | không burst    | cần burst       |
-
-## 5. Distributed Design (bắt buộc production)
-
-#### Problem
-
-* nhiều instance → counter lệch
-
-#### Solution
-
-* Redis làm shared state
-* dùng atomic (INCR / Lua)
-
-#### Redis + Lua (atomic)
-
-```lua
-local key = KEYS[1]
 local limit = tonumber(ARGV[1])
 local ttl = tonumber(ARGV[2])
+local count = tonumber(redis.call('GET', KEYS[1]) or '0')
 
-local current = redis.call('INCR', key)
-if current == 1 then
-  redis.call('EXPIRE', key, ttl)
+if count >= limit then
+    return 0
 end
 
-if current > limit then
-  return 0
-else
-  return 1
+count = redis.call('INCR', KEYS[1])
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ttl)
 end
+return 1
 ```
 
-👉 đảm bảo không race condition
+Script cùng key đưa kiểm đếm và ghi thành một lượt thực thi trên Redis node đó. Đây là bước hỗ trợ tính nguyên tử khi xử lý request đồng thời. Nếu xuất có thao tác ghi, dùng khóa chống trùng của export để ngăn tạo hai job. Quy định riêng việc retry HTTP có tính thêm quota hay không.
 
-## 6. Key Design (rất quan trọng)
+| Ca kiểm | Hành vi và chủ phục hồi |
+| --- | --- |
+| Hai request tranh lượt thứ 100 | Chỉ một request nhận lượt trên cùng store khỏe. Request kia trả 429 với thời gian thử lại nếu tính được |
+| Redis timeout sau khi chạy script | Gateway có thể chưa biết lượt đã bị tính. Với quota cứng, dừng nhận và trả lỗi phụ thuộc, chẳng hạn 503. Tránh retry mù nếu cần đếm chính xác từng lượt |
+| Shared store mất hoặc failover | Đội vận hành đo sai số đếm theo topology thật. Quota mềm có thể dùng limit local tạm thời. Với 3 instance x 100 lượt, trần cụm có thể thành 300 trong cùng cửa sổ |
+| Một account thành hot key | Đội API đo tải từng key và latency store. Cùng một account gắn cùng hậu tố vẫn chỉ tới một key. Chia quota thành phần có thể giảm tranh chấp nhưng thay điều khoản fairness |
 
-```php
-$key = "rate:user:$userId:api:$endpoint";
-```
+Quota giới hạn tốc độ nhận, trong khi queue age và concurrency cap giới hạn backlog và tác vụ đang chạy. Theo dõi p95 quyết định quota, số lượt từ chối theo account/route và traffic dùng fallback. Kích thước key, TTL và topology failover cần kiểm theo workload, kể cả chính sách eviction và khả năng mất số đếm.
 
-Variants:
+## Khi bộ đếm local đã đủ
 
-* per IP
-* per user
-* per API key
-* global
-
-👉 combine để tránh abuse
-
-## 7. Multi-Dimensional Limiting
-
-| Type     | Ví dụ        |
-| -------- | ------------ |
-| per user | 100 req/min  |
-| per IP   | 1000 req/min |
-| global   | 1M req/min   |
-
-## 8. Failure Matrix
-
-| Failure        | Nguyên nhân | Hậu quả    | Fix            |
-| -------------- | ----------- | ---------- | -------------- |
-| Redis down     | infra       | mất limit  | fallback local |
-| race condition | concurrent  | vượt limit | Lua            |
-| clock drift    | multi node  | sai window | server time    |
-| hot key        | traffic lớn | bottleneck | sharding       |
-
-## 9. Hot Key & Sharding
-
-```php
-$key = "rate:$userId:" . ($userId % 10);
-```
-
-👉 distribute load
-
-## 10. Backpressure Integration
-
-Rate limit = lớp backpressure đầu tiên
-
-Flow:
-
-```
-Client → Rate limit → Queue → DB
-```
-
-## 11. Cost Estimation
-
-* 1 key ~ 50–100 bytes
-* 1M user → ~100MB RAM
-
-Ops:
-
-* Redis ~100k–1M ops/sec
-
-## 12. Scaling Strategy
-
-| Level | Solution      |
-| ----- | ------------- |
-| 1     | in-memory     |
-| 2     | Redis         |
-| 3     | Redis cluster |
-| 4     | multi-region  |
-
-## 13. Real Scenario (100k QPS)
-
-Assume:
-
-* 100k req/sec
-* limit 100 req/min/user
-
-Nếu 90% bị chặn:
-→ chỉ còn 10k QPS vào hệ thống
-
-👉 giảm 10x load
-
-## 14. Advanced Techniques
-
-#### Dynamic Rate Limit
-
-```php
-if ($user->vip) {
-    $limit = 1000;
-}
-```
-
-#### Adaptive (theo load)
-
-* CPU cao → giảm limit
-
-#### Shadow mode
-
-* log nhưng không block (test config)
-
-## 15. Production Incidents
-
-#### Case 1: Không có rate limit
-
-→ bot spam → DB sập
-
-#### Case 2: Limit quá thấp
-
-→ user thật bị block
-
-#### Case 3: Redis lag
-
-→ allow sai
-
-## 16. Laravel Implementation
-
-```php
-RateLimiter::for('api', function ($request) {
-    return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
-});
-```
-
-## 17. Security & Abuse
-
-* rotate IP
-* fake user
-
-👉 combine key + captcha + auth
-
-## 18. Final Architect Insight
-
-> Rate limiting không phải chỉ để chặn
-> → mà để **bảo vệ toàn bộ hệ thống**
-
-Trade-off:
-
-* performance
-* fairness
-* user experience
-
-## 19. Checklist Production
-
-* [ ] Redis cluster
-* [ ] Lua script atomic
-* [ ] multi-level limit
-* [ ] monitoring + alert
-* [ ] fallback khi Redis down
+Một instance hoặc hệ thống chấp nhận quota theo instance có thể dùng bộ đếm local hoặc cache đã có sẵn. Đặt bộ đếm dùng chung khi có cam kết quota toàn cụm. Trước khi chạy, tái hiện lượt cuối ở hai request đồng thời, hai lượt quanh ranh giới cửa sổ và timeout từ store.

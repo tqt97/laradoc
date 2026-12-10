@@ -1,48 +1,40 @@
 ---
-title: "Saga Pattern: Giải quyết bài toán Transaction trong Microservices"
-excerpt: Làm thế nào để đảm bảo tính nhất quán dữ liệu khi một giao dịch kéo dài qua nhiều service độc lập? Tìm hiểu về Saga Pattern, Orchestration và Choreography.
+title: "Saga đặt hàng: Giữ hàng, xác thực thanh toán và bù trừ"
+excerpt: "Theo dõi một saga qua timeout chưa rõ kết quả, callback trễ, bù trừ lặp và đối soát do từng service sở hữu."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-saga-pattern-microservices.webp
 tags: [architecture, microservices, saga-pattern, distributed-systems, transactions]
 ---
 
-Trong kiến trúc Monolith, chúng ta có thể dễ dàng dùng Database Transaction (ACID) để đảm bảo: hoặc là mọi thứ thành công, hoặc là không có gì thay đổi. Nhưng trong thế giới **Microservices**, mỗi service có Database riêng. Làm sao để "Rollback" tiền của khách hàng khi service Đơn hàng bị lỗi nhưng service Thanh toán đã trừ tiền xong?
+Checkout tạo đơn qua Orders, Inventory và Payments. Mỗi service commit trong DB riêng. Khách cần biết khi nào đơn được chấp nhận để xử lý và khi nào mới có xác nhận hoàn tất. Saga lưu tiến độ và quy tắc bù trừ cho từng lần đặt. [CQRS và Event Sourcing](/blogs/architecture/cqrs-event-sourcing) bàn về mô hình đọc/ghi và lưu lịch sử để dựng lại state. Saga giải quyết một luồng thay đổi nghiệp vụ qua nhiều chủ dữ liệu.
 
-## 1. Saga Pattern là gì?
+## Hợp đồng một lần đặt
 
-Saga là một chuỗi các giao dịch cục bộ (local transactions). Mỗi giao dịch cập nhật database trong một service và bắn ra một thông điệp (event/message) để kích hoạt giao dịch tiếp theo trong service kế tiếp.
+Giả sử hệ thống giữ hàng rồi yêu cầu authorization. Authorization giữ hạn mức ở cổng, còn capture là bước thu tiền riêng. Sau khi authorization được xác nhận, Orders yêu cầu Inventory chốt reservation thành phân bổ cho đơn. Inventory chỉ chốt nếu reservation chưa hết hạn và còn ở trạng thái giữ. Bước chốt và tác vụ hết hạn tranh cùng một chuyển trạng thái nguyên tử tại Inventory. Orders xác nhận đơn sau khi có kết quả chốt, còn capture thuộc workflow sau.
 
-## 2. Hai cách triển khai Saga
+```text
+pending -> inventory_reserved -> authorizing -> finalizing_stock -> confirmed
+pending -> cancelled                         (hết hàng)
+authorizing -> payment_unknown               (hết thời gian chờ)
+payment_unknown -> finalizing_stock           (đã authorize)
+authorizing/payment_unknown -> cancelling    (đã xác minh không thể tiếp tục)
+finalizing_stock -> cancelling                (Inventory xác nhận không chốt được)
+cancelling -> cancelled                      (xác nhận hoàn tất bù trừ cần thiết)
+```
 
-### 2.1 Choreography (Điều phối phân tán)
+Orders trả trạng thái pending, ví dụ HTTP 202 kèm URL tra cứu nếu xử lý nền. Inventory bảo vệ số lượng có thể giữ bằng thao tác ghi có điều kiện. Payment owner lưu attempt ID và tham chiếu provider. Khi authorization đến sau lúc reservation hết hạn, giải phóng giữ hàng còn tồn tại và void authorization theo contract của provider. Nếu dòng tiền đã capture, refund là thao tác khác, có vòng đời và điều kiện riêng. Nếu đã bắt đầu hủy trong lúc authorization chưa rõ, giữ `cancelling` cho đến khi xác minh không còn khoản giữ hoặc đã bù trừ. Hết retry budget chuyển quyền xử lý sang đối soát.
 
-Các service giao tiếp với nhau qua các Event. Service A làm xong -> bắn Event -> Service B nghe thấy Event đó -> làm việc của mình -> bắn Event tiếp theo.
+| Sự cố | Quyết định và chủ phục hồi |
+| --- | --- |
+| Ghi giữ hàng xong rồi publisher crash | Inventory ghi reservation và outbox trong cùng local transaction. Publisher gửi lại message cùng ID nếu crash trước khi ghi nhận publish |
+| Authorization timeout rồi webhook tới trễ | Payments đối chiếu bằng attempt ID. Nếu đã authorize và workflow còn tiếp tục, orchestrator dùng kết quả chốt từ Inventory để quyết định. Nếu workflow đang hủy, kết quả authorize đến muộn phải đi vào luồng void |
+| Lệnh chốt tồn kho timeout | Giữ `finalizing_stock`. Đọc kết quả theo mã lệnh tại Inventory trước khi xác nhận đơn hoặc bù trừ. Timeout không chứng minh reservation đã hết hạn |
+| Hai message giống nhau hoặc message cũ tới sau | Mỗi participant kiểm ID ổn định và chuyển trạng thái có điều kiện theo saga ID, bước và version. Lưu tác động và dấu đã xử lý trong cùng transaction khi cùng DB |
+| Void hoặc release thất bại | Retry lỗi tạm thời theo deadline nghiệp vụ, dùng backoff, jitter và giữ cùng khóa. Khi hết budget, đội Payments hoặc Inventory nhận mục đối soát, Orders giữ `cancelling` tới khi có kết quả |
 
-- **Ưu điểm:** Đơn giản, không có điểm nghẽn trung tâm.
-- **Nhược điểm:** Khó theo dõi luồng dữ liệu (Spaghetti flow) khi hệ thống lớn.
+Orchestration lưu máy trạng thái và tiến độ tại một chủ workflow, có thể phục hồi worker từ state bền. Choreography phù hợp hơn khi chỉ vài phản ứng ngắn và quyền sở hữu chuyển trạng thái vẫn rõ. Trong cả hai cách, trạng thái trung gian có thể được thấy. Theo dõi tuổi của `payment_unknown`, `cancelling`, outbox chưa publish và số compensation còn mở.
 
-### 2.2 Orchestration (Điều phối tập trung)
+## Khi dùng transaction cục bộ
 
-Có một service trung tâm (Orchestrator) đóng vai trò là "nhạc trưởng". Nó ra lệnh cho Service A, chờ phản hồi, rồi ra lệnh tiếp cho Service B.
-
-- **Ưu điểm:** Luồng nghiệp vụ tập trung, dễ quản lý trạng thái.
-- **Nhược điểm:** Orchestrator có thể trở thành "God Object" hoặc điểm lỗi duy nhất (SPOF).
-
-## 3. "Rollback" trong Saga: Compensating Transactions
-
-Vì không có lệnh `ROLLBACK` toàn cục, chúng ta phải viết các hàm **Bù đắp (Compensating)**. Nếu bước 3 lỗi, Orchestrator sẽ gọi ngược lại bước 2 và bước 1 để thực hiện logic đảo ngược (ví dụ: cộng lại tiền vào ví, hủy đơn hàng).
-
-## 4.Câu hỏi nhanh
-
-**Câu hỏi:** Saga Pattern giải quyết vấn đề về tính nhất quán theo mô hình nào? ACID hay BASE?
-
-**Trả lời:**
-Saga giải quyết theo mô hình **BASE** (Basically Available, Soft state, Eventual consistency). Nó chấp nhận rằng hệ thống sẽ có một khoảng thời gian dữ liệu chưa đồng nhất (Soft state) nhưng cuối cùng sẽ đạt được trạng thái nhất quán (Eventual Consistency). Nó không thể đạt được tính **Isolation (I)** của ACID vì các giao dịch khác có thể nhìn thấy dữ liệu trung gian của một Saga đang chạy.
-
-**Câu hỏi mẹo:** Làm thế nào để xử lý nếu hàm Bù đắp (Compensating Transaction) cũng bị lỗi?
-**Trả lời:** Hệ thống phải có cơ chế **Retry** vĩnh viễn cho hàm bù đắp hoặc đẩy vào **Dead Letter Queue (DLQ)** để kỹ thuật can thiệp thủ công. Hàm bù đắp bắt buộc phải có tính **Idempotent** (thực hiện nhiều lần kết quả không đổi).
-
-## 5. Kết luận
-
-Saga là một mẫu thiết kế phức tạp nhưng không thể thiếu trong hệ thống phân tán. Hãy chỉ dùng nó khi bạn thực sự cần sự tách biệt giữa các service.
+Nếu Orders và Inventory cùng chủ sở hữu và cùng DB, giữ chúng trong transaction cục bộ khi có thể. Nếu chỉ còn một cổng ngoài, bắt đầu với một bảng payment attempt, khóa idempotency và đối soát. Kiểm trực tiếp điều kiện authorize, void, refund, TTL và status lookup của provider trước khi áp dụng ca minh họa này.

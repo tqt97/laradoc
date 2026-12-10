@@ -1,239 +1,30 @@
 ---
-title: Webhook System Deep Dive (Delivery Guarantee, Idempotency, Retry Storm, Scaling)
-excerpt: "Handbook cấp production về webhook: delivery guarantee, retry, idempotency, ordering, failure, security, scaling và incident thực tế."
+title: "Webhook: Acknowledge receipt, retry và xử lý event đến trễ"
+excerpt: "Đặt hợp đồng cho HTTP callback qua ca mất ACK sau commit, event trùng, cập nhật đến sai thứ tự và replay."
 date: 2026-04-27
 category: architecture
 image: /prezet/img/ogimages/blogs-laravel-index.webp
 tags: [webhook]
 ---
 
-## Glossary (Thuật ngữ nâng cao)
+Hệ thống kho gửi `shipment.updated` sang đối tác. Bên gửi cần biết bên nhận đã lưu event hay chưa. Bên nhận cần áp dụng đúng một cập nhật nghiệp vụ dù callback cùng ID tới nhiều lần. [Notification](/blogs/architecture/notification) quyết định người dùng nào thấy thông báo và qua kênh nào.
 
-* Webhook: HTTP callback khi có event
-* Producer: hệ thống gửi
-* Consumer: hệ thống nhận
-* Delivery guarantee:
+## 2xx xác nhận điều gì?
 
-  * At-most-once: gửi tối đa 1 lần
-  * At-least-once: gửi ≥1 lần (phổ biến)
-  * Exactly-once: lý tưởng (gần như không khả thi)
-* Idempotency: xử lý nhiều lần nhưng kết quả không đổi
-* Retry storm: retry đồng loạt gây quá tải
-* Ordering: thứ tự event
+Trong ví dụ này, ACK 2xx có nghĩa receiver đã lưu event bền vào inbox. Receiver xác minh chữ ký trên raw body và timestamp theo contract của sender rồi insert với khóa unique gồm sender, scope đăng ký và event ID. Nếu insert trùng đúng payload của event đã lưu, trả cùng loại ACK. Nếu trùng ID khác payload, ghi lỗi contract và xử lý theo quy ước. Gửi ACK sau commit. Worker xử lý từ inbox độc lập với vòng đời HTTP.
 
-## 1. Bản chất hệ thống
+Nếu receiver cập nhật cùng một DB, có thể chuyển trạng thái nghiệp vụ và đánh dấu inbox đã xử lý trong cùng transaction. Nếu còn gọi hệ thống khác, dùng outbox khi cần khôi phục bước phát lệnh, và khóa chống trùng hoặc đối soát ở hệ thống đích. Một constraint ở inbox chỉ bảo vệ lần ghi nhận event. Nó không cho biết một side effect ngoài DB đã xong.
 
-> Webhook = distributed system communication
+| Ca lỗi | Hành vi và chủ phục hồi |
+| --- | --- |
+| Receiver commit rồi mất ACK | Sender có thể thử lại cùng event ID với attempt ID mới. Receiver đọc inbox và trả ACK, không tạo mục thứ hai |
+| Receiver quá tải hoặc có lỗi tạm thời | Sender giới hạn theo endpoint, retry có backoff và jitter, xét `Retry-After` theo hợp đồng. Dừng khi hết retry window và hiện mục chờ xử lý |
+| Chữ ký sai, đăng ký bị thu hồi hoặc payload không hỗ trợ | Phân loại lỗi theo contract thay vì retry mọi 4xx. Chủ tích hợp sửa cấu hình hoặc schema trước khi replay |
+| Receiver ACK rồi worker không làm xong | Receiver chịu trách nhiệm backlog, failed job và đối soát. Sender đã hoàn thành giao nhận theo ACK của ví dụ |
+| Event revision 12 đến trước 11 | Với snapshot đầy đủ, cập nhật có điều kiện theo revision và bỏ 11 khi state đã ở 12. Với phép cộng/trừ hoặc delta phụ thuộc thứ tự, phát hiện gap, đồng bộ từ API nguồn hoặc đọc lại đoạn thiếu |
 
-Không phải chỉ là HTTP request
+Retry hữu hạn nghĩa là có event hết hạn dù chưa từng được receiver lưu. Đo tuổi event chưa ACK, số attempt mỗi endpoint và tuổi event đã ACK chưa áp dụng. Giữ dedup state đủ lâu cho retry và replay đã hứa. Xác minh quy tắc chữ ký, timestamp, rotation, ordering và mã phản hồi theo từng provider. Quyền redrive thuộc chủ tích hợp và cần giữ nguyên business event ID.
 
-## 2. Delivery Guarantee (Cực quan trọng)
+## Khi polling phù hợp hơn
 
-#### Các loại
-
-| Type          | Ý nghĩa    | Thực tế   |
-| ------------- | ---------- | --------- |
-| At-most-once  | gửi 1 lần  | mất event |
-| At-least-once | gửi ≥1 lần | duplicate |
-| Exactly-once  | lý tưởng   | rất khó   |
-
-👉 Webhook thực tế = **at-least-once**
-
-#### Insight
-
-> Duplicate KHÔNG phải bug → là expected behavior
-
-## 3. Idempotency (Deep Dive)
-
-#### Level 1: Cache
-
-```php
-if (Cache::has($key)) return;
-Cache::put($key, true, 60);
-```
-
-#### Level 2: DB Unique Constraint
-
-```sql
-UNIQUE(idempotency_key)
-```
-
-#### Level 3: Business Logic
-
-```php
-if ($order->status === 'paid') return;
-```
-
-#### Insight
-
-> Idempotency phải enforce ở DB hoặc business level
-
-## 4. Retry Strategy (Deep)
-
-#### Exponential Backoff
-
-```
-1s → 5s → 10s → 30s → 60s
-```
-
-#### Retry Storm Problem
-
-###### Scenario
-
-* consumer down
-* hàng ngàn job retry cùng lúc
-
-👉 DDOS consumer
-
-#### Fix
-
-* jitter (random delay)
-* rate limit retry
-* circuit breaker
-
-## 5. Failure Matrix (Nâng cao)
-
-| Failure               | Nguyên nhân      | Hậu quả           | Fix              |
-| --------------------- | ---------------- | ----------------- | ---------------- |
-| duplicate             | retry            | data sai          | idempotency      |
-| partial success       | crash giữa chừng | data inconsistent | transaction      |
-| timeout nhưng success | network          | duplicate         | idempotency      |
-| retry storm           | mass retry       | overload          | backoff + jitter |
-
-## 6. Ordering Problem (Deep Dive)
-
-#### Problem
-
-Event A → B nhưng nhận B trước A
-
-#### Giải pháp
-
-###### 1. Versioning
-
-```php
-if ($incomingVersion < $currentVersion) return;
-```
-
-###### 2. Last-write-wins
-
-* timestamp lớn hơn thắng
-
-###### 3. Event sourcing
-
-* replay toàn bộ event
-
-## 7. Producer vs Consumer Responsibility
-
-| Role     | Responsibility           |
-| -------- | ------------------------ |
-| Producer | gửi đủ (delivery)        |
-| Consumer | xử lý đúng (correctness) |
-
-#### Insight
-
-> Producer không đảm bảo không duplicate
-> Consumer phải handle duplicate
-
-## 8. Architecture (Production)
-
-```
-Event → Queue → Worker → HTTP → Consumer
-                 ↓
-                Retry → DLQ
-```
-
-## 9. Security (Advanced)
-
-#### Signature
-
-```php
-hash_hmac('sha256', payload, secret)
-```
-
-#### Replay protection
-
-* timestamp
-* expire
-
-## 10. Scaling Strategy
-
-| Level | Strategy     |
-| ----- | ------------ |
-| 1     | sync         |
-| 2     | queue        |
-| 3     | multi worker |
-| 4     | distributed  |
-
-## 11. Observability
-
-* log request
-* tracking status
-* retry count
-
-## 12. Real Incident Simulation
-
-#### Case 1: Payment duplicate
-
-* webhook retry
-* không idempotent
-
-→ double charge
-
-#### Case 2: Retry storm
-
-* consumer down
-* retry đồng loạt
-
-→ system sập
-
-#### Case 3: Out-of-order
-
-* update sai trạng thái
-
-## 13. Advanced Patterns
-
-#### Fan-out
-
-* 1 event → nhiều consumer
-
-#### Webhook versioning
-
-* backward compatibility
-
-#### Dead Letter Queue
-
-* fail nhiều lần → manual xử lý
-
-## 14. Code Example (Laravel)
-
-```php
-class SendWebhookJob implements ShouldQueue
-{
-    public $tries = 5;
-    public $backoff = [1,5,10,30];
-
-    public function handle()
-    {
-        Http::post($this->url, $this->payload);
-    }
-}
-```
-
-## 15. Checklist Production
-
-* [ ] Queue bắt buộc
-* [ ] Retry + backoff + jitter
-* [ ] Idempotency (DB level)
-* [ ] Signature verify
-* [ ] DLQ
-* [ ] Monitoring
-
-## 16. Final Architect Insight
-
-> Webhook = hệ thống giao tiếp bất đồng bộ giữa system
-
-Trade-off:
-
-* reliability
-* latency
-* complexity
+Nếu bên nhận chịu chậm vài phút và có API đồng bộ theo cursor với lịch sử đủ dài, polling định kỳ có thể giảm trách nhiệm callback công khai và retry theo từng endpoint. Khi callback cần phản hồi gần như ngay, chốt riêng latency ACK và freshness của tác động sau ACK.

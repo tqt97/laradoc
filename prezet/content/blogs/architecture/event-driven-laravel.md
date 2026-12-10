@@ -1,42 +1,29 @@
 ---
-title: "Event-Driven trong Laravel: Decoupling hệ thống"
-excerpt: Cách sử dụng Events/Listeners và Queues để xây dựng hệ thống bất đồng bộ, chịu tải cao.
+title: "Laravel Event và Queue: Email sau commit được gửi khi nào?"
+excerpt: "Phân biệt listener đồng bộ, listener chạy qua queue và khoảng hở giữa transaction đăng ký, enqueue và gửi email."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-event-driven-laravel.webp
 tags: [laravel, event-driven, queues, architecture, decoupling]
 ---
 
-## 1. Bài toán
+Đăng ký thành công nghĩa là tài khoản và hồ sơ tối thiểu đã commit. Email chào mừng có thể tới sau. Endpoint nên trả kết quả đăng ký theo transaction thay vì biến độ sẵn sàng của dịch vụ email thành điều kiện tạo tài khoản.
 
-Khi user đăng ký, bạn cần: Gửi Email, tạo profile, sync sang CRM, thông báo cho marketing. Controller sẽ phình to nếu bạn viết hết vào đó.
+## Xác định nơi listener chạy
 
-## 2. Định nghĩa
+Listener thông thường chạy khi dispatcher gọi nó. Nếu lỗi không được bắt và listener chạy bên trong transaction hiện tại, lỗi có thể làm transaction rollback. Listener thực hiện `ShouldQueue` được đưa qua queue connection. Với driver `sync`, phần xử lý có thể vẫn chạy trong request. Với driver bất đồng bộ, cần worker đang nghe đúng connection và queue. Tách listener có thể giúp tách trách nhiệm ngay cả khi chưa cần worker.
 
-Event-Driven Architecture (EDA) tách biệt "Người gây ra sự kiện" (Event Producer) và "Người xử lý sự kiện" (Event Consumer/Listener).
+Nếu event dispatch bên trong transaction và listener cần dữ liệu đã commit, dùng `ShouldQueueAfterCommit` trên queued listener hoặc cấu hình after-commit của connection theo phiên bản Laravel. Sau commit vẫn còn khoảng hở nếu tiến trình dừng trước khi gửi job sang queue ngoài. Nếu yêu cầu phải khôi phục email bị bỏ sót, ghi một intent hoặc outbox trong cùng transaction tạo tài khoản. Worker quét lại các intent còn chờ.
 
-## 3. Cách giải quyết
+| Ca kiểm | Kết quả và chủ phục hồi |
+| --- | --- |
+| Transaction rollback | Không gửi email. Đội đăng ký kiểm không có intent đã commit và queued listener after-commit không được enqueue cho ca rollback |
+| Commit xong nhưng enqueue lỗi hoặc worker dừng | Tài khoản tồn tại. Email còn chờ. Đội ứng dụng theo dõi tuổi intent và khôi phục từ outbox nếu có yêu cầu giao lại |
+| Provider nhận, worker timeout trước khi lưu kết quả | Cùng intent ID đến lại. Một row unique chặn tạo hai intent, còn retry tái sử dụng khóa provider nếu được hỗ trợ hoặc đối soát theo tham chiếu. Nếu không xác định được, chuyển kết quả sang cần đối soát theo chính sách gửi |
+| Payload bị từ chối vĩnh viễn | Dừng retry lỗi này. Với lỗi tạm thời, giới hạn attempts và backoff; owner xử lý failed job hoặc intent hết hạn và chạy lại theo cùng ID |
 
-```php
-// Dispatch sự kiện
-event(new UserRegistered($user));
+Đặt timeout của job và thời gian queue giữ quyền xử lý theo driver, để lượt chạy mới không đến khi lượt trước vẫn làm việc bình thường. UI phân biệt đã tạo tài khoản với email đã được provider nhận. Queue lag là một khoảng trễ có thể tăng trong lúc thiếu worker. Kiểm riêng thời điểm commit, enqueue, worker bắt đầu và provider ACK.
 
-// Listener xử lý ngầm (đẩy vào queue)
-class SendWelcomeEmail implements ShouldQueue {
-    public function handle(UserRegistered $event) { ... }
-}
-```
+## Khi gọi trực tiếp dễ hiểu hơn
 
-## 4. Ứng dụng & Mẹo
-
-- **Ứng dụng:** Mọi tác vụ tốn thời gian, các luồng nghiệp vụ cần sự độc lập.
-- **Mẹo:** Dùng **Queue Monitor** hoặc **Laravel Horizon** để giám sát xem các listeners này có đang bị "kẹt" không.
-
-## 5. Câu hỏi phỏng vấn
-
-- **Q: Thế nào là "Eventual Consistency"?** Là hệ thống cam kết dữ liệu sẽ đồng nhất "sau một khoảng thời gian ngắn" chứ không phải ngay lập tức. Đây là đặc sản của kiến trúc sự kiện.
-- **Q: Khi nào KHÔNG nên dùng Event?** Khi bạn cần kết quả trả về ngay lập tức để phản hồi cho user (ví dụ: cần tính số dư để hiển thị).
-
-## 6. Kết luận
-
-Event-Driven giúp hệ thống linh hoạt (Decoupled). Nếu service gửi email chết, hệ thống đặt hàng của bạn vẫn sống khỏe mạnh.
+Các bước bắt buộc để quyết định đăng ký thành công nên nằm trong cùng application service và transaction phù hợp. Với một side effect nền duy nhất, một job có tên rõ ngay sau commit có thể dễ lần trace hơn event với nhiều listener. Chọn event khi nhiều phần của ứng dụng có lý do riêng để phản ứng. [Bài Kafka](/blogs/architecture/event-driven-kafka-concepts) giải thích hợp đồng khác, gồm giữ event log và replay độc lập.

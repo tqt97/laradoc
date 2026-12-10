@@ -1,30 +1,29 @@
 ---
-title: "API Gateway Pattern: Cổng vào cho Microservices"
-excerpt: Giải mã API Gateway, cách nó đảm nhận Authentication, Rate Limiting và Aggregation trong kiến trúc Microservices.
+title: "API Gateway và BFF: Đặt hợp đồng phản hồi ở biên hệ thống"
+excerpt: "Theo dõi một request qua gateway và BFF để chọn deadline, dữ liệu bắt buộc và phản hồi khi downstream lỗi."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-api-gateway-deep-dive.webp
 tags: [architecture, microservices, api-gateway, system-design]
 ---
 
-## 1. Vấn đề
+Trang chi tiết đơn hàng trên mobile cần trạng thái đơn và gợi ý mua thêm. Khi service gợi ý chậm, người dùng vẫn cần xem được đơn. Hợp đồng của trang phải chỉ rõ dữ liệu bắt buộc và dữ liệu có thể thiếu.
 
-Trong Microservices, client gọi trực tiếp hàng chục service con làm tăng độ phức tạp phía client (phải quản lý nhiều endpoint, handle auth ở mọi service).
+Ingress gateway sở hữu route công khai, xác thực credential và quota theo client. Mobile BFF sở hữu hình dạng phản hồi và mức suy giảm UI chấp nhận được. Orders service kiểm quyền trên từng đơn và sở hữu trạng thái nghiệp vụ. Token đã qua gateway vẫn có thể bị Orders từ chối nếu đơn thuộc tài khoản khác. [Service mesh](/blogs/architecture/api-gateway-mesh-system) quản lý chính sách mạng giữa các workload.
 
-## 2. Định nghĩa
+## Một deadline cho cả cây gọi
 
-API Gateway là Reverse Proxy đứng trước tập hợp các Microservices. Mọi traffic phải đi qua Gateway này.
+Giả sử client đợi 2.000 ms và dành 150 ms cho phần xử lý ở biên và gửi phản hồi. Fan-out có tối đa 1.850 ms, còn phải trừ thời gian đã dùng trước khi gọi. Đặt trần minh họa 900 ms cho Orders và 350 ms cho gợi ý, chạy song song sau khi xác định scope tài khoản. Nếu Orders xong ở 260 ms mà gợi ý quá 350 ms, BFF trả 200 với đơn và trạng thái gợi ý tạm thiếu. Danh sách gợi ý rỗng do truy vấn thành công mang ý nghĩa khác. Nếu cần mã vận đơn do Orders trả về để gọi tiếp, bước kế tiếp lấy deadline còn lại tại lúc bắt đầu.
 
-## 3. Vai trò chính
+| Tình huống | Hợp đồng và chủ phục hồi |
+| --- | --- |
+| Nhánh Orders quá deadline | BFF trả lỗi upstream đã quy ước, chẳng hạn 504. Đội Orders xem trace. Tín hiệu hủy chỉ dừng công việc upstream nếu handler xử lý nó |
+| Nhánh tùy chọn lỗi | BFF ghi metric phản hồi thiếu dữ liệu bên cạnh HTTP 200. Đội gợi ý theo dõi lỗi theo deadline riêng |
+| Client gửi lại lệnh tạo đơn sau timeout | Gateway chuyển tiếp khóa idempotency. Orders đối chiếu khóa và payload rồi trả trạng thái đã lưu. Chỉ retry ở một nơi, trong budget và với thao tác an toàn hoặc đã chống trùng |
+| Route sai theo revision | Đội ingress dừng rollout, rollback cấu hình và kiểm tỷ lệ lỗi theo route và revision trên các instance |
 
-- **Authentication/Authorization:** Kiểm tra token tập trung.
-- **Rate Limiting:** Chặn spam, bảo vệ service con.
-- **Aggregation:** Nhận 1 request, gọi song song 3-4 service con, gộp data trả về 1 cục (giảm round-trip cho mobile).
+Một phản hồi tổng hợp lấy dữ liệu ở nhiều thời điểm. Nếu hai trường cần cùng một invariant nghiệp vụ, lấy chúng từ service sở hữu invariant. Khi freshness ảnh hưởng quyết định của người dùng, hiển thị thời điểm nguồn cập nhật hoặc trả trạng thái chưa xác nhận.
 
-## 4. Câu hỏi nhanh
+## Khi reverse proxy đã đủ
 
-**Q: API Gateway có gây Single Point of Failure (SPOF) không?**
-**A:** Có. Giải pháp: Chạy Gateway theo cụm (cluster), deploy nhiều instance sau 1 load balancer và monitor chặt chẽ.
-
-**Q: Tại sao gọi là "BFF" (Backend For Frontend)?**
-**A:** Là một loại API Gateway chuyên biệt cho từng loại Client (Web/Mobile). BFF giúp tối ưu payload (Mobile chỉ lấy field cần thiết) thay vì dùng chung 1 Gateway lớn cho mọi platform.
+Nếu có một backend công khai và client đọc một tài nguyên mỗi lần, bắt đầu bằng reverse proxy với TLS, routing và deadline. Trước khi thêm BFF, dựng ba ca gợi ý chậm, Orders chậm và lệnh tạo đơn bị gửi lại. Đo p95 của trang, tỷ lệ thiếu nhánh và số upstream attempts trên mỗi request.

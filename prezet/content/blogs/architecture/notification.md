@@ -1,210 +1,29 @@
 ---
-title: Notification System Deep Dive (Fan-out, Delivery, Scaling, Cost, Failure)
-excerpt: "Handbook production-level về notification: fan-out strategy, delivery guarantee, distributed design, cost optimization, failure scenarios và incident thực tế."
+title: "Notification đa kênh: Ai nhận, gửi lúc nào và trạng thái nào?"
+excerpt: "Từ intent tới receipt với fan-out chia lô, kiểm opt-out trước khi gửi và retry theo hạn dùng của từng kênh."
 date: 2026-04-27
 category: architecture
 image: /prezet/img/ogimages/blogs-laravel-index.webp
 tags: [notification]
 ---
 
-## Glossary (Thuật ngữ nâng cao)
+Lịch giao hàng đổi. Người dùng cần thấy cập nhật trong ứng dụng, còn push chỉ hữu ích trước khi chuyến giao bắt đầu. Hệ thống phải chọn ai nhận, kênh nào được phép và thời điểm nào nên bỏ lần gửi. [Webhook](/blogs/architecture/webhook-system) dùng để chuyển sự kiện giữa hệ thống và xác nhận nhận dữ liệu qua HTTP. Notification chịu chính sách thông báo cho người dùng.
 
-* Fan-out: 1 event → nhiều user
-* Channel: push/email/SMS/in-app
-* Delivery guarantee: at-least-once
-* Idempotency: chống duplicate
-* Inbox: nơi lưu notification cho user
-* Outbox: nơi lưu event gửi đi
-* Digest: gom nhiều notification
+## Theo dõi một lần đổi lịch
 
-## 1. Bản chất hệ thống
+Ghi intent kèm mã thay đổi và thời điểm hết hạn. Nếu intent phải tồn tại cùng thay đổi lịch, ghi vào cùng transaction rồi mở rộng danh sách người nhận theo lô. Chọn rõ đối tượng tại thời điểm đổi lịch hay tại thời điểm xử lý lô. Ví dụ này snapshot người được gán vào chuyến khi đổi lịch, sau đó kiểm opt-out của từng kênh ngay trước khi gửi. Nếu thay đổi lựa chọn sau lúc đã gửi request tới provider, lần gửi đang bay có thể không hủy được. Ghi thời điểm kiểm để hỗ trợ điều tra.
 
-> Notification = distributed fan-out + delivery system
+Mỗi delivery có khóa duy nhất gồm intent, người nhận và kênh. In-app có thể commit bản ghi theo khóa này. Với push, phân biệt `pending`, `provider_accepted`, trạng thái chưa rõ và `expired`. Ghi `delivered` chỉ khi có tín hiệu phù hợp từ provider. Người dùng mở hoặc đọc là một mốc riêng.
 
-## 2. Fan-out Strategy (Deep Dive)
+| Ca lỗi | Hành vi và chủ phục hồi |
+| --- | --- |
+| Worker gửi, provider nhận nhưng mất ACK | Đội delivery đối chiếu theo provider reference hoặc retry cùng khóa nếu provider hỗ trợ. Nếu chưa rõ, áp dụng policy chấp nhận rủi ro gửi trùng hoặc để intent hết hạn |
+| Hai worker nhận cùng intent | Khóa unique chặn tạo hai delivery. Claim có thời hạn và chuyển trạng thái có điều kiện giúp một worker lấy lượt gửi. Nếu lease hết khi lượt gửi cũ còn chạy, vẫn cần chống trùng ở provider hoặc đối soát |
+| Push bị 429 hoặc 5xx | Giới hạn theo provider và loại luồng, tôn trọng `Retry-After` nếu có, backoff có jitter và dừng ở thời điểm hết hạn. Đội vận hành theo dõi tuổi hàng đợi và tỷ lệ hết hạn |
+| In-app đã có, push hỏng hoặc người dùng opt-out | Giữ bản ghi in-app. Kênh thay thế phải có quyền thông báo phù hợp và đủ giá trị trước hạn. Thiết bị offline không tự động là lý do gửi SMS |
 
-#### 2.1 Fan-out on write
+Fan-out on write làm đọc inbox nhẹ, đổi lại cần ghi theo người nhận. Fan-out on read hợp với bulletin chung chỉ cần hiển thị khi mở app. Nếu dùng hai cách, chốt tiêu chí theo kích thước nhóm, read rate và SLO. Giả sử có 30.000 push đến hạn trong 5 phút và provider chỉ chấp nhận 50 mỗi giây. Mức tối đa là 15.000 lượt trong khoảng đó trước retry. Thêm worker không tăng giới hạn provider. Chủ sản phẩm chọn ưu tiên, gom digest hoặc bỏ thông báo đã hết giá trị.
 
-* tạo notification cho từng user ngay khi event xảy ra
+## Khi một kênh đã đủ
 
-#### 2.2 Fan-out on read
-
-* chỉ lưu event → build khi user đọc
-
-#### 2.3 Hybrid (production)
-
-* user ít → write
-* user nhiều → read
-
-👉 giảm load write + tối ưu read
-
-## 3. Inbox / Outbox Pattern
-
-#### Outbox
-
-```php
-save event → outbox table → queue
-```
-
-#### Inbox
-
-```php
-user_notifications table
-```
-
-#### Insight
-
-> đảm bảo không mất event + retry dễ
-
-## 4. Delivery Guarantee
-
-* at-least-once → duplicate có thể xảy ra
-
-#### Fix
-
-* idempotency key
-* DB constraint
-
-## 5. Multi-Channel Design
-
-| Channel | Cost  | Use          |
-| ------- | ----- | ------------ |
-| Push    | thấp  | realtime     |
-| Email   | trung | nội dung dài |
-| SMS     | cao   | critical     |
-
-## 6. Preference System (Deep)
-
-* per user
-* per notification type
-
-```php
-if (!$user->wants('marketing_email')) return;
-```
-
-## 7. Queue & Backpressure
-
-#### Queue per channel
-
-```
-push_queue
-email_queue
-sms_queue
-```
-
-#### Backpressure
-
-* limit send rate
-* tránh overload provider
-
-## 8. Rate Limiting
-
-* per user
-* global
-
-## 9. Idempotency (Deep)
-
-#### Level 1
-
-* cache key
-
-#### Level 2
-
-* DB unique
-
-## 10. Failure Matrix (Nâng cao)
-
-| Failure        | Nguyên nhân     | Hậu quả     | Fix              |
-| -------------- | --------------- | ----------- | ---------------- |
-| duplicate      | retry           | spam        | idempotent       |
-| delay          | queue backlog   | chậm        | scale worker     |
-| provider fail  | FCM/email down  | mất message | retry + fallback |
-| device offline | user không nhận | retry       | store + resend   |
-
-## 11. Cost Optimization
-
-#### Problem
-
-* SMS rất đắt
-
-#### Solution
-
-* ưu tiên push
-* fallback email
-* SMS chỉ critical
-
-#### Digest
-
-* gom nhiều notification
-
-## 12. Scaling Strategy
-
-| Level | Strategy          |
-| ----- | ----------------- |
-| 1     | sync              |
-| 2     | queue             |
-| 3     | multi worker      |
-| 4     | shard theo userId |
-
-## 13. Viral Scenario (1M fan-out)
-
-#### Problem
-
-* 1 event → 1M user
-
-#### Solution
-
-* hybrid fan-out
-* batch processing
-* rate limit
-
-## 14. Distributed Design
-
-* shard theo userId
-* worker scaling
-* provider failover
-
-## 15. Observability
-
-* delivery rate
-* open rate
-* failure rate
-
-## 16. Production Incidents
-
-#### Case 1: Spam notification
-
-* retry + không limit
-
-#### Case 2: Queue backlog
-
-* worker thiếu
-
-#### Case 3: Provider down
-
-* mất notification
-
-## 17. Code Example
-
-```php
-SendNotificationJob::dispatch($userId);
-```
-
-## 18. Checklist Production
-
-* [ ] hybrid fan-out
-* [ ] inbox/outbox
-* [ ] idempotency
-* [ ] rate limit
-* [ ] retry + fallback
-* [ ] monitoring
-
-## 19. Final Architect Insight
-
-> Notification = hệ thống phức tạp nhất vì combine nhiều system
-
-Trade-off:
-
-* latency
-* cost
-* user experience
+Luồng ít người nhận chỉ cần in-app có thể ghi thẳng bản ghi với khóa unique. Email giao dịch nhỏ có thể dùng một queue với failed-job workflow. Trước khi thêm đa kênh, đối chiếu quota, nghĩa của receipt và hỗ trợ idempotency của provider thật.

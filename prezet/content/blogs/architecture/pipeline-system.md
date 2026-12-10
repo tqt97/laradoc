@@ -1,230 +1,38 @@
 ---
-title: Analytics Pipeline Deep Dive (Kafka, Exactly-once, Streaming, Windowing, Scaling)
-excerpt: "Handbook cấp production về analytics pipeline: Kafka internals, stream processing, consistency, schema evolution, failure và incident thực tế."
+title: "Analytics Pipeline: Event trễ, checkpoint và kết quả có thể sửa"
+excerpt: "Dùng một cửa sổ doanh thu để kiểm duplicate, dữ liệu đến trễ và worker crash giữa ghi sink với commit offset."
 date: 2026-04-27
 category: architecture
 image: /prezet/img/ogimages/blogs-laravel-index.webp
 tags: [pipeline]
 ---
 
-## Glossary (Thuật ngữ nâng cao)
+Bảng điều khiển hiển thị doanh thu theo phút. Đội nghiệp vụ muốn xem sớm và chấp nhận số liệu thay đổi đến một mốc công bố. Chủ hệ thống phải ghi rõ lúc nào cột doanh thu còn tạm thời và khi nào chỉ sửa qua backfill. [Bài Kafka](/blogs/architecture/event-driven-kafka-concepts) giải thích log và tiến độ của từng nhóm đọc.
 
-* Event: hành động (click, view)
-* Partition: phân vùng dữ liệu
-* Offset: vị trí đọc
-* Broker: node Kafka
-* Leader/Follower: node chính/phụ
-* ISR (In-sync replica): replica đồng bộ
-* Watermark: mốc thời gian xử lý event
-* Window: khoảng thời gian tính toán
+## Fixture cho một phút doanh thu
 
-## 1. Bản chất hệ thống
+Chọn cửa sổ event time `[10:00, 10:01)`. Giả định engine phát bản tạm thời khi watermark tới cuối cửa sổ và giữ state cập nhật đến watermark 10:03. Watermark là mốc do pipeline suy ra theo nguồn và cấu hình. Một partition đứng có thể làm chậm tiến độ tùy engine. Số thời gian dưới đây là policy minh họa, không phải mặc định của sản phẩm.
 
-> Analytics pipeline = hệ thống xử lý dữ liệu sự kiện ở scale lớn
+| Đầu vào | Kỳ vọng |
+| --- | --- |
+| Event A lúc 10:00:05, số tiền 30. Event B lúc 10:00:40, số tiền 70 | Bản tạm thời 100 khi watermark tới 10:01 |
+| A được đọc lại sau khi sink đã ghi | Tổng vẫn 100 với cùng event ID |
+| C lúc 10:00:58, số tiền 25, đến khi watermark 10:02 | Cập nhật cùng khóa cửa sổ lên 125 |
+| D lúc 10:00:59 đến khi watermark đã qua 10:03 | Giữ kết quả realtime. Lưu D vào luồng đối soát, chỉnh qua backfill nếu hợp đồng cho phép |
 
-## 2. Kafka Internals (Cực kỳ quan trọng)
+Chọn một DB sink cho fixture. Trong một transaction, insert event ID có unique constraint và chỉ cộng vào aggregate nếu insert thực sự tạo hàng. Commit offset sau transaction, theo tiến độ liên tục của partition. Crash giữa hai commit khiến event đọc lại, nhưng tổng không tăng lần hai. Nếu state đã hết hạn, luồng replay/backfill cần chỗ giữ khóa hoặc dựng kết quả riêng và thay theo phiên bản. Với sink không có transaction, cần cơ chế ghi idempotent phù hợp với dạng dữ liệu và kiểm nguy cơ retry ghi đè revision mới.
 
-#### 2.1 Partition
+## Failure matrix và quyền khôi phục
 
-* chia topic thành nhiều phần
+| Sự cố | Hành vi và chủ phục hồi |
+| --- | --- |
+| Sink timeout, chưa rõ đã commit | Worker đọc lại cùng event ID sau backoff có giới hạn. Data owner kiểm sink và trạng thái checkpoint trước khi reset offset |
+| Một partition chậm, dashboard vẫn trả 200 | Data owner theo dõi tuổi dữ liệu và watermark theo nguồn, ghi freshness lên bảng. Giới hạn đệm hoặc tạm dừng nhận thêm khi sink nghẽn |
+| Schema lạ hoặc thiếu dữ liệu | Cách ly event theo policy, có log nguồn/offset và cảnh báo về số liệu thiếu. Data owner đổi parser hoặc backfill. Không công bố số cuối như thể dữ liệu đã đủ |
+| Replay lớn tranh tài nguyên live | Chạy ở luồng tách biệt, giới hạn tốc độ, so tổng và phiên bản kết quả trước khi thay bản đang phục vụ |
 
-👉 giúp:
+Đưa exactly-once vào hợp đồng chỉ khi chỉ rõ ranh giới từ đọc nguồn, checkpoint tới sink, phạm vi failover và thời gian giữ khóa. Partition có thể tăng độ song song trong một group. Tăng group tạo kết quả độc lập. Khi sizing, đo skew, tốc độ ghi sink, kích thước state theo số cửa sổ và thời gian checkpoint/replay. Các số throughput cần chạy trên workload đã mô tả.
 
-* scale
-* parallel processing
+## Khi batch định kỳ đáp ứng được
 
-#### 2.2 Replication
-
-* mỗi partition có nhiều replica
-
-👉 tránh mất data
-
-#### 2.3 Leader / Follower
-
-* leader xử lý read/write
-* follower sync data
-
-#### 2.4 ISR
-
-* danh sách replica đang sync tốt
-
-👉 nếu leader chết → ISR bầu leader mới
-
-#### Insight
-
-> Partition quyết định scale
-> Replication quyết định durability
-
-## 3. Exactly-once vs At-least-once (Deep Dive)
-
-#### Reality
-
-* exactly-once gần như không tồn tại
-
-#### Simulation
-
-###### Step 1: Idempotency
-
-```php
-if (processed(event_id)) return;
-```
-
-###### Step 2: Deduplication
-
-* lưu processed event
-
-#### Insight
-
-> Exactly-once = at-least-once + idempotency
-
-## 4. Partitioning & Ordering
-
-#### Problem
-
-* event có thể out-of-order
-
-#### Solution
-
-* key-based partition
-
-```php
-partition_key = user_id
-```
-
-👉 đảm bảo order theo user
-
-#### Trade-off
-
-* mất global ordering
-
-## 5. Stream Processing Deep Dive
-
-#### 5.1 Windowing
-
-| Type     | Mô tả         |
-| -------- | ------------- |
-| Tumbling | không overlap |
-| Sliding  | overlap       |
-
-#### 5.2 Watermark
-
-* xử lý event trễ
-
-#### 5.3 Late Event
-
-* event đến muộn
-
-👉 cần logic handle
-
-## 6. Schema Evolution
-
-#### Problem
-
-* event thay đổi format
-
-#### Solution
-
-* versioning
-
-```json
-{
-  "version": 2
-}
-```
-
-#### Backward Compatibility
-
-* field mới optional
-
-## 7. Failure Matrix (Cực sâu)
-
-| Failure    | Nguyên nhân   | Hậu quả   | Fix          |
-| ---------- | ------------- | --------- | ------------ |
-| data loss  | broker chết   | mất event | replication  |
-| duplicate  | retry         | sai số    | idempotent   |
-| lag        | consumer chậm | delay     | scale        |
-| corruption | disk lỗi      | sai data  | checksum     |
-| offset sai | commit lỗi    | skip data | manual reset |
-
-## 8. Backpressure
-
-#### Problem
-
-* consumer chậm
-
-#### Fix
-
-* scale consumer
-* pause partition
-
-## 9. Cost & Storage
-
-#### Estimate
-
-* data lớn (TB/PB)
-
-#### Storage
-
-* SSD → nhanh
-* HDD → rẻ
-
-## 10. Real Scenario (1M events/sec)
-
-#### Problem
-
-* throughput cực cao
-
-#### Solution
-
-* nhiều partition
-* nhiều consumer group
-
-## 11. Production Incidents
-
-#### Case 1: Data loss
-
-* replication thấp
-
-#### Case 2: Consumer lag
-
-* backlog tăng
-
-#### Case 3: Data corruption
-
-* disk lỗi
-
-#### Case 4: Partition skew
-
-* 1 partition quá tải
-
-## 12. Advanced Patterns
-
-#### ETL
-
-* extract → transform → load
-
-#### Aggregation
-
-* count, sum
-
-#### Real-time dashboard
-
-* stream processing
-
-## 13. Checklist Production
-
-* [ ] Kafka cluster
-* [ ] partition strategy
-* [ ] idempotency
-* [ ] schema versioning
-* [ ] monitoring lag
-
-## 14. Final Architect Insight
-
-> Analytics pipeline = backbone của data system
-
-Trade-off:
-
-* latency
-* accuracy
-* cost
+Nếu báo cáo chịu được chậm vài phút và DB chứa lịch sử đầy đủ, một job tính lại mỗi cửa sổ theo khóa cố định có thể dễ kiểm và vận hành hơn streaming. Chọn streaming khi freshness ngắn có giá trị đủ lớn để duy trì state, watermark, replay và luồng hiệu chỉnh.

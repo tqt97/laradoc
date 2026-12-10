@@ -1,28 +1,29 @@
 ---
-title: "Event-Driven Architecture với Kafka: Hệ thần kinh của Microservices"
-excerpt: Hiểu cách Kafka hoạt động như một backbone cho hệ thống event-driven, cơ chế Partitioning, Consumer Groups và đảm bảo tính nhất quán.
+title: "Kafka: Consumer group, thứ tự và cách đọc lại event"
+excerpt: "Theo dõi hai consumer group và ca crash sau khi ghi dữ liệu để xác định phạm vi ordering, replay và xử lý trùng."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-event-driven-kafka-concepts.webp
 tags: [architecture, kafka, event-driven, messaging, microservices]
 ---
 
-Trong hệ thống Microservices, nếu các service gọi nhau trực tiếp qua HTTP, bạn sẽ tạo ra một mạng lưới phụ thuộc chằng chịt. **Event-Driven Architecture** với **Kafka** là cách để gỡ rối.
+Đơn hàng đã xác nhận cần đi tới nhóm đồng bộ kho và nhóm phân tích doanh thu. Hai nhóm có tiến độ riêng và nhóm phân tích cần đọc lại dữ liệu sau khi sửa công thức. Đây là nhu cầu giữ log có thể đọc lại. Một listener Laravel có thể xử lý side effect của ứng dụng mà không cần lưu log dùng chung. [Laravel Event và Queue](/blogs/architecture/event-driven-laravel)
 
-## 1. Bản chất
+## Đơn vị lưu, đọc và khôi phục
 
-Kafka là một Log-based Message Broker. Thay vì xóa tin nhắn khi đã gửi, nó lưu tất cả vào "Commit Log" và cho phép các Consumer đọc lại bất cứ lúc nào.
+Topic chia thành partition. Offset là vị trí trong một partition. Hai group giữ checkpoint độc lập. Trong một group, phân công partition chia việc giữa các consumer. Nếu group có 4 partition và 6 consumer theo cách phân công thông thường, tối đa 4 consumer có partition của topic đó. Thêm group tạo một lượt đọc độc lập.
 
-## 2. Các thành phần quan trọng
+Dùng order ID làm key nếu cần đọc các event của một đơn theo log order. Điều kiện là producer dùng cách phân partition nhất quán và các record nằm cùng partition. Khi đổi số partition hoặc partitioner, kiểm lại mapping, kể cả luồng đang chạy. Log order không sửa được thứ tự mà producer tạo sai, và không tạo ordering giữa hai partition. Đọc lại chỉ trong phạm vi record còn được giữ theo retention, compaction và cấu hình topic.
 
-- **Topics:** Danh mục tin nhắn.
-- **Partitions:** Cách chia nhỏ Topic để scale ngang.
-- **Consumer Groups:** Giúp nhiều worker cùng xử lý 1 topic mà không bị trùng lặp.
+| Trace trên partition P0 | Tác động |
+| --- | --- |
+| Group kho ghi tác động của offset 41 vào DB, rồi crash trước khi commit checkpoint | Worker thay thế có thể đọc lại 41. Trong cùng transaction DB, ghi event ID vào bảng đã xử lý và cập nhật kho để tránh áp dụng hai lần |
+| Group phân tích commit offset 42, vị trí sẽ đọc tiếp | Group kho vẫn khôi phục theo checkpoint của mình |
+| Ghi broker timeout hoặc mất ACK | Producer có thể chưa biết record đã được lưu chưa. Dùng retry có giới hạn theo cấu hình và event ID ổn định để consumer xử lý lại an toàn |
+| Payload hỏng chặn tiến độ hoặc replay đã qua retention | Consumer owner cách ly event và ghi lý do trước khi bỏ qua nếu hợp đồng cho phép. Nếu thiếu đoạn log, phục hồi từ nguồn dữ liệu có thẩm quyền rồi đối soát |
 
-## 3. Quizz phỏng vấn
+API có thể xác nhận đơn ở DB trước khi hai group cập nhật view của chúng. Hiển thị trạng thái theo nguồn phù hợp và đo tuổi event chưa xử lý, bên cạnh offset lag. Commit checkpoint sau khi DB commit có thể gây redelivery. Commit trước có thể bỏ mất tác động nếu worker crash. Kafka transactions có phạm vi nhất định với các bước Kafka được cấu hình phù hợp. Ghi DB ngoài Kafka cần contract riêng. Chi tiết durability và replay phụ thuộc broker, producer và consumer đã triển khai. [Kafka documentation](https://kafka.apache.org/documentation/#semantics)
 
-**Câu hỏi:** Làm sao Kafka đảm bảo thứ tự tin nhắn?
-**Trả lời:** Kafka chỉ đảm bảo thứ tự trong cùng **một Partition**. Các Producer cần sử dụng cùng một `Key` để đảm bảo các tin nhắn liên quan (ví dụ: các sự kiện của cùng 1 Order) luôn rơi vào cùng 1 Partition.
+## Khi một queue giao việc đã đủ
 
-**Câu hỏi mẹo:** Phân biệt RabbitMQ và Kafka?
-**Trả lời:** RabbitMQ giống như một "bưu điện" chuyển phát nhanh (xử lý xong là xóa), phù hợp cho tác vụ đơn lẻ. Kafka giống như "băng ghi âm" lưu trữ (dữ liệu có thể replay), phù hợp cho hệ thống cần audit hoặc processing luồng dữ liệu khổng lồ.
+Nếu chỉ cần một worker gửi biên nhận và đội có thể phục hồi từ DB, một queue có retry và failed-job workflow thường đủ. Dùng Kafka khi nhiều nhóm thực sự cần tiến độ độc lập và đọc lại dữ liệu còn giữ. [Analytics pipeline](/blogs/architecture/pipeline-system) đi tiếp tới cửa sổ thời gian và tính đúng của kết quả.
