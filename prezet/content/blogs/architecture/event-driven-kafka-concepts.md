@@ -15,6 +15,8 @@ Topic chia thành partition. Offset là vị trí trong một partition. Hai gro
 
 Dùng order ID làm key nếu cần đọc các event của một đơn theo log order. Điều kiện là producer dùng cách phân partition nhất quán và các record nằm cùng partition. Khi đổi số partition hoặc partitioner, kiểm lại mapping, kể cả luồng đang chạy. Log order không sửa được thứ tự mà producer tạo sai, và không tạo ordering giữa hai partition. Đọc lại chỉ trong phạm vi record còn được giữ theo retention, compaction và cấu hình topic.
 
+Trace đọc offset bên dưới giả định event đã vào Kafka. Phía ghi có một khoảng hở trước thời điểm đó. Orders có thể commit trạng thái xác nhận rồi dừng trước khi publish. Khi cần phục hồi, ghi outbox với event ID ổn định trong cùng transaction, rồi dùng relay hoặc CDC đọc thay đổi đã commit để publish. Sau ACK từ broker mới tiến checkpoint của relay hoặc connector theo hợp đồng. Nếu đã publish nhưng checkpoint chưa được lưu, event có thể tới lại với cùng ID.
+
 | Trace trên partition P0 | Tác động |
 | --- | --- |
 | Group kho ghi tác động của offset 41 vào DB, rồi crash trước khi commit checkpoint | Worker thay thế có thể đọc lại 41. Trong cùng transaction DB, ghi event ID vào bảng đã xử lý và cập nhật kho để tránh áp dụng hai lần |

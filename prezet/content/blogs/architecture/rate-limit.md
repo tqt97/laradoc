@@ -37,10 +37,14 @@ Script cùng key đưa kiểm đếm và ghi thành một lượt thực thi tr�
 | --- | --- |
 | Hai request tranh lượt thứ 100 | Chỉ một request nhận lượt trên cùng store khỏe. Request kia trả 429 với thời gian thử lại nếu tính được |
 | Redis timeout sau khi chạy script | Gateway có thể chưa biết lượt đã bị tính. Với quota cứng, dừng nhận và trả lỗi phụ thuộc, chẳng hạn 503. Tránh retry mù nếu cần đếm chính xác từng lượt |
-| Shared store mất hoặc failover | Đội vận hành đo sai số đếm theo topology thật. Quota mềm có thể dùng limit local tạm thời. Với 3 instance x 100 lượt, trần cụm có thể thành 300 trong cùng cửa sổ |
+| Shared store mất hoặc failover | Quota mềm có thể chuyển sang bộ đếm local trong phạm vi sai số đã chấp nhận. Quota cứng đóng admission cho key bị ảnh hưởng nếu chưa xác định được số lượt đã cấp |
 | Một account thành hot key | Đội API đo tải từng key và latency store. Cùng một account gắn cùng hậu tố vẫn chỉ tới một key. Chia quota thành phần có thể giảm tranh chấp nhưng thay điều khoản fairness |
 
-Quota giới hạn tốc độ nhận, trong khi queue age và concurrency cap giới hạn backlog và tác vụ đang chạy. Theo dõi p95 quyết định quota, số lượt từ chối theo account/route và traffic dùng fallback. Kích thước key, TTL và topology failover cần kiểm theo workload, kể cả chính sách eviction và khả năng mất số đếm.
+**Quota mềm.** Giả sử shared counter đã cấp 100 lượt trong phút hiện tại rồi ngừng cấp. Ba instance đều bắt đầu bộ đếm local ở 0 và mỗi instance có thể cấp thêm 100 lượt trong phần còn lại của phút. Tối đa có 400 lượt trong cùng cửa sổ, gồm 100 lượt đã cấp và 300 lượt fallback. Con số này giả định đúng ba instance cấp lượt xuyên suốt fallback, bộ đếm local giữ nguyên đến hết cửa sổ và shared store không cấp song song. Restart làm reset counter, autoscaling hoặc hai phía cùng cấp có thể đẩy tổng lên cao hơn.
+
+**Quota cứng.** Đóng admission cho cửa sổ bị ảnh hưởng và ngăn nguồn cũ tiếp tục cấp lượt. Mở lại trong cùng cửa sổ chỉ khi khôi phục được số lượt đã cấp hoặc một cận trên đáng tin cậy, gồm các lượt có thể đã được tính trước khi mất ACK. Khởi tạo store mới theo số đã đối soát rồi chỉ cấp phần còn lại. Nếu số cũ vẫn chưa xác định được, coi cửa sổ hiện tại đã hết quota. Mở ở cửa sổ mới khi mốc thời gian dùng chung đã chuyển và chỉ một nguồn có quyền cấp lượt cho cửa sổ đó.
+
+Quota giới hạn tốc độ nhận. Concurrency cap giới hạn số job đang chạy. Queue age cho biết job đang chờ bao lâu. Để chặn backlog tăng vô hạn, đặt trần số job đang chờ và kiểm tra sức chứa ngay tại bước enqueue. Khi queue đầy, endpoint có thể từ chối tạm thời với 503 và thời điểm thử lại theo hợp đồng. Theo dõi p95 quyết định quota, số lần từ chối, độ tuổi job và traffic dùng fallback. Kiểm TTL, eviction và failover theo topology thật.
 
 ## Khi bộ đếm local đã đủ
 

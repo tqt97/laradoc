@@ -7,18 +7,22 @@ image: /prezet/img/ogimages/blogs-architecture-event-driven-laravel.webp
 tags: [laravel, event-driven, queues, architecture, decoupling]
 ---
 
-Đăng ký thành công nghĩa là tài khoản và hồ sơ tối thiểu đã commit. Email chào mừng có thể tới sau. Endpoint nên trả kết quả đăng ký theo transaction thay vì biến độ sẵn sàng của dịch vụ email thành điều kiện tạo tài khoản.
+Tài khoản và hồ sơ tối thiểu có thể đã commit trước khi endpoint gửi phản hồi. Trạng thái email có vòng đời riêng. Hợp đồng HTTP phụ thuộc cách ứng dụng nối bước tạo tài khoản và bước đưa email vào queue.
 
 ## Xác định nơi listener chạy
 
 Listener thông thường chạy khi dispatcher gọi nó. Nếu lỗi không được bắt và listener chạy bên trong transaction hiện tại, lỗi có thể làm transaction rollback. Listener thực hiện `ShouldQueue` được đưa qua queue connection. Với driver `sync`, phần xử lý có thể vẫn chạy trong request. Với driver bất đồng bộ, cần worker đang nghe đúng connection và queue. Tách listener có thể giúp tách trách nhiệm ngay cả khi chưa cần worker.
 
-Nếu event dispatch bên trong transaction và listener cần dữ liệu đã commit, dùng `ShouldQueueAfterCommit` trên queued listener hoặc cấu hình after-commit của connection theo phiên bản Laravel. Sau commit vẫn còn khoảng hở nếu tiến trình dừng trước khi gửi job sang queue ngoài. Nếu yêu cầu phải khôi phục email bị bỏ sót, ghi một intent hoặc outbox trong cùng transaction tạo tài khoản. Worker quét lại các intent còn chờ.
+Nếu event dispatch bên trong transaction và listener cần dữ liệu đã commit, dùng `ShouldQueueAfterCommit` trên queued listener hoặc cấu hình after-commit của connection theo phiên bản Laravel. Với queue ngoài, sau commit vẫn có khoảng hở trước khi job được lưu. Có hai cách tổ chức với hai hợp đồng HTTP khác nhau.
+
+- **A. Enqueue trực tiếp sau commit.** Nếu enqueue ném exception và exception thoát ra controller, người dùng có thể nhận HTTP 500 dù tài khoản đã tồn tại. Retry đăng ký dùng cùng khóa idempotency đã lưu trong transaction tạo tài khoản. Cùng khóa và cùng dữ liệu lấy lại kết quả của lần tạo trước, còn cùng khóa với dữ liệu khác bị từ chối. Việc trả lại kết quả tài khoản không tự khôi phục email chưa enqueue. Khi cần khôi phục có hệ thống, dùng intent bền như cách B.
+- **B. Lưu intent cùng transaction.** Ghi tài khoản và intent gửi email trong cùng transaction. Endpoint có thể trả 201 với `email_status: pending` sau commit vì request không phụ thuộc vào publish. Relay độc lập quét lại intent chưa publish, thử lại có backoff và cảnh báo khi intent quá hạn. Chỉ đánh dấu đã publish sau ACK của queue. Nếu mất ACK hoặc relay dừng sau ACK, lượt publish tiếp dùng cùng intent ID để worker nhận ra bản trùng.
 
 | Ca kiểm | Kết quả và chủ phục hồi |
 | --- | --- |
 | Transaction rollback | Không gửi email. Đội đăng ký kiểm không có intent đã commit và queued listener after-commit không được enqueue cho ca rollback |
-| Commit xong nhưng enqueue lỗi hoặc worker dừng | Tài khoản tồn tại. Email còn chờ. Đội ứng dụng theo dõi tuổi intent và khôi phục từ outbox nếu có yêu cầu giao lại |
+| A: enqueue trực tiếp ném exception sau commit | HTTP có thể là 500. Tài khoản còn trong DB. Đội đăng ký kiểm retry cùng khóa trả về đúng tài khoản và không tạo hàng thứ hai |
+| B: relay không publish được intent đã commit | HTTP 201 với email còn pending theo hợp đồng B. Đội vận hành queue theo dõi tuổi intent và relay thử lại từ bản đã lưu |
 | Provider nhận, worker timeout trước khi lưu kết quả | Cùng intent ID đến lại. Một row unique chặn tạo hai intent, còn retry tái sử dụng khóa provider nếu được hỗ trợ hoặc đối soát theo tham chiếu. Nếu không xác định được, chuyển kết quả sang cần đối soát theo chính sách gửi |
 | Payload bị từ chối vĩnh viễn | Dừng retry lỗi này. Với lỗi tạm thời, giới hạn attempts và backoff; owner xử lý failed job hoặc intent hết hạn và chạy lại theo cùng ID |
 
