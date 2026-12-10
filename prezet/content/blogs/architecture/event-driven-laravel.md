@@ -18,11 +18,14 @@ Nếu event dispatch bên trong transaction và listener cần dữ liệu đã 
 - **A. Enqueue trực tiếp sau commit.** Nếu enqueue ném exception và exception thoát ra controller, người dùng có thể nhận HTTP 500 dù tài khoản đã tồn tại. Retry đăng ký dùng cùng khóa idempotency đã lưu trong transaction tạo tài khoản. Cùng khóa và cùng dữ liệu lấy lại kết quả của lần tạo trước, còn cùng khóa với dữ liệu khác bị từ chối. Việc trả lại kết quả tài khoản không tự khôi phục email chưa enqueue. Khi cần khôi phục có hệ thống, dùng intent bền như cách B.
 - **B. Lưu intent cùng transaction.** Ghi tài khoản và intent gửi email trong cùng transaction. Endpoint có thể trả 201 với `email_status: pending` sau commit vì request không phụ thuộc vào publish. Relay độc lập quét lại intent chưa publish, thử lại có backoff và cảnh báo khi intent quá hạn. Chỉ đánh dấu đã publish sau ACK của queue. Nếu mất ACK hoặc relay dừng sau ACK, lượt publish tiếp dùng cùng intent ID để worker nhận ra bản trùng.
 
+Với cách B, form giữ nguyên khóa đăng ký cho lần gửi lại. API dùng khóa idempotency trong phạm vi cùng client và thao tác đăng ký. Trong transaction đầu tiên, lưu bản ghi khóa duy nhất cùng dấu vân tay của request đã chuẩn hóa, ID tài khoản, ID intent và phản hồi đã chọn. Nếu nhận lại cùng khóa và cùng dữ liệu, trả lại nguyên HTTP 201 cùng `account_id`, `intent_id` và `email_status: pending` của lần đầu, kể cả khi relay đã tiến triển. Client tra trạng thái hiện tại qua đường đọc trạng thái riêng. Cùng khóa với dữ liệu khác trả HTTP 409. Nếu hai request tranh cùng khóa, chỉ transaction giữ được khóa thực hiện ghi. Request còn lại đọc lại kết quả đã commit của khóa đó. Trả lại phản hồi cũ không tạo thêm tài khoản, intent hay lượt publish.
+
 | Ca kiểm | Kết quả và chủ phục hồi |
 | --- | --- |
 | Transaction rollback | Không gửi email. Đội đăng ký kiểm không có intent đã commit và queued listener after-commit không được enqueue cho ca rollback |
 | A: enqueue trực tiếp ném exception sau commit | HTTP có thể là 500. Tài khoản còn trong DB. Đội đăng ký kiểm retry cùng khóa trả về đúng tài khoản và không tạo hàng thứ hai |
 | B: relay không publish được intent đã commit | HTTP 201 với email còn pending theo hợp đồng B. Đội vận hành queue theo dõi tuổi intent và relay thử lại từ bản đã lưu |
+| B: gửi form hai lần với cùng khóa và cùng dữ liệu | Cả hai phản hồi đều là 201 pending với cùng account ID và intent ID. Đội đăng ký kiểm DB có đúng một tài khoản và một intent |
 | Provider nhận, worker timeout trước khi lưu kết quả | Cùng intent ID đến lại. Một row unique chặn tạo hai intent, còn retry tái sử dụng khóa provider nếu được hỗ trợ hoặc đối soát theo tham chiếu. Nếu không xác định được, chuyển kết quả sang cần đối soát theo chính sách gửi |
 | Payload bị từ chối vĩnh viễn | Dừng retry lỗi này. Với lỗi tạm thời, giới hạn attempts và backoff; owner xử lý failed job hoặc intent hết hạn và chạy lại theo cùng ID |
 
