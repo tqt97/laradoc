@@ -1,50 +1,43 @@
 ---
-title: "Clean Architecture: Xây dựng hệ thống Laravel 'bất tử' trước thời gian"
-excerpt: Tìm hiểu về Clean Architecture, cách tách biệt Business Logic khỏi Framework và lý do tại sao Architect giỏi luôn coi Laravel chỉ là một 'chi tiết phụ'.
+title: "Clean Architecture trong Laravel: Tách ranh giới hủy đơn từ đâu?"
+excerpt: Tách một use case hủy đơn theo Dependency Rule, chỉ ra chi phí mapping và kiểm adapter ở ca cập nhật cạnh tranh.
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-clean-architecture-basics.webp
 tags: [architecture, clean-architecture, system-design, solid, laravel]
 ---
 
-"Framework là chi tiết, Database là chi tiết". Câu nói nổi tiếng của Uncle Bob (Robert C. Martin) chính là linh hồn của **Clean Architecture**. Mục tiêu của nó là tạo ra một hệ thống mà Business Logic nằm ở trung tâm, hoàn toàn độc lập với các công cụ bên ngoài như Laravel, MySQL hay các API bên thứ 3.
+Cả HTTP và công cụ vận hành đều cần hủy lượt lấy hàng đang chờ. Hai luồng hiện kiểm trạng thái trên một Eloquent model rồi gọi `save()`. Bạn muốn kiểm quy tắc hủy một lần và cô lập kiểu dữ liệu của Laravel, nhưng phải giữ đúng hành vi khi dispatch và cancel chạy cạnh tranh. Ranh giới nào đáng tách trước?
 
-## 1. Cấu trúc các vòng tròn đồng tâm
+## Từ phép đọc rồi ghi đến một hợp đồng cập nhật
 
-Clean Architecture chia ứng dụng thành các lớp:
+Trong fixture, luồng hủy đọc trạng thái `reserved`. Luồng dispatch ghi `dispatched` ngay sau đó. Nếu luồng hủy lưu kết quả từ bản đọc cũ, nó có thể ghi đè trạng thái đã dispatch. Tách code sang một class mới vẫn để nguyên lỗi này nếu adapter tiếp tục đọc và lưu vô điều kiện.
 
-- **Entities (Cốt lõi):** Chứa các quy tắc nghiệp vụ quan trọng nhất (ví dụ: logic tính thuế, logic kiểm tra điều kiện vay vốn). Lớp này không được phụ thuộc vào bất kỳ thư viện nào.
-- **Use Cases (Interactors):** Điều phối luồng dữ liệu từ Entities. Mỗi Use Case đại diện cho một hành động của người dùng (ví dụ: `RegisterUser`, `PlaceOrder`).
-- **Interface Adapters:** Chuyển đổi dữ liệu giữa Use Cases và môi trường bên ngoài (Controllers, Presenters, Gateways).
-- **Frameworks & Drivers:** Lớp ngoài cùng chứa Laravel, Database, Redis. Đây là nơi chứa code "rác" nhất và dễ thay đổi nhất.
+Cho use case nói rõ điều kiện từ phía nghiệp vụ. Ví dụ, một port do use case sở hữu cung cấp thao tác chuyển trạng thái có điều kiện và trả `Applied` hoặc `Conflict` cho hai kết quả của thao tác. Bản ghi thiếu hoặc ngoài phạm vi truy cập có thể được xử lý trước ở một đường vào có authorization thích hợp. Tại đường ghi, adapter vẫn giữ điều kiện scope để phép cập nhật đúng đích. Một adapter SQL có thể hiện thực hóa phép chuyển bằng câu lệnh:
 
-## 2. Quy tắc phụ thuộc (The Dependency Rule)
+```sql
+UPDATE pickups
+SET status = 'cancelled', version = version + 1
+WHERE account_id = :account_id
+  AND id = :id
+  AND status = 'reserved'
+  AND version = :expected_version;
+```
 
-**Sự phụ thuộc chỉ được trỏ vào bên trong.**
-Lớp bên trong tuyệt đối không được biết gì về lớp bên ngoài. Ví dụ: Một Entity không được biết mình đang được lưu vào MySQL hay MongoDB.
+Với định danh duy nhất trong phạm vi tài khoản, một dòng bị cập nhật là thành công; 0 dòng là điều kiện ghi không còn khớp. Luồng dispatch cũng cần chuyển trạng thái có điều kiện trên cùng ràng buộc. Nếu hủy còn ghi lịch sử cùng DB, use case sở hữu yêu cầu “cập nhật và lịch sử cùng thành công”. Adapter có thể thực hiện cả hai trong một transaction rồi mới trả `Applied`. Mô phỏng insert lịch sử thất bại và kiểm trạng thái/version quay về giá trị ban đầu.
 
-## 3. Tại sao Laravel Dev cần Clean Architecture?
+## Dependency Rule thể hiện trên kiểu và hướng import
 
-Thông thường, chúng ta hay viết logic nghiệp vụ ngay trong Controller hoặc Model (Fat Models). Khi dự án lớn lên, việc bảo trì trở thành ác mộng. Clean Architecture giúp bạn:
+Entity hoặc policy mô tả trạng thái và quy tắc nghiệp vụ. Use case điều phối thao tác hủy và định nghĩa contract cần phía lưu trữ cung cấp. Controller và lệnh vận hành chuyển input sang kiểu use case nhận. Adapter Eloquent hiện thực contract và chịu trách nhiệm dịch cột DB, phiên bản và kết quả ghi. Laravel container có thể bind port với adapter ở chỗ lắp ghép ứng dụng.
 
-- **Dễ Unit Test:** Bạn có thể test logic nghiệp vụ mà không cần khởi động Laravel hay kết nối DB.
-- **Linh hoạt:** Bạn có thể đổi từ Blade sang React, từ MySQL sang PostgreSQL mà không cần sửa một dòng Business Logic nào.
+Khi use case gọi adapter lúc chạy, chiều gọi đi ra phía DB. Trong mã nguồn, use case tham chiếu contract của chính nó và adapter import contract đó. `Request`, `Model` và `Builder` thuộc phía ngoài ranh giới này. Một class policy có thể tồn tại mà chưa cần port; port hữu ích khi use case bắt đầu cần một thao tác I/O có ý nghĩa riêng cần giữ ổn định.
 
-## 4.Câu hỏi nhanh
+## Tách dần và kiểm chi phí
 
-**Câu hỏi:** Nhược điểm lớn nhất của Clean Architecture khi áp dụng vào dự án nhỏ là gì?
+1. Chụp hành vi hiện tại bằng feature test cho lượt `reserved` và lượt đã `dispatched`. Sửa ghi có điều kiện ở adapter hiện tại để chặn bản đọc cũ.
+2. Nếu HTTP và công cụ vận hành đã lặp quyết định, kéo phần quyết định chung về một use case. Giữ kiểu vào/ra theo những gì hai caller thực sự cần.
+3. Khi kiểu lưu trữ bắt đầu lan vào use case hoặc cần kiểm hợp đồng mà không khởi động Laravel, tách port. Giữ fake để kiểm điều phối, thêm test tích hợp cho scope, version, chuyển trạng thái cạnh tranh và rollback của adapter thật.
 
-**Trả lời:**
-Đó là **Over-engineering** và **Sự cồng kềnh (Boilerplate)**.
-Để thực hiện đúng Clean Architecture, bạn phải tạo ra rất nhiều class, interface và các lớp chuyển đổi dữ liệu (DTOs, Mappers). Với một dự án đơn giản, điều này làm chậm tốc độ phát triển và gây khó khăn cho các lập trình viên Junior khi tiếp cận. Một Architect giỏi là người biết khi nào nên dùng "Pragmatic Laravel" (MVC tiêu chuẩn) và khi nào cần chuyển sang "Clean Architecture".
+Mapping thêm các điểm cần kiểm: trạng thái lạ khi đọc DB, kiểu ID, version, lỗi ghi và mã lỗi ở caller. Đếm số caller phải sửa nếu tên cột hoặc format DB đổi. Với hai đường vào trong bài, mục tiêu là **0 caller phải đổi theo tên cột** và một điểm mapping chịu thay đổi đó. Cho hai lệnh dùng cùng một snapshot cũ và chạy bài kiểm tích hợp: chỉ một phép chuyển được ghi. Nếu tính đến adapter DB khác, kiểm lại isolation, khóa, constraint và kiểu dữ liệu trên engine đó trước khi kết luận contract giữ nguyên.
 
-**Câu hỏi mẹo:** Làm thế nào để thực hiện Dependency Inversion giữa Use Case và Repository trong Laravel?
-**Trả lời:**
-
-1. Khai báo một `UserRepositoryInterface` ở lớp bên trong (Domain layer).
-2. Viết class `EloquentUserRepository` implement interface đó ở lớp bên ngoài (Infrastructure layer).
-3. Sử dụng **Laravel Service Container** để bind Interface tới Implementation. Use Case chỉ việc inject Interface vào constructor.
-
-## 5. Kết luận
-
-Clean Architecture không phải là một bộ luật cứng nhắc, nó là một tư duy. Hãy bắt đầu bằng việc tách logic nghiệp vụ ra khỏi Controller, bạn đã đi được 50% chặng đường tới "Clean" rồi.
+Màn CRUD chỉ sửa nhãn với một đường ghi có thể kiểm quyền, validation và persistence qua một feature test. Thêm port, mapper và một bản model thứ hai cho ca đó làm tăng số vị trí đổi khi thêm một field và đem lại ít bảo vệ cho hành vi đang có.

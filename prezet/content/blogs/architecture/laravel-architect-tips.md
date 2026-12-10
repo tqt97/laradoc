@@ -1,21 +1,28 @@
 ---
-title: "Tips & Tricks: Viết code Laravel chuẩn Architect"
-excerpt: Những kinh nghiệm thực tế để giữ codebase sạch, dễ bảo trì và dễ scale trong môi trường Laravel lớn.
+title: "Kiểm tra bản phát hành Laravel: Config cache, queue và query plan"
+excerpt: Dùng một bản phát hành xuất báo cáo để kiểm cấu hình sau deploy, tuổi job trong queue và chi phí của index trên cả đường đọc lẫn đường ghi.
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-laravel-architect-tips.webp
-tags: [laravel, architecture, tips, clean-code]
+tags: [laravel, architecture, deployment, queue, database]
 ---
 
-## 1. Tips để "Sạch" Codebase
-- **Đừng dùng `DB::` trong Controller:** Hãy chuyển nó vào Repository hoặc trực tiếp vào Service/Action. Controller nên "mỏng" nhất có thể.
-- **Sử dụng DTO (Data Transfer Object):** Đừng bao giờ truyền một mảng (`array`) từ Controller sang Service. Hãy truyền một DTO để đảm bảo dữ liệu có kiểu rõ ràng (type-safe).
-- **Tận dụng Collection:** Thay vì lặp `foreach` thủ công, hãy dùng `map`, `filter`, `reduce` của Collection. Code sẽ trở nên mang tính khai báo (declarative) hơn là mệnh lệnh (imperative).
+Tính năng xuất báo cáo chạy được ở local, nhưng sau deploy giao diện chỉ hiện “đang xử lý”. Trước khi sửa controller hoặc thêm lớp, kiểm xem bản phát hành đã nhận đúng config, job đã có worker nhận và truy vấn có chạy trong ngân sách thời gian.
 
-## 2. Những điều "KHÔNG NÊN"
-- **Không dùng `env()` trực tiếp trong code:** Chỉ dùng trong `config/*.php`. Tại sao? Vì khi bạn chạy lệnh `config:cache`, Laravel sẽ cache toàn bộ cấu hình, và `env()` sẽ trả về `null`.
-- **Không nhồi nhét logic vào Model:** Model chỉ nên quản lý dữ liệu và quan hệ. Logic nghiệp vụ (ví dụ: gửi mail khi update) nên để vào `Observer` hoặc `Event/Listener`.
+## Config: Chạy smoke test sau khi tạo cache
 
-## 3. Tư duy "Scale" ngay từ đầu
-- **Luôn dùng Queue:** Đừng bắt người dùng đợi để gửi email hoặc gọi API bên thứ 3.
-- **Đánh Index sớm:** Ngay khi phát hiện các cột thường xuyên dùng trong `WHERE` hoặc `JOIN`, hãy migrate index ngay lập tức. Đừng đợi tới khi hệ thống chậm mới làm.
+Ví dụ tên queue lấy từ `REPORT_QUEUE` trong file `.env`. Controller đọc trực tiếp `env('REPORT_QUEUE')`. Khi chưa cache, giá trị đến từ file. Khi chạy với config cache, Laravel bỏ bước nạp `.env` lúc bootstrap. Một biến hệ điều hành vẫn có thể có giá trị, nên lỗi có thể xuất hiện ở máy này và biến mất ở máy khác.
+
+Đọc `env('REPORT_QUEUE', 'reports')` trong `config/reports.php` và dùng `config('reports.queue')` cho cả đường gửi job lẫn kiểm tra deploy. Trong môi trường thử với cấu hình của bản release, chạy `php artisan config:cache` rồi dùng smoke test đi qua endpoint. Xác nhận queue name và connection đầu producer khớp nơi worker đang nghe. Kiểm đầu ra đã chọn, tránh in toàn bộ config hoặc secret.
+
+## Queue: Đo thời gian từ enqueue đến lúc thực thi
+
+Khi dùng connection bất đồng bộ, HTTP thành công chỉ cho biết đã đi qua đường xử lý request. Một canary job với ID cố định cho lần deploy giúp phân biệt ba mốc: enqueue, worker bắt đầu, và báo cáo sẵn sàng. Nếu có mốc đầu mà thiếu mốc hai, kiểm worker, tên queue và tuổi job chờ. Nếu có mốc bắt đầu mà thiếu mốc cuối, xem lỗi, timeout và thử lại của lần chạy đó. Nếu worker vẫn đọc config cũ, kiểm cách restart của tiến trình đang vận hành. Với `queue:work`, `php artisan queue:restart` ghi tín hiệu vào cache. Worker đang kiểm tín hiệu này sẽ thoát sau job hiện tại nếu đọc được cùng cache key. Process manager cần khởi động tiến trình mới.
+
+Ví dụ một hệ thống đặt mục tiêu canary bắt đầu trong **30 giây** và hoàn tất trong **2 phút**. Đây là ngưỡng giả định cho bài kiểm release, cần thay bằng SLO của hệ thống. Với báo cáo nhỏ phải trả ngay kết quả và đã nằm trong ngân sách HTTP, thêm queue buộc client chờ trạng thái và thêm chi phí vận hành worker. Dùng [lifecycle của Laravel Event/Listener](/blogs/architecture/event-driven-laravel) để xem dispatch sau commit và retry của side effect.
+
+## Index: Đo cả truy vấn báo cáo và đường ghi
+
+Giả sử báo cáo lọc `account_id` bằng dấu bằng và lọc `created_at` theo một khoảng. `(account_id, created_at)` là một index ứng viên cho query đó. Dùng SQL thực với bindings đại diện cho tài khoản ít và nhiều dữ liệu. So `EXPLAIN` trước/sau, số dòng đọc theo công cụ của engine và p95 trên cùng tập dữ liệu. Chạy lại workload ghi vì index cũng cần cập nhật lúc thêm báo cáo. Một bảng nhỏ hoặc query đọc phần lớn bảng có thể vẫn dùng scan; việc plan chọn scan tự nó chưa chỉ ra có regression.
+
+Chốt số đo trước thử nghiệm. Chẳng hạn, với mục tiêu p95 truy vấn dưới **200 ms**, thử giữ index nếu truy vấn đạt mục tiêu và p95 ghi vẫn trong ngân sách của luồng ghi. Ghi phiên bản engine, dữ liệu, phân bố và mức đồng thời. Các ngưỡng trong ví dụ không phải kết quả benchmark.
