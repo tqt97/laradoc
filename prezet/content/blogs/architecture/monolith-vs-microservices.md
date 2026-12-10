@@ -1,48 +1,28 @@
 ---
-title: "Monolith vs Microservices: Khi nào nên 'chia tay' khối thống nhất?"
-excerpt: Phân tích sâu ưu và nhược điểm của kiến trúc đơn khối và vi dịch vụ, lộ trình chuyển đổi và những bài học thực tế về việc "vội vàng" áp dụng Microservices.
+title: "Monolith hay microservices? Khi nào cần tách một dịch vụ"
+excerpt: So worker dùng chung bản phát hành với dịch vụ triển khai độc lập qua ca xử lý ảnh, có tiêu chí chuyển tải và quay lui.
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-monolith-vs-microservices.webp
 tags: [architecture, microservices, monolith, scalability, system-design, distributed-systems]
 ---
 
-"Microservices" là từ khóa thời thượng mà mọi lập trình viên đều muốn đưa vào CV. Tuy nhiên, trong thực tế, Microservices là một giải pháp cực kỳ đắt đỏ về cả hạ tầng lẫn nhân sự. 90% dự án khởi nghiệp thất bại khi cố gắng áp dụng nó quá sớm.
+Người bán tải ảnh lên, sau đó trang sản phẩm đợi thumbnail. Vào giờ cao điểm, nén ảnh làm tăng CPU và chậm cả trang xem sản phẩm. Bạn có thể chuyển việc nén sang worker dùng chung bản phát hành, cấp CPU riêng cho worker, hoặc tách một dịch vụ có thể phát hành độc lập. Ba thay đổi này giải quyết các vấn đề khác nhau.
 
-## 1. Monolith: Sức mạnh của sự đơn giản
+## Đo xem đang cần cô lập tài nguyên hay bản phát hành
 
-Kiến trúc đơn khối (Monolith) là nơi toàn bộ ứng dụng nằm chung trong một codebase.
+| Điều quan sát được | Thử trong hệ thống hiện tại | Điều kiện cân nhắc tách dịch vụ |
+| --- | --- | --- |
+| CPU của xử lý ảnh tranh với request đọc sản phẩm | Dùng queue và nhóm worker có CPU, RAM, concurrency riêng. Đo p95 đọc sản phẩm và tuổi job ảnh chờ trong cùng bài thử tải. | Nhu cầu cách ly còn lại vượt khả năng của nhóm worker riêng, chẳng hạn phải chạy trong vùng có quyền truy cập hoặc giới hạn tài nguyên riêng. |
+| Sửa thư viện nén ảnh phải chờ lịch phát hành của web | Đo số lần hoãn và lý do. Diễn tập nâng phiên bản worker với hai bản message cùng tồn tại. | Việc phát hành hoặc rollback riêng thường xuyên bị chặn, môi trường chạy worker cần vòng đời riêng và hợp đồng job hoạt động với cả hai bản producer. |
+| Một thao tác cần ghi nhất quán vào nhiều phần của dữ liệu | Giữ thao tác ghi trong cùng transaction nếu nó cần bảo vệ một quy tắc chung, và làm rõ module sở hữu phần ghi. | Đã chốt phần nào có thể chờ, phần nào cần đồng bộ, và ai phục hồi khi một bên đã commit còn bên kia lỗi. |
 
-- **Ưu điểm:** Dễ phát triển, dễ deploy, dễ test và hiệu năng cực tốt (vì không tốn chi phí gọi mạng giữa các service). Mọi thứ nằm trong một Transaction duy nhất.
-- **Nhược điểm:** Khi team quá lớn (50+ người), việc quản lý code trở thành thảm họa. Một lỗi nhỏ ở module Log có thể làm sập toàn bộ hệ thống thanh toán.
+Đặt ngưỡng trước khi thử. Ví dụ p95 trang sản phẩm dưới 200 ms, 99% ảnh hợp lệ có thumbnail trong 60 giây ở tải cao điểm, và có thể đưa lượt xử lý về worker cũ trong 10 phút. Đây là tiêu chí giả định. Chạy cùng tập ảnh và tải web trên bản hiện tại rồi trên nhóm worker riêng. Nếu nhóm riêng đạt các ngưỡng và lịch phát hành chung đáp ứng nhu cầu, tiếp tục vận hành theo cách đó. Dịch vụ riêng cần chứng minh phần lợi ích còn thiếu, cùng đội chịu trách nhiệm deploy, cảnh báo, phục hồi và nâng phiên bản hợp đồng.
 
-## 2. Microservices: Chia để trị
+## Tách luồng ảnh mà vẫn có đường lui
 
-Chia ứng dụng thành các dịch vụ nhỏ, độc lập, giao tiếp qua API hoặc Message Queue.
+1. Cho ứng dụng giữ thông tin ảnh và revision mong muốn. Ghi yêu cầu tạo thumbnail bền cùng thay đổi cần xử lý, rồi phát job có `image_id`, `revision` và phiên bản message. Bên xử lý đọc ảnh và ghi output vào vùng do nó quản lý. Khi nhận kết quả, ứng dụng chỉ gắn thumbnail nếu revision vẫn là revision mong muốn.
+2. Để dịch vụ mới xử lý một tập job đã chọn và ghi output vào vùng đối chiếu riêng. So kích thước, định dạng và quyền đọc. Khi chuyển canary sang đường thật, định tuyến theo ảnh và dùng cùng hợp đồng revision cho cả hai worker, kể cả khi job được giao lại.
+3. Diễn tập dừng dịch vụ giữa lúc xử lý. Trang sản phẩm giữ thumbnail trước đó hoặc hiển thị trạng thái chờ khi chưa có ảnh. Chuyển job mới về worker cũ và đưa các job đang treo về hàng xử lý với cùng ID/revision. Kiểm job tạo ảnh revision 7 xong muộn trong khi revision 8 đã gắn, kết quả 8 vẫn được giữ. Đo thời gian khôi phục và số job phải xử lý tay.
 
-- **Ưu điểm:** Scale độc lập từng phần (ví dụ service xử lý ảnh cần nhiều CPU hơn), team làm việc song song không dẫm chân nhau. Cho phép sử dụng nhiều ngôn ngữ lập trình khác nhau.
-- **Nhược điểm:** Phức tạp kinh khủng về hạ tầng (Kubernetes, Service Mesh, Tracing). Khó đảm bảo dữ liệu nhất quán (Data Consistency).
-
-## 3. Khi nào nên chuyển đổi?
-
-Đừng bao giờ bắt đầu bằng Microservices. Hãy bắt đầu bằng một **Modular Monolith** (Code tập trung nhưng chia module rõ ràng). Hãy chuyển sang Microservices CHỈ KHI:
-
-1. **Team quá lớn:** Việc phối hợp trên 1 repo trở nên quá chậm chạp.
-2. **Nhu cầu Scale đặc thù:** Một phần của hệ thống cần tài nguyên gấp 100 lần các phần khác.
-3. **Độ cô lập cao:** Bạn muốn một lỗi ở module này tuyệt đối không được ảnh hưởng đến module kia.
-
-## 4.Câu hỏi nhanh
-
-**Câu hỏi:** Làm thế nào để đảm bảo tính nhất quán của dữ liệu (Data Consistency) khi một hành động nghiệp vụ cần cập nhật dữ liệu ở 2 Microservices khác nhau (ví dụ: Trừ tiền ở Service Ví và Tạo đơn ở Service Đơn hàng)?
-
-**Trả lời:**
-Trong hệ thống phân tán, chúng ta không thể dùng Database Transaction (ACID) truyền thống. Giải pháp là sử dụng **Saga Pattern**.
-
-- **Saga** chia nghiệp vụ thành một chuỗi các transaction cục bộ.
-- Mỗi bước thực hiện xong sẽ bắn Event cho bước tiếp theo.
-- Nếu một bước ở giữa bị lỗi, hệ thống phải thực hiện các **Compensating Transactions** (Giao dịch bù) để hoàn tác các bước trước đó.
-Điều này giúp hệ thống đạt được trạng thái **Eventual Consistency** (Nhất quán sau cùng). Nếu không có Saga, bạn sẽ gặp tình trạng khách bị trừ tiền nhưng không có đơn hàng.
-
-## 5. Kết luận
-
-Đừng dùng búa tạ để giết kiến. Nếu bạn vừa bắt đầu dự án hoặc team còn nhỏ, hãy trung thành với Monolith. Microservices không phải là mục tiêu, nó là một công cụ để giải quyết vấn đề về quy mô (Scale).
+Nếu thay đổi phải bảo vệ một quy tắc xuyên nhiều bên ghi, việc tách sẽ phát sinh thêm trạng thái thất bại cần thiết kế riêng. Xem [ca Saga đặt hàng](/blogs/architecture/saga-pattern-microservices) để phân tích giữ hàng, xác thực thanh toán và bù trừ. Nếu điểm đau nằm ở module gọi tắt qua bảng của nhau trong cùng ứng dụng, có thể xử lý trước ở [ranh giới Modular Monolith](/blogs/architecture/modular-monolith-transition).

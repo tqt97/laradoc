@@ -1,54 +1,38 @@
 ---
-title: "CQRS & Event Sourcing: Cặp đôi quyền năng cho Hệ thống phức tạp"
-excerpt: Tìm hiểu về mẫu thiết kế CQRS và Event Sourcing, cách chúng giải quyết vấn đề về hiệu năng và khả năng truy vết (audit) trong các hệ thống quy mô lớn.
+title: "CQRS và Event Sourcing: Tách mô hình đọc đến đâu?"
+excerpt: Dùng màn hình lịch sử thanh toán để chọn giữa truy vấn trực tiếp, projection và event store, rồi kiểm độ trễ và khả năng dựng lại dữ liệu.
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-cqrs-event-sourcing.webp
 tags: [architecture, cqrs, event-sourcing, system-design, scalability, audit-log]
 ---
 
-Khi hệ thống của bạn lớn dần, Database thường trở thành nút thắt cổ chai. Một câu Query thống kê phức tạp có thể làm nghẽn toàn bộ luồng Đặt hàng. **CQRS** và **Event Sourcing** là hai mẫu thiết kế sinh ra để giải quyết triệt để vấn đề này.
+Trang lịch sử thanh toán cần lọc theo tài khoản, tiền tệ và thời gian. Lệnh `CapturePayment` cần đọc trạng thái đủ mới để quyết định có thể thu tiền. Trang lịch sử có thể chậm vài giây nếu giao diện báo đang cập nhật. Hai yêu cầu này dẫn đến hai mô hình khác nhau. Quyết định gọi cổng và đối soát vẫn thuộc [hợp đồng CapturePayment](/blogs/architecture/decision-framework).
 
-## 1. CQRS là gì? (Command Query Responsibility Segregation)
+## Nâng cấp từng bước từ truy vấn trực tiếp
 
-CQRS đề xuất việc tách biệt hoàn toàn logic **Ghi (Command)** và logic **Đọc (Query)** của ứng dụng.
+| Chọn | Điều kiện để dừng hoặc đi tiếp |
+| --- | --- |
+| Giữ bảng trạng thái và bảng audit | Lọc theo tài khoản có index, phân trang và trả đúng trường cần dùng. Ghi audit cùng transaction nếu chỉ cần lịch sử thao tác. Dừng ở đây nếu p95 màn hình đạt mục tiêu và đọc lịch sử không làm tăng thời gian ghi. |
+| Tách mô hình đọc/ghi trong cùng DB | Luồng ghi kiểm quy tắc thanh toán, còn query service trả dữ liệu theo dạng màn hình. Hai mô hình có thể đọc cùng bảng. Cân nhắc projection cập nhật cùng transaction nếu cần kết quả mới ngay và phép ghi thêm vẫn nằm trong ngân sách của luồng ghi. |
+| Dùng projection bất đồng bộ | Query vẫn gây tranh tài nguyên ở tải mục tiêu sau khi sửa query plan, hoặc phép tổng hợp quá đắt để làm khi ghi. Chốt độ trễ chấp nhận được, cách đọc sau ghi và cách quay lại truy vấn cũ trước khi chuyển traffic. |
 
-- **Command Side:** Chịu trách nhiệm thực hiện các hành động làm thay đổi trạng thái (Tạo, Sửa, Xóa). Nó tập trung vào tính đúng đắn của nghiệp vụ (Business Rules).
-- **Query Side:** Chịu trách nhiệm lấy dữ liệu để hiển thị. Nó tập trung vào tốc độ.
+Đo trên cùng tập lịch sử, bộ lọc, kích thước trang và tỷ lệ đọc/ghi. Ví dụ đặt mục tiêu p95 màn hình dưới 250 ms, độ trễ projection p99 dưới 3 giây và không làm p95 của lệnh thu vượt ngân sách đã chốt. Đây là ngưỡng thiết kế minh họa. Với trang vừa thực hiện lệnh, ưu tiên kết quả command đã lưu theo thẩm quyền hiện có. Nếu lệnh trả `needs_reconciliation`, giao diện vẫn hiện đang đối soát. Với một thay đổi đã commit ở revision 42, query có watermark 41 cần báo đang cập nhật hoặc đọc đúng giao dịch từ nguồn ghi sau khi kiểm quyền. Khi projection bắt kịp, lần đọc tiếp theo có thể dùng kết quả tổng hợp.
 
-**Tại sao lại cần tách?** Vì nhu cầu của Đọc và Ghi thường khác nhau. Bạn có thể dùng MySQL để Ghi nhưng dùng Elasticsearch hoặc Redis để Đọc nhằm đạt hiệu năng tối đa.
+## Chạy thử projection trước khi chuyển lượt đọc
 
-## 2. Event Sourcing là gì?
+Giữ bảng thanh toán là nguồn dữ liệu gốc. Ghi thay đổi và intent xuất event trong cùng transaction. Mỗi event mang ID ổn định và revision liên tiếp trong luồng sự kiện của khoản thanh toán. Ở projection, lưu dữ liệu đã tính cùng checkpoint của khoản thanh toán trong một transaction. Nếu nhiều worker có thể xử lý cùng một khoản, kiểm checkpoint bằng khóa hoặc cập nhật có điều kiện trong transaction đó. Chỉ xác nhận nhận event sau commit. Nếu tổng hợp theo ngày, khóa nhóm cần chứa cả tài khoản và tiền tệ để tránh cộng chung các đơn vị tiền.
 
-Thay vì chỉ lưu trạng thái cuối cùng của một đối tượng (ví dụ: Số dư hiện tại = 100k), Event Sourcing lưu trữ **mọi thay đổi** dưới dạng một chuỗi các sự kiện (Events):
+| Lượt giao cho khoản `p-42` | Kết quả kỳ vọng |
+| --- | --- |
+| Từ revision 41, nhận 42 `CaptureConfirmed(120000 VND)` | Ghi tổng đã thu 120.000 VND và checkpoint 42. |
+| Tiến trình dừng sau commit, nhận lại chính event 42 | Tổng vẫn 120.000 VND, checkpoint vẫn 42. Cùng revision với payload khác cần báo bất nhất để điều tra. |
+| Nhận 44 khi checkpoint vẫn 42 | Giữ kết quả và đánh dấu thiếu 43. Phục hồi dải còn thiếu từ nguồn có retention trước khi áp dụng 44. |
 
-1. User nạp 50k.
-2. User nạp 100k.
-3. User tiêu 50k.
+Để chạy song song, tạo projection mới từ snapshot nhất quán và lưu vị trí bắt đầu đọc tiếp từ change log tương ứng. Kiểm snapshot đã bao gồm gì và kiểm phép đọc bù không bỏ sót ghi phát sinh. So số dòng, số tiền theo tài khoản/tiền tệ và revision tại cùng mốc dữ liệu. Chỉ chuyển lượt đọc khi kết quả khớp và độ trễ đạt mục tiêu qua một chu kỳ tải đại diện. Nếu độ trễ hoặc sai lệch vượt ngưỡng, đưa trang lịch sử về query cũ. Luồng ghi giữ nguyên trong quá trình này.
 
-**Lợi ích:**
+## Khi nào đổi nguồn dữ liệu sang Event Sourcing?
 
-- **Audit Log tuyệt đối:** Bạn biết chính xác tại sao số dư lại là 100k.
-- **Time Travel:** Bạn có thể khôi phục trạng thái hệ thống tại bất kỳ thời điểm nào trong quá khứ bằng cách "diễn lại" (replay) các sự kiện.
+CQRS tách mô hình đọc và ghi. Event Sourcing chọn chuỗi event nghiệp vụ làm dữ liệu gốc để dựng state. Cân nhắc quyết định thứ hai khi hệ thống thực sự cần dựng trạng thái tại một revision hoặc áp dụng một phép chiếu mới trên lịch sử đã giữ. Nếu chỉ cần biết ai đổi trạng thái và lúc nào, bảng trạng thái và audit transaction thường đáp ứng được với ít việc vận hành hơn.
 
-## 3. Sự kết hợp hoàn hảo
-
-CQRS và Event Sourcing thường đi đôi với nhau:
-
-1. Khi có một Command (User tiêu tiền), Event sẽ được lưu vào **Event Store**.
-2. Một tiến trình ngầm (Worker) lắng nghe Event này và cập nhật dữ liệu vào **Read Database** (ví dụ mảng phẳng trong MySQL hoặc NoSQL).
-3. Ứng dụng chỉ việc Query từ Read Database để hiển thị cho người dùng cực nhanh.
-
-## 4.Câu hỏi nhanh
-
-**Câu hỏi:** Nhược điểm lớn nhất của sự kết hợp CQRS + Event Sourcing là gì?
-
-**Trả lời:**
-Đó là **Sự phức tạp (Complexity)** và **Tính nhất quán sau cùng (Eventual Consistency)**.
-
-- **Phức tạp:** Bạn phải duy trì 2 Database, hệ thống Message Queue và logic đồng bộ dữ liệu. Đòi hỏi trình độ team rất cao.
-- **Nhất quán sau cùng:** Vì dữ liệu ở Read Database được cập nhật bất đồng bộ, có một khoảng thời gian ngắn (vài mili giây đến vài giây) người dùng vừa thực hiện hành động xong nhưng Query lại chưa thấy dữ liệu mới. Bạn phải xử lý trải nghiệm người dùng (UX) khéo léo ở bước này.
-
-## 5. Kết luận
-
-CQRS và Event Sourcing không phải là "viên đạn bạc". Nó cực kỳ mạnh mẽ cho các hệ thống như: Ngân hàng, E-commerce quy mô lớn, hoặc các hệ thống cần khả năng truy vết cao. Với các dự án vừa và nhỏ, hãy cân nhắc kỹ trước khi áp dụng để tránh rơi vào bẫy "Over-engineering".
+Trước khi đổi nguồn ghi, thử dựng lại một khoản từ event cũ đến mới bằng code hiện tại. Kiểm ghi với expected revision để hai command không cùng append dựa trên một state cũ. Chốt cách đọc schema cũ, giới hạn retention, chính sách dữ liệu nhạy cảm và thời gian rebuild. Replay dùng để dựng dữ liệu, qua một đường thực thi tách khỏi các side effect như gọi cổng thanh toán. Khi nguồn cũ chỉ còn trạng thái cuối, dùng mốc khởi tạo có đối soát và ghi rõ lịch sử nào bắt đầu từ mốc đó. Việc đổi nguồn ghi cần kế hoạch đối soát và phục hồi riêng.
