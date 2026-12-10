@@ -29,3 +29,9 @@ setCount(prevCount => prevCount + 1);
 **Q: Tại sao Functional Update là "chìa khóa"?**
 **A:** Vì React sẽ đảm bảo cung cấp giá trị mới nhất (up-to-date state) cho hàm của bạn ngay tại thời điểm thực thi `setState`, bỏ qua việc phụ thuộc vào giá trị cũ trong closure của component.
 **Mẹo:** Với `useEffect` có dependency phức tạp, hãy cân nhắc dùng `useReducer` để đưa logic update state ra ngoài, giúp code dễ quản lý hơn.
+
+## Thực hành và giới hạn
+
+Stale closure xảy ra khi callback giữ snapshot state cũ trong lúc component đã render state mới. Dependency array phải mô tả giá trị callback thực sự dùng; bỏ dependency để “fix loop” chỉ che lỗi dữ liệu.
+
+Với state update dựa trên state trước đó, dùng functional updater. Test bằng click nhanh, timer và response async đến sau khi props/state thay đổi.

@@ -31,3 +31,9 @@ class User {
 
 **Q: Tại sao Trait được gọi là "Horizontal Reuse"?**
 **A:** Vì bạn đang thêm tính năng theo chiều ngang vào các class độc lập, thay vì phải đặt tính năng đó vào lớp cha (chiều dọc kế thừa).
+
+## Thực hành và giới hạn
+
+Xung đột trait được giải quyết bằng `insteadof` để loại một method và `as` để đặt alias. Đây là công cụ xử lý một va chạm cụ thể, không phải lý do để ghép nhiều trait lớn vào một class.
+
+Nếu class phải override nhiều method trait hoặc alias liên tục, đó là tín hiệu cần composition. Test nên gọi cả method gốc, method alias và kiểm tra precedence khi trait thay đổi.

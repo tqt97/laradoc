@@ -37,3 +37,9 @@ $s1 = clone $original;
 ## 5. Kết luận
 
 Dùng khi khởi tạo tốn kém, hoặc muốn giữ một "bản mẫu" để sinh ra các đối tượng con có trạng thái tương tự.
+
+## Thực hành và giới hạn
+
+Prototype hữu ích khi tạo object bằng cách clone cấu hình hoặc skeleton đã chuẩn bị, nhưng cần phân biệt shallow copy và deep copy. Object có nested mutable state dễ bị chia sẻ ngoài ý muốn.
+
+Trong PHP, `clone` không tự clone sâu các property object; implement `__clone` khi invariant yêu cầu. Test mutation của bản sao không được làm thay đổi bản gốc.

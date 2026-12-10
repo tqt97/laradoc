@@ -26,3 +26,9 @@ console.log(dog.eat); // true (lấy từ prototype)
 
 **Q: Sự khác biệt giữa `__proto__` và `prototype`?**
 **A:** `__proto__` là property của một *object* (instance). `prototype` là property của một *function* (class), nó xác định `__proto__` của object sẽ được tạo ra sau này.
+
+## Thực hành và giới hạn
+
+Prototype chain quyết định cách JavaScript tìm property khi object không có property riêng. `class` chỉ là syntax sugar trên cơ chế này, vì vậy cần phân biệt method trên prototype với field tạo riêng cho từng instance.
+
+Khi dùng object làm map, ưu tiên `Map` hoặc kiểm tra prototype pollution. Test property shadowing, `hasOwn`, inherited key và method mất `this` khi truyền callback.

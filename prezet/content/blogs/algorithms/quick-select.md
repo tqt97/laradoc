@@ -37,3 +37,9 @@ function quickSelect(array $arr, $k) {
 
 **Q: Độ phức tạp xấu nhất của QuickSelect?**
 **A:** O(n²), xảy ra khi pivot chọn tệ nhất liên tục. **Mẹo:** Dùng Median-of-three để chọn pivot nhằm tránh trường hợp này.
+
+## Thực hành và giới hạn
+
+QuickSelect có kỳ vọng O(n) nhưng worst case O(n²) nếu pivot luôn xấu. Randomized pivot hoặc introselect giúp giảm rủi ro, nhưng vẫn cần đo trên dữ liệu có nhiều phần tử trùng và dữ liệu đã sắp xếp.
+
+Xác định rõ bài toán cần phần tử thứ k hay top k đã sắp xếp; hai yêu cầu có chi phí khác nhau. Test k ở đầu, cuối, ngoài miền và input trùng toàn bộ.

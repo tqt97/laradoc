@@ -1,6 +1,6 @@
 ---
 title: "Debugging & Troubleshooting: Nghệ thuật Giải quyết Vấn đề"
-description: Hệ thống hơn 50 câu hỏi về kỹ thuật Debugging, Xử lý Production Issues, Race Conditions và tư duy thám tử trong lập trình.
+description: Bộ câu hỏi về kỹ thuật Debugging, Xử lý Production Issues, Race Conditions và tư duy thám tử trong lập trình.
 date: 2025-09-18
 tags: [debugging, troubleshooting, production, performance, logs]
 image: /prezet/img/ogimages/knowledge-debugging-troubleshooting.webp

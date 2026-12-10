@@ -25,3 +25,9 @@ Bên dưới, mỗi Closure thực chất là một instance của class `Closur
 ## 3. Callback trong Framework
 
 Laravel dùng `callable` type-hinting ở khắp nơi (ví dụ: trong Event Listeners). Việc sử dụng `[ $this, 'methodName' ]` là một kiểu callback đặc biệt giúp Framework gọi đúng method mong muốn mà không cần biết class cụ thể.
+
+## Thực hành và giới hạn
+
+Closure hữu ích khi cần truyền hành vi ngắn vào `array_map`, `Collection` hoặc callback event. Khi closure có nhiều nhánh, capture nhiều biến hoặc chứa I/O, hãy chuyển nó thành method/class có tên để dễ trace và test.
+
+Luôn kiểm tra biến được capture theo value hay reference. Capture reference trong vòng lặp có thể tạo side effect khó thấy; test nên kiểm tra cả kết quả và trạng thái bên ngoài callback.

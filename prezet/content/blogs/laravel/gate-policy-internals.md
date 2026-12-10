@@ -23,3 +23,9 @@ Laravel sử dụng `Illuminate\Auth\Access\Gate`. Khi bạn gọi `can()`, Gate
 
 **Q: Làm sao để kiểm tra quyền mà không throw ra Exception?**
 **A:** Sử dụng `Gate::allows()` hoặc `Gate::check()` thay vì `$user->can()`. `can()` sẽ ném `AuthorizationException` nếu quyền không được cấp.
+
+## Thực hành và giới hạn
+
+Gate phù hợp với quyền không gắn vào một model cụ thể; Policy phù hợp với các hành động trên một resource. Đừng chỉ kiểm tra quyền ở Blade: controller, route model binding và job chạy nền đều phải có boundary riêng.
+
+Case cần test gồm user chưa đăng nhập, user đúng role nhưng sai owner, admin override và model không tồn tại. Authorization thất bại phải trả về status/redirect đúng contract của route.

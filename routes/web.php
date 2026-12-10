@@ -114,6 +114,19 @@ Route::get('/prezet/ogimage/{slug}', OgimageController::class)
 
 Route::get('/', IndexController::class)->name('prezet.index');
 
+// Preserve old URLs after consolidating duplicate content.
+Route::redirect(
+    'blogs/architecture/api-gateway-pattern',
+    '/blogs/architecture/api-gateway-deep-dive',
+    301
+);
+
+Route::redirect(
+    'series/php-best-practices/solid-lsp',
+    '/series/php-best-practices/solid-isp',
+    301
+);
+
 Route::get('{slug}', ShowController::class)
     ->name('prezet.show')
     ->where('slug', '.*');

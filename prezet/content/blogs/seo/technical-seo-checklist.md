@@ -2,7 +2,7 @@
 title: "Technical SEO Checklist: Những yếu tố kỹ thuật không thể bỏ qua"
 excerpt: "Đảm bảo website của bạn được Google lập chỉ mục chính xác và hiệu quả nhất với danh sách kiểm tra SEO kỹ thuật toàn diện."
 date: "2026-04-27"
-image: "/prezet/img/blogs/seo/technical-seo.webp"
+image: "/prezet/img/ogimages/blogs-features-seo.webp"
 tags: ["seo", "technical", "web"]
 category: seo
 ---

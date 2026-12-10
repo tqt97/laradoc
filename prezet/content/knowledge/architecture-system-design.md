@@ -1,6 +1,6 @@
 ---
 title: "Kiến trúc & Thiết kế Hệ thống: Tư duy Architect"
-description: Hệ thống hơn 50 câu hỏi về Clean Architecture, Microservices, Event-Driven, Scalability và System Design Patterns.
+description: Bộ câu hỏi về Clean Architecture, Microservices, Event-Driven, Scalability và System Design Patterns.
 date: 2026-04-14
 tags: [architecture, system-design, solid, ddd, clean-architecture]
 image: /prezet/img/ogimages/knowledge-architecture-system-design.webp

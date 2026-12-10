@@ -23,3 +23,9 @@ tags: [api, performance, cache, etag, http]
 **A:** `304` có nghĩa là client vẫn đang giữ bản sao mới nhất, không cần tải lại. `200` có nghĩa là dữ liệu đã được gửi mới hoàn toàn.
 **Q: Khi nào KHÔNG nên cache API?**
 **A:** Khi dữ liệu có tính biến động cao (Real-time stock, chat, transaction status).
+
+## Thực hành và giới hạn
+
+ETag chỉ hữu ích khi server tạo validator ổn định và xử lý `If-None-Match` đúng với response body. Cache key phải bao gồm các yếu tố làm thay đổi response như user, locale và query filter; cache nhầm dữ liệu riêng tư là lỗi nghiêm trọng.
+
+Test hit, miss, 304, invalidation sau write và response thay đổi theo authorization. Đừng coi TTL là chiến lược invalidation duy nhất cho dữ liệu cần tươi.

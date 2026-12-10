@@ -1,6 +1,6 @@
 ---
 title: "Queue, Caching & Session: Tối ưu Hệ thống Phân tán"
-description: Hệ thống hơn 50 câu hỏi về Kafka, RabbitMQ, Redis Caching, Session Management và High Availability.
+description: Bộ câu hỏi về Kafka, RabbitMQ, Redis Caching, Session Management và High Availability.
 date: 2026-03-14
 tags: [queue, kafka, rabbitmq, cache, redis]
 image: /prezet/img/ogimages/knowledge-queue-caching-session.webp

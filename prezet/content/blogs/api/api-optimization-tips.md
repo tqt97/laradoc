@@ -22,3 +22,9 @@ tags: [api, performance, optimization, json]
 
 **Q: Làm sao xử lý API trả về 10.000 record mà không treo server?**
 **A:** Không bao giờ trả về 10.000 record trong 1 request. Sử dụng **Pagination** hoặc **Streaming Response**. Nếu bắt buộc, dùng `LazyCollection` để đọc từng dòng và stream ra response trực tiếp.
+
+## Thực hành và giới hạn
+
+Tối ưu API bắt đầu bằng baseline: p95 latency, số query, payload size và error rate. Eager loading chỉ giải quyết N+1; nó không tự làm query nhẹ hơn nếu endpoint trả quá nhiều cột hoặc quá nhiều quan hệ.
+
+Hãy đặt pagination có giới hạn tối đa, chọn field cần trả về và đo lại bằng dữ liệu gần production. Compression, cache và pagination có trade-off riêng; không bật chúng chỉ vì một benchmark nhỏ.

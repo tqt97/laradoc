@@ -28,3 +28,9 @@ Chỉ giữ lại việc lưu Order vào DB. Sau đó bắn Event: `OrderPlaced`
 
 **Q: "Event có làm hệ thống khó theo dõi dòng chảy dữ liệu không?"**
 **A:** Có. Event-driven khiến việc trace code khó hơn. **Lời khuyên:** Luôn có bảng tài liệu (Documentation) hoặc dùng công cụ visualize event để team biết ai đang nghe sự kiện nào.
+
+## Thực hành và giới hạn
+
+Event làm giảm coupling theo thời gian, nhưng không làm mất coupling; schema event, thứ tự, retry và consumer vẫn là contract. Event quan trọng nên có version hoặc backward-compatible change strategy.
+
+Định nghĩa rõ event nào phải xử lý đồng bộ, event nào eventual consistency. Test duplicate delivery và consumer fail, vì broker retry có thể gửi cùng một event nhiều lần.

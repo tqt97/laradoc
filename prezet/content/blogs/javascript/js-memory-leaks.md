@@ -22,3 +22,9 @@ tags: [javascript, memory-management, debugging, performance]
 
 **Q: "Làm sao để tránh leak khi dùng Event Listener?"**
 **A:** Luôn lưu reference của hàm xử lý và gọi `removeEventListener`. Hoặc dùng `AbortController` (đây là kỹ thuật modern và sạch nhất hiện nay).
+
+## Thực hành và giới hạn
+
+Memory leak phía browser thường đến từ listener, timer, subscription hoặc closure giữ reference tới DOM/component đã rời màn hình. Đừng kết luận chỉ từ heap tăng trong một lần đo; hãy lặp lại cùng flow và so sánh snapshot sau GC.
+
+Mỗi effect cần cleanup đối xứng với setup. Với request async, thêm cancellation hoặc bỏ qua kết quả sau unmount để tránh vừa leak vừa cập nhật state đã hết vòng đời.

@@ -1,6 +1,6 @@
 ---
 title: "PHP Advanced & Internals: Chinh phục Zend Engine"
-description: Hệ thống hơn 50 câu hỏi về Zend VM, JIT, Concurrency, Fiber, Memory Management và tối ưu PHP hiệu năng cao.
+description: Bộ câu hỏi về Zend VM, JIT, Concurrency, Fiber, Memory Management và tối ưu PHP hiệu năng cao.
 date: 2025-10-04
 tags: [php, internals, zend-engine, performance, advanced]
 image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp

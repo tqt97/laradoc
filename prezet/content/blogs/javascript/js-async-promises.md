@@ -27,3 +27,9 @@ tags: [javascript, async, promise, performance]
 
 **Q: Tại sao `async/await` không chạy song song mặc định?**
 **A:** Vì bạn thường đặt `await` từng dòng. Để chạy song song, hãy trigger các promise trước, sau đó `await Promise.all([p1, p2])`.
+
+## Thực hành và giới hạn
+
+Promise đại diện cho kết quả tương lai, không tự biến code thành song song. `Promise.all` fail-fast và chạy các promise đã tạo; dùng tuần tự khi có dependency, dùng giới hạn concurrency khi gọi nhiều service để tránh thổi tải.
+
+Test resolve, reject, timeout và cleanup. Luôn có nhánh xử lý rejection; một promise không được await hoặc catch có thể biến lỗi nhỏ thành unhandled rejection.

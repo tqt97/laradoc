@@ -28,3 +28,9 @@ return $strategy->apply($price);
 
 **Q: Khi nào KHÔNG nên dùng Strategy?**
 **A:** Nếu logic chỉ có 1-2 `if` đơn giản, việc tạo ra 3-4 class Strategy là **Over-engineering**. Chỉ refactor khi logic nghiệp vụ phức tạp và cần thêm mới thường xuyên.
+
+## Thực hành và giới hạn
+
+Strategy chỉ đáng dùng khi các nhánh có thể thay đổi độc lập hoặc được chọn theo dữ liệu/runtime. Trước khi refactor, hãy liệt kê invariant chung và phần thay đổi; nếu hai nhánh chỉ khác một hằng số, tham số hóa sẽ dễ đọc hơn việc tạo nhiều class.
+
+Một kiểm chứng tốt là test cùng một input qua từng strategy và test riêng bộ chọn strategy. Nếu thêm strategy mới buộc sửa một chuỗi `if` trung tâm, abstraction chưa đủ tốt.

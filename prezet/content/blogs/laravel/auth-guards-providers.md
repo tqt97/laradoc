@@ -27,3 +27,9 @@ Khi bạn gọi `Auth::user()`:
 
 **Q: Khi nào nên tạo Custom Guard?**
 **A:** Khi bạn cần xác thực qua các nguồn lạ: hệ thống LDAP, chứng chỉ số (Certificate), hoặc xác thực qua Header tùy chỉnh từ API Gateway.
+
+## Thực hành và giới hạn
+
+Guard quyết định cách request xác thực, provider quyết định nơi lấy user; đổi một bên không tự giải quyết mismatch của bên kia. Với nhiều guard, route/middleware phải chỉ rõ guard và test bằng user đúng/sai guard.
+
+Không nên dùng guard như phân quyền nghiệp vụ. Authorization vẫn cần policy/gate và phải được kiểm tra ở mọi entry point, gồm HTTP, command và job.

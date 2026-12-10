@@ -29,3 +29,9 @@ RateLimiter::for('api', function (Request $request) {
 **A:** Authentication (bạn là ai? - Token, Password). Authorization (bạn được làm gì? - Policies, Gates).
 **Q: Tại sao phải dùng Hashing cho API Tokens?**
 **A:** Giống như mật khẩu, API Token nếu lưu dạng thô (plain text) trong DB sẽ cực kỳ nguy hiểm. Laravel Sanctum băm token bằng `SHA-256` trước khi lưu vào DB.
+
+## Thực hành và giới hạn
+
+Bảo mật API là nhiều lớp: validate input, xác thực, phân quyền theo resource, rate limit, log an toàn và giới hạn dữ liệu trả về. Sanctum hay JWT chỉ giải quyết một phần identity, không thay thế authorization.
+
+Mỗi endpoint nên có test cho token thiếu/hết hạn, user đúng token nhưng sai quyền, input quá lớn và rate limit. Không log token, password hoặc dữ liệu cá nhân trong exception context.

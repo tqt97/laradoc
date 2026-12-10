@@ -31,3 +31,9 @@ Trong Laravel:
 **A:** Vì việc Đọc và Ghi có yêu cầu tài nguyên khác nhau. Đọc có thể cache, ghi cần nhất quán.
 **Q: Nhược điểm?**
 **A:** Codebase bị tăng gấp đôi, cần hệ thống sync dữ liệu giữa Read/Write DB (nếu tách DB).
+
+## Thực hành và giới hạn
+
+CQRS chỉ có ích khi read model và write model có nhu cầu khác nhau rõ rệt. Tách command/query trong một CRUD nhỏ có thể làm tăng ceremony mà không cải thiện latency hay tính đúng đắn.
+
+Nếu dùng queue hoặc read projection, phải định nghĩa độ trễ chấp nhận được, cách rebuild projection và cách xử lý event thất bại. Test cần bao phủ trạng thái dữ liệu trước khi projection bắt kịp.

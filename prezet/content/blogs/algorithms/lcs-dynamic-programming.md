@@ -38,3 +38,9 @@ function lcs($s1, $s2) {
 
 **Q: Độ phức tạp?**
 **A:** O(n*m). Nếu dữ liệu cực lớn, ta phải dùng **Space Optimization** (chỉ lưu 2 dòng cuối cùng của mảng DP) để giảm bộ nhớ từ O(n*m) xuống O(min(n, m)).
+
+## Thực hành và giới hạn
+
+LCS dạng bảng có độ phức tạp O(nm) cả thời gian lẫn bộ nhớ; khi chỉ cần độ dài, có thể giảm bộ nhớ còn O(min(n,m)). Nếu cần reconstruct subsequence, phải lưu thêm thông tin hoặc dùng chiến lược chia để trị phù hợp.
+
+Test nên có chuỗi rỗng, chuỗi giống nhau, nhiều đáp án cùng độ dài và ký tự Unicode nếu triển khai trên text thực tế.

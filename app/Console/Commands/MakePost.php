@@ -108,7 +108,7 @@ excerpt: Enter a brief description of the post here.
 date: {$date}
 author: {$author}
 category: {$category}{$ideaLine}
-image: /prezet/img/ogimages/{$slug}.png
+image: /prezet/img/ogimages/{$slug}.webp
 tags:
   - general
 ---

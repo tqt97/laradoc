@@ -34,3 +34,9 @@ function debounce(func, delay) {
 **A:** Dùng **Debounce** cho Search/Input (chờ gõ xong). Dùng **Throttle** cho Scroll/Resize/Game loop (cần phản hồi liên tục nhưng giới hạn tần suất).
 **Q: Ứng dụng trong React?**
 **A:** Luôn dùng `useMemo` hoặc `useCallback` để tạo ra các hàm debounce/throttle ổn định, tránh tạo mới ở mỗi render.
+
+## Thực hành và giới hạn
+
+Debounce gom một chuỗi sự kiện và chỉ chạy sau khi người dùng ngừng thao tác; throttle giới hạn tần suất chạy trong một khoảng thời gian. Search input thường cần debounce, còn scroll/resize thường cần throttle hoặc `requestAnimationFrame`.
+
+Phải cleanup timer khi component bị hủy và quyết định có chạy lần cuối hay không. Test burst events, event đơn lẻ, delay bằng 0 và callback bị throw.

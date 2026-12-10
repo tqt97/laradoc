@@ -27,3 +27,9 @@ JS phát triển mà không có hệ thống module chính thức. CJS ra đời
 
 **Q: "Tại sao ESM tốt hơn cho Tree-shaking?"**
 **A:** Vì ESM có cấu trúc tĩnh (Static Structure). Công cụ build (Webpack/Vite) có thể phân tích code mà không cần thực thi, từ đó xóa sạch những code không dùng đến. CJS thì phải thực thi code mới biết module đó export cái gì, làm việc tree-shaking trở nên cực khó.
+
+## Thực hành và giới hạn
+
+ESM và CommonJS khác nhau ở loading model, interop và thời điểm resolve module. Khi chuyển đổi, kiểm tra cả package export, default/named import và môi trường runtime; đổi extension đơn lẻ thường chưa đủ.
+
+Một module tốt có public surface nhỏ và không chạy side effect khi import. Test build trong đúng Node/bundler production để bắt lỗi chỉ xuất hiện sau bundling.

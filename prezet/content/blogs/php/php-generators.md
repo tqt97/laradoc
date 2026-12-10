@@ -22,3 +22,9 @@ PHP sẽ "đóng băng" trạng thái của hàm và trả về từng phần t�
 ## 3. Ứng dụng thực tế
 
 Dùng Generator khi đọc file log hoặc export dữ liệu lớn từ Database để đảm bảo ứng dụng luôn ổn định ở mức bộ nhớ thấp.
+
+## Thực hành và giới hạn
+
+Generator giúp xử lý tập dữ liệu lớn theo từng phần vì không cần materialize toàn bộ mảng. Nó không làm nguồn dữ liệu tự nhiên nhanh hơn; nếu query vẫn lấy toàn bộ rows trước khi yield thì lợi ích bộ nhớ đã mất.
+
+Khi dùng với file hoặc cursor database, cần đóng resource khi iteration kết thúc hoặc bị exception. Test nên kiểm tra thứ tự phần tử, iteration một lần và hành vi khi nguồn rỗng.

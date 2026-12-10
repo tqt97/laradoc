@@ -27,3 +27,9 @@ JavaScript đơn luồng. Nó xử lý bất đồng bộ thông qua:
 **Q: "Nếu có 100 Promise (microtask) và 1 setTimeout (macrotask), cái nào chạy trước?"**
 **A:** Microtasks (Promise) sẽ chạy hết sạch rồi mới đến Macrotask (setTimeout). Nếu Promise tiếp tục tạo ra Promise mới, Macrotask có thể bị "bỏ đói" (Starvation).
 **Mẹo:** Đừng block Event Loop bằng việc tạo ra quá nhiều Microtasks trong một tick.
+
+## Thực hành và giới hạn
+
+Đừng dùng Event Loop như lời giải thích chung cho mọi vấn đề bất đồng bộ. Hãy phân biệt microtask (Promise) và task (timer, I/O), vì một chuỗi microtask quá dài có thể trì hoãn việc render hoặc xử lý request tiếp theo.
+
+Khi debug, đo thời điểm enqueue và execute thay vì chỉ thêm `setTimeout`. Một ví dụ nhỏ với `Promise.resolve()`, `queueMicrotask()` và `setTimeout()` sẽ giúp người đọc dự đoán đúng thứ tự.

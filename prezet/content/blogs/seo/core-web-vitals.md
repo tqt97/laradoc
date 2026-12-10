@@ -2,7 +2,7 @@
 title: "Tối ưu Core Web Vitals: Chìa khóa để thống trị bảng xếp hạng Google"
 excerpt: "Tìm hiểu chi tiết về LCP, FID, và CLS - bộ ba chỉ số quan trọng quyết định trải nghiệm người dùng và vị trí SEO của website."
 date: "2026-04-27"
-image: "/prezet/img/blogs/seo/core-web-vitals.webp"
+image: "/prezet/img/ogimages/blogs-knowledge-web-performance-seo.webp"
 tags: ["seo", "performance", "web"]
 category: seo
 ---

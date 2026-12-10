@@ -25,3 +25,8 @@ Trong Laravel Queue, nếu bạn muốn các job "quan trọng" (ví dụ: gửi
 
 **Q: Tại sao dùng Heap để tìm Top 10 trong 1 triệu phần tử lại tốt hơn Sort?**
 **A:** Sort tốn O(n log n) và cần copy mảng. Dùng Min-Heap size 10 chỉ tốn O(n log 10) và chỉ lưu đúng 10 phần tử trong RAM.
+## Thực hành và giới hạn
+
+Heap phù hợp khi cần lấy phần tử ưu tiên nhất nhiều lần mà không cần sort toàn bộ dữ liệu. Push/pop thường O(log n), còn đọc phần tử đầu O(1); điều này khác với việc heap luôn trả ra một mảng đã sắp xếp.
+
+Xác định comparator và quy tắc tie-breaker trước khi code. Test heap rỗng, phần tử trùng, ưu tiên đảo chiều và input tăng/giảm hoàn toàn.

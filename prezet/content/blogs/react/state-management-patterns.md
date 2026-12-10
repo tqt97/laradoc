@@ -22,3 +22,9 @@ tags: [react, state-management, architecture, frontend]
 
 **Q: Khi nào dùng Context thay vì Redux/Zustand?**
 **A:** Context tốt cho những dữ liệu ít thay đổi (Theme, Auth, Locale). Nếu dữ liệu thay đổi thường xuyên (real-time, form lớn), Context gây re-render cả cây Component con, hãy dùng Zustand/Redux để tối ưu hóa re-render.
+
+## Thực hành và giới hạn
+
+Chọn state theo phạm vi và vòng đời: local UI state không nên đẩy vào global store chỉ vì tiện. Server state cần cache/invalidation, còn form state cần validation và dirty tracking; ba loại này có failure mode khác nhau.
+
+Trước khi thêm thư viện, vẽ luồng đọc/ghi và xác định source of truth. Test stale data, loading/error, optimistic update thất bại và reset khi đổi route.
