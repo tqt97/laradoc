@@ -116,6 +116,12 @@ Route::get('/', IndexController::class)->name('prezet.index');
 
 // Preserve old URLs after consolidating duplicate content.
 Route::redirect(
+    'blogs/architecture/laravel-design-choices',
+    '/blogs/architecture/decision-framework',
+    301
+);
+
+Route::redirect(
     'blogs/architecture/api-gateway-pattern',
     '/blogs/architecture/api-gateway-deep-dive',
     301
