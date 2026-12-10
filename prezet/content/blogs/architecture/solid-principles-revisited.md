@@ -20,7 +20,7 @@ Chốt lại contract dựa trên cách caller dùng kết quả:
 | Lấy tại cửa hàng miễn phí | `Quoted(0)`, được chọn phương thức |
 | Đối tác báo 35.000 đồng | `Quoted(35000)`, cùng đơn vị với hai cách cũ |
 | Địa chỉ hợp lệ nhưng ngoài vùng giao | `UnsupportedArea`, ẩn hoặc khóa lựa chọn |
-| Đối tác timeout | `TemporarilyUnavailable`, hiển thị trạng thái có thể thử lại |
+| Đối tác timeout, cửa hàng vẫn nhận khách đến lấy | Giao qua đối tác trả `TemporarilyUnavailable`, có thể thử lại. Lấy tại cửa hàng vẫn trả `Quoted(0)` và được chọn |
 
 Các trạng thái trong bảng là contract của ví dụ. Khi đưa vào tích hợp thật, cần đối chiếu mã lỗi, đơn vị tiền và quy tắc làm tròn của API đối tác.
 
@@ -34,6 +34,8 @@ Các trạng thái trong bảng là contract của ví dụ. Khi đưa vào tíc
 
 ## Bài kiểm để chọn mức tách
 
-Đặt một nhánh `match` và một adapter cạnh nhau trên cùng yêu cầu. Ở lần đổi đầu tiên, cả hai phương án có thể phải mở rộng kết quả từ số nguyên sang ba trạng thái. Sau khi contract ổn định, mô phỏng đổi cấu trúc JSON của đối tác hoặc thêm đối tác cùng contract. Chạy lại hai bộ test của caller và ghi số caller, contract và module phải sửa. Mục tiêu của fixture là **0 caller và 0 contract thay đổi** khi chỉ đổi format API. Trong ca timeout, không phương thức nào được hiển thị là miễn phí.
+Đặt một nhánh `match` và một adapter cạnh nhau trên cùng yêu cầu. Ở lần đổi đầu tiên, cả hai phương án có thể phải mở rộng kết quả từ số nguyên sang ba trạng thái. Sau khi contract ổn định, mô phỏng đổi cấu trúc JSON của đối tác hoặc thêm đối tác cùng contract. Chạy lại hai bộ test của caller và ghi số caller, contract và module phải sửa. Mục tiêu của fixture là **0 caller và 0 contract thay đổi** khi chỉ đổi format API.
+
+Chạy riêng ca timeout qua cả storefront và endpoint báo giá cho nhân viên. Ở mỗi caller, kiểm đồng thời hai phương thức: giao qua đối tác có trạng thái `TemporarilyUnavailable`, không có báo giá 0 đồng và không chọn được trong lần này. Lấy tại cửa hàng vẫn có `Quoted(0)`, hiển thị miễn phí và chọn được.
 
 Nếu thay đổi chỉ thêm một mức phí cố định, một nhánh `match` hoặc một dòng trong bảng giá có thể đáp ứng cùng bộ test và dễ đọc hơn. Tạo class cho từng mức phí chỉ để tránh một nhánh sẽ tăng số điểm điều hướng. Khi đang cân nhắc hình thức Service, Action hoặc Interface cho phần thực sự cần tách, xem [cách chọn theo trách nhiệm](/blogs/architecture/decision-framework).
