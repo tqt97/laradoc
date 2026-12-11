@@ -34,7 +34,7 @@ Với một `hasMany` tên `comments`, `$ticket->comments` trả kết quả qua
 
 Sau khi hydrate, Eloquent giữ giá trị gốc để so với trạng thái hiện tại. `isDirty('status')` xét thay đổi chưa lưu. Trong Laravel 12.56.0, một `save()` bình thường trên model đã tồn tại và sạch vẫn có thể phát `saving` và `saved`, ví dụ khi listener chỉ quan sát. Nếu không phát sinh thay đổi qua listener hoặc cast, đường này bỏ qua UPDATE cũng như `updating` và `updated`. Với đường có UPDATE, `updated` chạy sau câu SQL và có thể chạy **trước khi transaction bên ngoài commit**.
 
-Fixture sau chạy bằng PHP CLI từ thư mục repo sau khi cài dependencies. Nó dùng SQLite in-memory và một observer chỉ ghi nhận event. Lưu block vào file PHP có `<?php` ở đầu.
+Fixture sau chạy bằng PHP CLI từ thư mục repo sau khi cài dependencies. Nó dùng SQLite in-memory và đăng ký callback riêng cho từng model event, chẳng hạn `LifecycleTicket::updated(...)`. Trong ứng dụng, có thể gom các handler như `updated()` vào một lớp Observer rồi đăng ký bằng `Ticket::observe(TicketObserver::class)`. Cả hai cách nghe cùng model events. Lưu block vào file PHP có `<?php` ở đầu.
 
 ```php
 require getcwd().'/vendor/autoload.php';
