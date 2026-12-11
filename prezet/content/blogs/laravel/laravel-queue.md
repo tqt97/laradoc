@@ -1,499 +1,63 @@
 ---
-title: Laravel Queue là gì? Hướng dẫn từ cơ bản đến Production (Retry, Idempotency, Scaling)
-excerpt: Tìm hiểu Laravel Queue từ bản chất hoạt động, cách triển khai, retry, idempotency, xử lý lỗi, scaling và best practices production với ví dụ code chi tiết.
+title: 'Laravel Queue: Đo độ trễ và vận hành worker'
+excerpt: Theo dõi từ lúc nhận yêu cầu xuất báo cáo đến khi file sẵn sàng, tính ngân sách retry và chẩn đoán backlog theo từng queue.
 date: 2026-04-27
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-index.webp
 tags: [laravel, queue]
 ---
 
-## Glossary (Giải thích thuật ngữ – BẮT BUỘC ĐỌC)
+Một khách hàng bấm **Xuất báo cáo**. API trả `202` với `export_id` để khách hàng xem tiến độ. Nếu hàng đợi ngừng chạy, phép đo latency của API vẫn có thể đẹp trong khi toàn bộ báo cáo trễ. Mục tiêu của queue là chuyển việc tạo file sang tiến trình khác và cho người dùng một cách theo dõi kết quả.
 
-> Mục này giúp người đọc không bị “ngợp” bởi thuật ngữ tiếng Anh
+## Đặt mục tiêu ở thời điểm file tải được
 
-* **Queue (Hàng đợi):** nơi chứa các job để xử lý sau
-* **Job:** một công việc cụ thể (ví dụ: gửi email)
-* **Worker:** process chạy nền để xử lý job
-* **Asynchronous (Bất đồng bộ):** không chạy ngay lập tức, xử lý sau
-* **Synchronous (Đồng bộ):** chạy ngay trong request
-* **Consistency (Tính nhất quán):** dữ liệu có đúng ngay lập tức hay không
+Giả sử sản phẩm cam kết 99% yêu cầu đã nhận có file tải được trong 60 giây. Đây là SLO minh họa. Đếm theo `export_id` trong nhóm yêu cầu đã nhận, chỉ chấm sau khi nhóm có đủ 60 giây quan sát. Một export hết hạn, thất bại hoặc thiếu file vào mốc đó đều trượt mục tiêu, kể cả khi worker hoàn thành sau. Tách số yêu cầu bị từ chối do quá tải ra thành chỉ số riêng để thấy tác động của chính sách nhận việc.
 
-  * **Strong consistency:** dữ liệu luôn đúng ngay lập tức
-  * **Eventual consistency:** dữ liệu sẽ đúng sau một khoảng thời gian
-* **Idempotent:** gọi nhiều lần nhưng kết quả như 1 lần
-* **Retry:** thử lại khi job fail
-* **Backoff:** delay giữa các lần retry
-* **Concurrency:** nhiều worker xử lý cùng lúc
-* **Throughput:** số job xử lý mỗi giây
-* **Latency:** thời gian xử lý 1 job
-* **Inventory oversell (bán vượt tồn kho):** bán nhiều hơn số lượng thực có
+| Mốc đo | Cách đọc |
+| --- | --- |
+| `accepted_at` → enqueue thành công | Độ trễ từ lúc nhận yêu cầu đến khi driver xác nhận ghi job. Nếu dùng outbox, đoạn này gồm thời gian relay chờ và gửi. |
+| Enqueue → worker bắt đầu lần đầu | Thời gian chờ trong queue. Tách job đang sẵn sàng khỏi job chưa đến giờ chạy hoặc đang được worker giữ. |
+| Worker bắt đầu → kết thúc từng attempt | Thời gian thực thi. Nhóm theo queue và kết quả như thành công, release, timeout hoặc lỗi terminal. |
+| `accepted_at` → `ready_at` | Thời gian người dùng chờ. Chỉ ghi `ready_at` khi file đã tải được qua đường dẫn mà người dùng có quyền truy cập. |
 
-## 1. Queue là gì? (Bản chất kỹ thuật)
+Dùng `export_id` để ghép các mốc trong log. Ghi thêm connection, tên queue, job UUID và số attempt để phân biệt một yêu cầu nghiệp vụ với một lần chạy. Giữ các ID này trong log hoặc trace, còn histogram và counter dùng nhãn có số lượng giá trị thấp như queue và trạng thái.
 
-Queue là cơ chế giúp **tách xử lý nặng ra khỏi request**.
+Tách HTTP khỏi queue chỉ có ích khi tác vụ sau có trạng thái riêng. Ví dụ nếu API cần xác nhận đã giữ tồn kho thì phải kiểm invariant trước khi trả thành công, hoặc trả trạng thái chờ và nói rõ ai chốt kết quả. Nếu luồng export cam kết đã nhận việc ngay cả khi broker lỗi, lưu yêu cầu và ý định xử lý trong cùng transaction rồi để relay gửi lại. Khoảng hở giữa commit và enqueue được phân tích trong bài [Event, Listener và Queue](/blogs/architecture/event-driven-laravel).
 
-#### Vì sao cần?
+## Chọn connection trước khi tăng số worker
 
-Ví dụ:
+Connection chọn backend và cấu hình. Tên queue chọn luồng việc bên trong connection. Một worker chỉ xử lý các queue mà lệnh chạy của nó đăng ký.
 
-* Gửi email mất 300ms
-* Request cần <100ms
+| Driver | Cần kiểm trước khi chọn |
+| --- | --- |
+| `sync` | Handler chạy trong tiến trình gọi tại thời điểm dispatch có hiệu lực, có thể sau commit nếu được cấu hình. Dùng khi kết quả cần có ngay hoặc để kiểm logic handler. Muốn đo backlog hay chạy lại sau khi worker dừng, dùng backend bất đồng bộ. |
+| `database` | Job nằm trong bảng queue. Đo tải đọc/ghi, tranh chấp khi reserve và việc bảng queue cạnh tranh với truy vấn nghiệp vụ. Kiểm `retry_after` của connection. |
+| `redis` | Kiểm `retry_after`, cấu hình persistence, replication và eviction thực tế. Theo dõi memory và khả năng phục hồi message khi node khởi động lại hoặc failover. |
+| `sqs` | Đo độ trễ và chi phí API. Kiểm visibility timeout và redrive policy trên AWS. Các mốc reserve của Database và Redis không dùng làm cấu hình cho SQS. |
 
-👉 Nếu không dùng queue:
+Nếu tệp có thể tạo nhanh, ổn định và người dùng cần thấy ngay, xử lý đồng bộ giúp giảm trạng thái phải quản lý. Với báo cáo nặng, dành nhóm worker riêng cho `exports` để backlog ở đó không tranh hết slot với email hoặc tác vụ ngắn.
 
-* user phải chờ
-* server bị block
+## Đọc backlog trước khi scale
 
-👉 Nếu dùng queue:
+- **Có job sẵn sàng, tuổi job cũ nhất tăng, không có lượt bắt đầu.** Kiểm process manager, log khởi động, connection và tên queue. Một worker khỏe đang đọc `default` vẫn để `exports` đứng yên.
+- **Tuổi job tăng, có lượt bắt đầu, thời gian xử lý ổn định.** So tốc độ nhận và tốc độ hoàn tất, rồi thử thêm worker nếu DB, storage và dịch vụ phụ thuộc còn dư tải. Với tốc độ nhận 6 job/giây và trung bình mỗi job chiếm một worker trong 2 giây, 12 worker chỉ vừa khớp tải trung bình theo phép tính `6 × 2`. Cần thử với burst, phần retry và độ trễ đuôi trước khi chọn cấu hình.
+- **Tuổi job tăng cùng timeout hoặc 429.** Kiểm dependency trước. Tăng worker lúc upstream đã chạm quota có thể làm tỷ lệ lỗi và lượng retry tăng. Giảm concurrency, hoãn tải không gấp theo chính sách, hoặc trả trạng thái từ chối rõ ràng trước khi nhận thêm việc. Yêu cầu đã trả `202` phải còn trạng thái để theo dõi.
+- **Queue có ít job nhưng báo cáo vẫn trễ.** Kiểm job đã reserve, job có delay và trạng thái export trong DB. Một job mất nhiều thời gian chạy hoặc file chưa publish vẫn ảnh hưởng SLO dù hàng đợi sẵn sàng gần rỗng.
 
-* response trả ngay
-* xử lý phía sau
+Ví dụ kiểm tra trên môi trường thử nghiệm dùng connection `database`. Dừng worker của queue `exports`, tạo đúng một yêu cầu, xác nhận `202`, một job chờ và chưa có mốc bắt đầu. Với job thông thường (không tự ghi đè timeout) và `retry_after` lớn hơn 30 giây, chạy worker sau rồi xác nhận đúng một export chuyển sang `ready`, file tải được và hàng job biến mất.
 
-## 2. Worker là gì?
-
-#### Định nghĩa
-
-Worker là process chạy nền liên tục để xử lý job.
-
-#### Bản chất kỹ thuật
-
-```
-while (true) {
-    $job = getJob();
-    process($job);
-}
+```sh
+php artisan queue:work database --queue=exports --timeout=30 --stop-when-empty
 ```
 
-👉 Không giống request HTTP (chạy xong là chết)
-👉 Worker chạy mãi
+Ở môi trường chạy liên tục, cấu hình process manager như Supervisor khởi động lại worker cả khi process thoát bình thường do `queue:restart`. Chạy lệnh restart sau khi release đã sẵn sàng. Lệnh ghi tín hiệu vào cache, nên các worker cần đọc được đúng store và namespace. Kiểm PID hoặc mã release trong log lần chạy tiếp theo. Thời gian chờ dừng của process manager cần đủ để lượt chạy hợp lệ kết thúc. Khi đổi cấu trúc job, vẫn cần tương thích với payload cũ đã nằm trong queue, theo [bài Job Internals](/blogs/laravel/queue-job-internals).
 
-#### Tạo worker
+## Tính ngân sách retry theo thời hạn của người dùng
 
-```
-php artisan queue:work
-```
+Giả sử file phải sẵn sàng sau 60 giây, mục tiêu chờ trước lần chạy đầu tối đa 20 giây và mỗi lần gọi storage tốn tối đa 2 giây trong kịch bản này. Với ba lần thử và các khoảng chờ 5, 15 giây, job bắt đầu ở giây 20, 27 và 44 nếu worker nhận lại đúng lúc. Lần cuối kết thúc ở giây 46. Còn 14 giây cho các chi phí khác và lần chờ phát sinh. Nếu lần thứ ba chỉ được nhận ở giây 59, job cần kiểm thời hạn tuyệt đối đã lưu với yêu cầu. Với điều kiện dành đủ 2 giây để gọi storage, lượt đó kết thúc theo nhánh hết ngân sách trước khi bắt đầu thao tác.
 
-#### Production setup (chi tiết)
+Retry một lỗi tạm thời trong thời hạn còn lại. Đưa lỗi cấu hình sang diện xử lý hoặc báo trạng thái thất bại rõ ràng. Nếu storage có thể đã ghi file nhưng phản hồi bị mất, dùng cùng khóa tác động qua các lần thử và kiểm trạng thái đã ghi. Với API bên ngoài, cần xác nhận API đó hỗ trợ idempotency key trong thời gian mình có thể retry, hoặc có cách tra cứu kết quả trước khi gửi lại. Lock quanh handler giới hạn chạy chồng trong thời hạn lock. Nó không lưu được bằng chứng hệ thống đích đã nhận tác động. Xem [ca commit rồi mất ACK và cách phát lại job lỗi](/blogs/laravel/queue-job-internals) trước khi replay.
 
-###### 1. Supervisor
+Các ví dụ lệnh và hành vi Laravel trong bài dựa trên 12.56.0. Các mốc thời gian và lưu lượng trên là giả định để lập ngân sách. Khi áp dụng, đo theo workload và driver đã triển khai.
 
-* giữ worker luôn chạy
-* restart khi crash
-
-###### 2. Multiple worker
-
-* scale theo CPU core
-
-###### 3. Queue separation
-
-* emails
-* heavy_jobs
-
-## 3. Problem
-
-* Task nặng (email, API)
-* Traffic cao
-* Không muốn block request
-
-## 4. Naive Approach (Fail chi tiết)
-
-```
-Mail::send(...);
-```
-
-###### Fail vì
-
-**Blocking**
-
-* request phải chờ email gửi xong
-
-**Timeout**
-
-* SMTP chậm → request timeout
-
-**Throughput thấp**
-
-* 1 request = 1 job
-
-## 5. Laravel Queue Solution
-
-```
-SendEmailJob::dispatch($user);
-```
-
-👉 Job được đẩy vào queue thay vì chạy ngay
-
-## 6. Queue Driver (Giải thích đúng bản chất)
-
-Laravel hỗ trợ nhiều driver:
-
-| Driver   | Bản chất    | Ưu điểm   | Nhược điểm  | Khi dùng   |
-| -------- | ----------- | --------- | ----------- | ---------- |
-| sync     | chạy ngay   | đơn giản  | không async | dev/test   |
-| database | lưu DB      | durable   | chậm        | nhỏ        |
-| Redis    | in-memory   | rất nhanh | tốn RAM     | production |
-| SQS      | cloud queue | scale tốt | cost        | cloud      |
-
-👉 KHÔNG bắt buộc Redis
-👉 Redis chỉ là lựa chọn phổ biến vì tốc độ
-
-## 7. Under the Hood
-
-1. Serialize job
-2. Push vào driver
-3. Worker poll
-4. Execute
-
-## 8. Decision Tree (Chi tiết)
-
-```
-if task < 50ms
-    → sync
-
-if task > 100ms
-    → queue
-
-if cần strong consistency
-    → KHÔNG dùng queue
-
-if traffic cao
-    → Redis
-```
-
-## 9. Strong Consistency vs Queue (Giải thích sâu)
-
-###### Vì sao không dùng queue?
-
-Ví dụ inventory:
-
-* tồn kho = 10
-* 2 job chạy async
-  → cả 2 đều đọc = 10
-  → bán 2 lần
-
-👉 gây oversell
-
-## 10. Failure Matrix
-
-| Failure             | Nguyên nhân | Hậu quả       | Giải pháp   |
-| ------------------- | ----------- | ------------- | ----------- |
-| Duplicate           | retry       | dữ liệu sai   | idempotent  |
-| Worker chết         | crash       | job mất       | retry       |
-| Job fail giữa chừng | exception   | inconsistency | transaction |
-| Queue backlog       | load cao    | delay         | scale       |
-
-## 11. Cost Estimation
-
-#### Redis
-
-* mỗi job ~1KB–10KB
-* 1M job = ~1–10GB RAM
-
-#### Worker scaling formula
-
-```
-worker = jobs/sec * time/job
-```
-
-Ví dụ:
-
-* 1000 job/sec
-* 0.1s/job
-  → cần ~100 worker
-
-## 12. Scaling Strategy
-
-| Level | Giải pháp         | Vì sao chọn     |
-| ----- | ----------------- | --------------- |
-| 1     | 1 worker          | đơn giản        |
-| 2     | multi worker      | tăng throughput |
-| 3     | multi queue       | tách workload   |
-| 4     | Redis cluster     | scale storage   |
-| 5     | distributed queue | extreme scale   |
-
-## 13. Extreme Scale
-
-| Scenario     | Giải pháp    | Lý do            |
-| ------------ | ------------ | ---------------- |
-| 1M job/sec   | sharding     | tránh bottleneck |
-| multi-region | region queue | giảm latency     |
-
-## 14. Idempotency
-
-```
-if (Cache::has($key)) return;
-```
-
-👉 đảm bảo không duplicate
-
-## 15. Concurrency
-
-```
-Cache::lock('job')->get(function () {
-    // xử lý
-});
-```
-
-## 16. Example Code
-
-```
-class SendEmailJob implements ShouldQueue
-{
-    public $tries = 3; // retry 3 lần
-    public $timeout = 30; // tối đa 30s
-
-    public function handle()
-    {
-        // kiểm tra đã gửi chưa
-        if (Cache::has("email_sent_{$this->user->id}")) {
-            return;
-        }
-
-        // gửi email
-        Mail::to($this->user)->send(new WelcomeMail());
-
-        // đánh dấu đã gửi
-        Cache::put("email_sent_{$this->user->id}", true, 3600);
-    }
-}
-```
-
-## 17. Interview Q&A
-
-#### Q1: Queue có đảm bảo đúng 1 lần không?
-
-👉 Không.
-→ vì retry
-→ phải idempotent
-
-#### Q2: Idempotent là gì?
-
-👉 gọi nhiều lần vẫn như 1 lần
-
-#### Q3: Khi nào không dùng queue?
-
-👉 khi cần strong consistency (payment, inventory)
-
-#### Q4: Redis vs DB?
-
-👉 Redis nhanh, DB bền
-
-## 18. Production Incident
-
-* email gửi 2 lần
-* do retry
-* fix: idempotency
-
-## 19. Backpressure Strategy (Xử lý khi hệ thống quá tải)
-
-**Backpressure là gì?**
-
-* Backpressure = cơ chế kiểm soát khi hệ thống bị quá tải (overload).
-
-👉 Khi tốc độ job vào > tốc độ xử lý
-→ hệ thống cần “giảm áp lực”
-
-**Nếu KHÔNG có backpressure:**
-
-* Queue tăng vô hạn → tốn RAM (Redis có thể OOM)
-* Worker xử lý không kịp
-* Delay tăng mạnh → user bị chậm
-* Có thể dẫn đến:
-* crash Redis
-* timeout hàng loạt
-
-**Các chiến lược Backpressure**
-
-| Strategy       | Là gì            | Khi dùng           | Trade-off       |
-| -------------- | ---------------- | ------------------ | --------------- |
-| Drop job       | bỏ job           | job không critical | mất dữ liệu     |
-| Delay job      | xử lý sau        | traffic spike      | tăng latency    |
-| Rate limit     | giới hạn request | API public         | giảm throughput |
-| Priority queue | ưu tiên job      | nhiều loại job     | phức tạp        |
-
-Ví dụ Rate Limit trước khi dispatch
-
-```
-use Illuminate\Support\Facades\RateLimiter;
-
-$key = 'send-email';
-
-if (RateLimiter::tooManyAttempts($key, 100)) {
-    // quá tải → không đẩy job vào queue
-    return;
-}
-
-RateLimiter::hit($key);
-
-SendEmailJob::dispatch($user);
-```
-
-👉 Ý nghĩa:
-
-* tránh queue bị flood
-* giảm áp lực cho worker
-
-## 20. Dead Letter Queue (DLQ)
-
-**DLQ là gì?**
-
-Dead Letter Queue = nơi chứa các job đã fail nhiều lần.
-
-👉 Tránh:
-
-* retry vô hạn
-* loop vô tận
-
-**Flow chuẩn**
-
-```
-Job → Fail → Retry → Fail → Retry → Fail → DLQ
-```
-
-**Laravel implement**
-
-Laravel dùng bảng:
-
-```
-failed_jobs
-```
-
-**Xem job fail**
-
-```
-php artisan queue:failed
-```
-
-**Retry lại**
-
-```
-php artisan queue:retry all
-```
-
-**Best Practice**
-
-* Log lỗi chi tiết (exception + context)
-* Alert khi số lượng failed_jobs tăng bất thường
-* Không retry vô hạn (giới hạn tries)
-
-Ví dụ job fail
-
-```
-public function handle()
-{
-    throw new Exception("External API down");
-}
-```
-
-👉 Job sẽ:
-
-* retry
-* sau đó vào DLQ
-
-## 21. Benchmark (Hiệu năng thực tế)
-
-**Redis**
-
-~100k → 1M operations/sec (tuỳ hardware)
-latency rất thấp (~microseconds)
-
-**Worker throughput**
-
-| Job type          | Job/sec |
-| ----------------- | ------- |
-| nhẹ (log, cache)  | 200–500 |
-| trung bình (DB)   | 50–200  |
-| nặng (API, image) | 5–50    |
-
-**Ví dụ tính toán**
-
-* 10,000 job/sec
-* 1 worker xử lý 100 job/sec
-
-👉 cần:
-
-```
-10,000 / 100 = 100 worker
-```
-
-## 22. Advanced Failure Scenarios
-
-**Case 1: Worker memory leak**
-Nguyên nhân:
-
-* PHP process chạy lâu
-* memory không được giải phóng hoàn toàn
-
-Fix:
-
-```
-php artisan queue:work --max-jobs=100
-```
-
-👉 restart worker định kỳ
-
-**Case 2: Zombie job (job bị treo)**
-
-Nguyên nhân:
-
-* API không response
-* infinite loop
-
-Fix:
-
-```
-public $timeout = 30;
-```
-
-👉 kill job sau 30s
-
-**Case 3: Thundering Herd**
-Hiện tượng:
-
-* nhiều worker xử lý cùng 1 resource
-
-Fix:
-
-```
-Cache::lock('order_'.$id)->get(function () {
-    // xử lý critical section
-});
-```
-
-## 23. Production Setup (Chi tiết thực tế)
-
-Supervisor config
-
-```
-[program:laravel-worker]
-command=php artisan queue:work redis --sleep=3 --tries=3 --timeout=60
-numprocs=5
-autostart=true
-autorestart=true
-stdout_logfile=/var/log/worker.log
-```
-
-**Giải thích:**
-
-* numprocs=5 → 5 worker chạy song song
-* autorestart=true → crash tự restart
-* sleep=3 → nghỉ 3s khi không có job
-* tries=3 → retry tối đa 3 lần
-
-**Deploy strategy**
-
-Sau khi deploy code mới: ``` artisan queue:restart```
-
-👉 reload worker để load code mới
-👉 nếu không restart → worker vẫn chạy code cũ
-
-## 24. Full System Flow (Tổng hợp)
-
-```
-Request
- → dispatch job
- → queue (Redis / DB / SQS)
- → worker xử lý
- → retry nếu fail
- → DLQ nếu fail nhiều lần
-```
+Nguồn đối chiếu: [Laravel 12.x Queues](https://laravel.com/docs/12.x/queues) và [SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html).
