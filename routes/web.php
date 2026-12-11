@@ -121,10 +121,9 @@ Route::redirect(
     301
 );
 
-Route::redirect(
+Route::get(
     'blogs/laravel/service-container-lifecycle-tips',
-    '/blogs/laravel/laravel-service-container-deep-dive',
-    301
+    static fn () => redirect('/blogs/laravel/laravel-service-container-deep-dive', 301)
 );
 
 Route::redirect(

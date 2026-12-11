@@ -11,7 +11,9 @@ Một provider gọi API kho trong lúc khởi động để xác nhận cấu h
 
 ## Hai pha, ba thời điểm
 
-Trong đường bootstrap HTTP của Laravel 12.56.0, cấu hình được nạp trước `RegisterProviders` và `BootProviders`. `register()` là nơi công bố binding. Bạn có thể khai báo factory để dời việc tạo object đến lần resolve đầu tiên. `boot()` là nơi hoàn tất việc kết nối với thành phần đã đăng ký, chẳng hạn gắn listener hoặc đăng ký tài nguyên của package. Chữ ký `boot(InventoryClient $client)` tự resolve `InventoryClient` qua container. Đây là một điểm cần kiểm nếu thấy factory chạy trước khi use case bắt đầu.
+Trong đường bootstrap HTTP của Laravel 12.56.0, cấu hình được nạp trước `RegisterProviders` và `BootProviders`. `register()` công bố binding. Bạn có thể khai báo factory để dời việc tạo object đến lần resolve đầu tiên. `boot()` gắn các thành phần đã đăng ký, chẳng hạn listener hoặc tài nguyên của package.
+
+Nếu một provider khai báo `boot(InventoryPort $inventory)`, container resolve đúng interface đã bind ở ví dụ dưới. Nếu đây là lần resolve đầu, factory có thể tạo `InventoryClient` ngay trong bootstrap, kể cả khi request chưa dùng đến kho. Giữ constructor và bước setup chỉ đọc cấu hình hoặc gắn thành phần cục bộ. Gọi dịch vụ kho trong use case để lỗi mạng được xử lý tại nơi cần dữ liệu. Với chữ ký `boot(InventoryClient $client)`, container tìm binding cho chính concrete class. Trong ví dụ chỉ bind interface này, auto-wiring sẽ thiếu giá trị cho tham số `string $endpoint`.
 
 Giả sử `ReportsProvider::register()` gọi ngay `$this->app->make(InventoryPort::class)` để chuẩn bị report. Nếu `InventoryProvider` còn chưa đăng ký binding, resolve interface sẽ thất bại. Cho provider đăng ký factory hoặc đăng ký use case trong `register()`, rồi để entry point resolve khi report thực sự chạy. Nếu cần gắn listener trong `boot()`, đăng ký listener theo class để việc gắn listener không tự mở kết nối. Kiểm thêm việc provider khác gọi use case trong pha bootstrap, vì chuyển lệnh gọi từ `register()` sang `boot()` vẫn có thể giữ nguyên I/O trên đường khởi động.
 

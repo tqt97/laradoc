@@ -22,8 +22,8 @@ Pipeline có ích khi nhiều cấu hình thực sự dùng lại các bước v
 | Đại lý với cùng giá gốc, có phụ phí và không dùng khuyến mãi web | 110.000 đồng. Cấu hình web không ảnh hưởng kênh đại lý. |
 | Dữ liệu bị từ chối ở bước kiểm đơn | Kết quả có lý do từ chối. Các bước tính tiền tiếp theo và đích cuối có 0 lần gọi. |
 
-## Vì sao bước đứng đầu có thể chạy thêm đoạn cuối
-
-Trong `Illuminate\Pipeline\Pipeline::then()` của Laravel dùng ở repo này, `array_reduce` nhận danh sách từ `array_reverse($this->pipes())` và khởi đầu bằng closure đích. Với `[A, B]`, Laravel bọc B quanh đích rồi bọc A quanh B. Nếu cả hai gọi `$next`, trace là `A vào → B vào → đích → B ra → A ra`. Nếu B trả kết quả ngay, đích không chạy. A vẫn thực hiện đoạn sau `$next` nếu nhận được kết quả bình thường. Bài [Laravel Pipeline](/blogs/laravel/pipeline-pattern) đi sâu vào API và middleware của framework.
+## Đặt ranh giới giữa tính giá và ghi dữ liệu
 
 Giữ phép tính báo giá có thể chạy lại trên cùng dữ liệu. Nếu bước tiếp theo cần giữ tồn kho, gọi cổng thanh toán hoặc thử lại qua nhiều lần chạy, dùng một use case công khai trạng thái, ranh giới transaction và cách xử lý kết quả chưa xác định. Khi đó việc ghi thêm một pipe vào danh sách có thể che khuất chi phí và ý nghĩa của thao tác ghi.
+
+Xem [Laravel Pipeline](/blogs/laravel/pipeline-pattern) để kiểm thứ tự thực thi, cách Laravel dừng chuỗi và trả kết quả về các bước trước.
