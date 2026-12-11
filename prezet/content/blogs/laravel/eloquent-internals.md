@@ -1,49 +1,106 @@
 ---
-title: "Eloquent Internals: Hiểu sâu về Builder, Magic Methods và Life Cycle"
-excerpt: Khám phá cách Laravel "phù phép" dữ liệu thông qua Eloquent, cơ chế hoạt động của Builder, giải mã các Magic Methods và quy trình khởi tạo Model từ Database.
+title: "Eloquent Internals: Từ lời gọi Builder đến SQL và Model Events"
+excerpt: Lần theo where, save và update để biết truy vấn nào chạy, event nào phát và khi nào observer sẽ bị bỏ qua.
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-eloquent-internals.webp
 tags: [laravel, eloquent, orm, php-internals, architecture]
 ---
 
-Eloquent là một trong những tính năng mạnh mẽ nhất của Laravel, nhưng cũng là nơi dễ gây hiểu lầm nhất về mặt hiệu năng. Để trở thành một Senior Laravel Developer, bạn không thể chỉ biết dùng `User::all()`, bạn cần hiểu điều gì xảy ra bên dưới.
+Bạn thêm observer ghi lịch sử khi ticket chuyển sang `closed`. Màn hình chi tiết dùng `$ticket->update(['status' => 'closed'])`, còn nút đóng hàng loạt gọi `Ticket::whereIn('id', $ids)->update(['status' => 'closed'])`. Cả hai cập nhật được bảng `tickets`. Chỉ đường ghi qua từng model mới đi qua observer `updated`.
 
-## 1. Giải mã "Ma thuật" (Magic Methods)
+Các trace dưới đây đối chiếu với Laravel **12.56.0**. Ví dụ dùng model mặc định, bỏ qua override của dự án.
 
-Eloquent dựa dẫm rất nhiều vào các Magic Methods của PHP để tạo ra cú pháp mượt mà (Fluent API).
+## Lần theo kiểu trả về trước khi đọc SQL
 
-- **`__get()` và `__set()`:** Khi bạn gọi `$user->name`, Eloquent không tìm thuộc tính `$name` trong class. Thay vào đó, nó gọi `__get('name')`, tìm kiếm trong mảng `$attributes`. Điều này cho phép Laravel thực hiện các logic như **Accessors** và **Mutators** một cách minh bạch.
-- **`__call()` và `__callStatic()`:** Đây là cách Eloquent chuyển hướng từ Model sang `Eloquent\Builder`. Ví dụ, khi bạn gọi `User::where(...)`, bản chất là Laravel khởi tạo một Query Builder mới và "ủy quyền" việc thực thi cho nó.
+`Ticket::where('status', 'open')` là lời gọi tĩnh tới một method không được khai báo trên model mặc định. `Model::__callStatic()` tạo một instance và gọi method trên instance đó. `Model::__call()` chuyển `where` sang `newQuery()`. Eloquent Builder giữ model, global scopes và cấu hình eager loading. Call `where` thông thường được chuyển tiếp sang Query Builder để thêm điều kiện. Query Builder giữ các thành phần SQL và bindings. Tới đây SQL vẫn chưa chạy.
 
-## 2. Vòng đời của một Model (Model Life Cycle)
+| Lời gọi tiếp theo | Kết quả và đường thực thi |
+| --- | --- |
+| `->get()` | Chạy SELECT và trả collection model. Eloquent áp dụng scopes, hydrate kết quả rồi xử lý eager loading đã khai báo. |
+| `->count()` | Chạy phép đếm qua Query Builder và trả số. Đường này không hydrate model cho từng hàng. |
+| `->update(['status' => 'closed'])` | Chạy UPDATE qua Query Builder và trả số hàng bị ảnh hưởng theo driver. Eloquent có thể bổ sung `updated_at` khi model dùng timestamps. |
+| `->first()?->update(['status' => 'closed'])` | SELECT lấy một model nếu có. Lời gọi sau đó là `Model::update()`, qua `fill()` và `save()`. Quy tắc mass assignment áp dụng ở `fill()`. |
 
-Mỗi khi bạn truy vấn dữ liệu, Eloquent trải qua các bước:
+`->toSql()` và `->getBindings()` giúp xem dạng SELECT đang dựng. Để xác nhận **câu SQL thực sự chạy**, quan sát `QueryExecuted` lúc gọi thao tác cuối. Một query có `with()` có thể phát thêm SELECT sau khi query gốc kết thúc. Một lần ghi qua model cũng có thể phát thêm SQL từ observer hoặc touch. Đếm theo đúng connection và giới hạn cửa sổ đo quanh thao tác cần hiểu.
 
-1. **Query Construction:** Builder xây dựng câu lệnh SQL.
-2. **Hydration:** Đây là bước quan trọng nhất. Sau khi nhận kết quả từ DB, Laravel tạo ra các instance Model mới và đổ dữ liệu vào mảng `$attributes`. Event `retrieved` sẽ được bắn ra ở bước này.
-3. **Synchronization:** Laravel lưu trữ một bản sao của dữ liệu gốc trong mảng `$original`. Khi bạn gọi `save()`, nó so sánh `$attributes` và `$original` để chỉ cập nhật những cột thực sự thay đổi (Dirty check).
+## Đọc property khác với gọi method quan hệ
 
-## 3. Builder vs Query Builder: Sự phân hóa trách nhiệm
+`$ticket->status` đi qua `__get()` và `getAttribute()`. Eloquent nhận biết raw attribute, cast hoặc accessor và chuyển đổi giá trị khi đường đọc cần tới nó. `$ticket->status = 'closed'` đi qua `__set()` và `setAttribute()`, nơi mutator hoặc cast ghi có thể chạy. Việc gán vẫn ở trong bộ nhớ cho đến khi ghi.
 
-- **`Illuminate\Database\Query\Builder`:** Là lớp thấp nhất, chịu trách nhiệm tạo ra các câu SQL thuần túy (`select`, `join`, `where`). Nó không biết gì về Model.
-- **`Illuminate\Database\Eloquent\Builder`:** Là lớp bao bọc (wrapper). Nó sử dụng Query Builder để lấy dữ liệu, nhưng sau đó thực hiện các nhiệm vụ của ORM như: nạp các quan hệ (Eager Loading), áp dụng Global Scopes, và chuyển đổi kết quả thành các Model object.
+Với một `hasMany` tên `comments`, `$ticket->comments` trả kết quả quan hệ. Nếu quan hệ đã được load, instance dùng lại giá trị đã giữ trong `relations`. Trong cấu hình lazy loading thông thường, lần đọc property đầu tiên có thể chạy SQL rồi giữ kết quả trên instance. `$ticket->comments()->count()` lấy đối tượng quan hệ rồi chạy COUNT theo các điều kiện hiện tại, kể cả khi property đã được load. Nếu cần giới hạn query hoặc bộ nhớ khi đọc hàng loạt, xem [fixture N+1 và phép đo hydration](/blogs/laravel/eloquent-hydration-process).
 
-## 4. Tối ưu hóa: Eager Loading Internals
+## Một lỗi có thể tái hiện bằng ba đường ghi
 
-Lỗi N+1 xảy ra khi bạn truy cập quan hệ mà không khai báo trước. Cơ chế nạp của Laravel hoạt động như sau:
+Sau khi hydrate, Eloquent giữ giá trị gốc để so với trạng thái hiện tại. `isDirty('status')` xét thay đổi chưa lưu. Trong Laravel 12.56.0, một `save()` bình thường trên model đã tồn tại và sạch vẫn có thể phát `saving` và `saved`, ví dụ khi listener chỉ quan sát. Nếu không phát sinh thay đổi qua listener hoặc cast, đường này bỏ qua UPDATE cũng như `updating` và `updated`. Với đường có UPDATE, `updated` chạy sau câu SQL và có thể chạy **trước khi transaction bên ngoài commit**.
 
-1. **Lazy Loading:** Mỗi lần bạn gọi `$user->posts`, một câu query mới được bắn vào DB. Nếu có 100 user, bạn có 100 query.
-2. **Eager Loading (`with`):** Laravel thu thập tất cả ID của user, sau đó chỉ chạy **duy nhất 1 câu query** với toán tử `WHERE IN (id1, id2, ...)`. Sau đó, nó map kết quả vào từng user object bằng cách duyệt mảng trong PHP. Tốc độ PHP xử lý mảng nhanh hơn hàng nghìn lần so với round-trip tới Database.
+Fixture sau chạy bằng PHP CLI từ thư mục repo sau khi cài dependencies. Nó dùng SQLite in-memory và một observer chỉ ghi nhận event. Lưu block vào file PHP có `<?php` ở đầu.
 
-## 5.Câu hỏi nhanh
+```php
+require getcwd().'/vendor/autoload.php';
 
-**Câu hỏi:** Tại sao việc sử dụng `update(['status' => 'active'])` trên một Builder (`User::where(...)->update(...)`) lại không kích hoạt các Eloquent Observers như `updated` hay `updating`?
+use Illuminate\Database\Capsule\Manager;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Events\Dispatcher;
 
-**Trả lời:**
-Bởi vì khi bạn gọi `update()` trực tiếp trên Builder, Laravel sẽ thực thi câu lệnh SQL `UPDATE ...` thẳng xuống Database thông qua Query Builder mà **không qua bước Hydration**. Do không có instance Model nào được tạo ra hoặc thay đổi trạng thái trong bộ nhớ PHP, các sự kiện của Model (Observers) sẽ không được kích hoạt.
-*Giải pháp:* Nếu cần Observers, bạn phải lấy Model về (`get()`), lặp qua và update từng cái, hoặc sử dụng các giải pháp thay thế như `DB::transaction`.
+class LifecycleTicket extends Model
+{
+    protected $table = 'tickets';
+    protected $fillable = ['status'];
+    public $timestamps = false;
+}
 
-## 6. Kết luận
+$db = new Manager;
+$db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
+$db->setEventDispatcher(new Dispatcher);
+$db->bootEloquent();
 
-Làm chủ Eloquent là làm chủ tư duy về cách dữ liệu di chuyển trong hệ thống. Đừng coi nó là phép thuật, hãy coi nó là một công cụ có cấu trúc và logic rõ ràng.
+$conn = $db->getConnection();
+$conn->statement('create table tickets (id integer primary key, status text not null)');
+$conn->table('tickets')->insert([
+    ['id' => 1, 'status' => 'open'],
+    ['id' => 2, 'status' => 'open'],
+]);
+
+$events = [];
+LifecycleTicket::saving(function () use (&$events) { $events[] = 'saving'; });
+LifecycleTicket::updating(function () use (&$events) { $events[] = 'updating'; });
+LifecycleTicket::updated(function () use (&$events) { $events[] = 'updated'; });
+LifecycleTicket::saved(function () use (&$events) { $events[] = 'saved'; });
+
+$ticket = LifecycleTicket::findOrFail(2);
+$conn->enableQueryLog();
+$conn->flushQueryLog();
+
+$affected = $conn->transaction(
+    fn () => LifecycleTicket::whereKey(1)->update(['status' => 'closed'])
+);
+$bulk = [$affected, count($conn->getQueryLog()), $events];
+$bulkStatus = $conn->table('tickets')->where('id', 1)->value('status');
+
+$conn->flushQueryLog();
+$events = [];
+$ticket->status = 'closed';
+$dirtyBefore = $ticket->isDirty('status');
+$ticket->save();
+$instance = [$dirtyBefore, $ticket->isDirty('status'), count($conn->getQueryLog()), $events];
+
+$conn->flushQueryLog();
+$events = [];
+$ticket->save();
+$unchanged = [count($conn->getQueryLog()), $events];
+
+if ($bulkStatus !== 'closed'
+    || $bulk !== [1, 1, []]
+    || $instance !== [true, false, 1, ['saving', 'updating', 'updated', 'saved']]
+    || $unchanged !== [0, ['saving', 'saved']]) {
+    throw new RuntimeException(json_encode(compact('bulkStatus', 'bulk', 'instance', 'unchanged')));
+}
+```
+
+Transaction ở ca bulk giữ tính nguyên tử của các thao tác DB bên trong. Observer vẫn bị bỏ qua. Dùng builder update khi thay đổi thực sự là một phép ghi theo tập, ví dụ gắn cờ kỹ thuật cho tất cả hàng khớp điều kiện. Nếu mỗi ticket phải đi qua quy tắc chuyển trạng thái hoặc ghi lịch sử, gọi chung luồng nghiệp vụ từ màn hình chi tiết và màn hình bulk. Chọn xử lý từng model theo lô nếu chính semantics của model là thứ cần giữ. Nếu chọn xử lý theo tập, hãy thiết kế phần ghi lịch sử rõ ràng cùng transaction và kiểm cả số ticket đổi trạng thái lẫn số bản ghi lịch sử. Tác vụ ngoài DB, chẳng hạn gửi email, cần quy định riêng về thời điểm sau commit và khả năng gửi lại.
+
+## Đối chiếu source
+
+- [Model ở Laravel 12.56.0](https://github.com/laravel/framework/blob/v12.56.0/src/Illuminate/Database/Eloquent/Model.php) có các điểm vào `__callStatic()`, `__call()`, `save()` và `performUpdate()`.
+- [Eloquent Builder ở Laravel 12.56.0](https://github.com/laravel/framework/blob/v12.56.0/src/Illuminate/Database/Eloquent/Builder.php) có `__call()`, `get()`, `getModels()` và `update()`. [HasAttributes](https://github.com/laravel/framework/blob/v12.56.0/src/Illuminate/Database/Eloquent/Concerns/HasAttributes.php) có `getAttribute()` và `getRelationValue()`.
