@@ -122,6 +122,12 @@ Route::redirect(
 );
 
 Route::redirect(
+    'blogs/laravel/service-container-lifecycle-tips',
+    '/blogs/laravel/laravel-service-container-deep-dive',
+    301
+);
+
+Route::redirect(
     'blogs/architecture/api-gateway-pattern',
     '/blogs/architecture/api-gateway-deep-dive',
     301

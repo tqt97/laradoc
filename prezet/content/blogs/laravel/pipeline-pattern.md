@@ -1,90 +1,74 @@
 ---
-title: "Pipeline Pattern trong Laravel: Bí mật đằng sau Middleware và hơn thế nữa"
-excerpt: Khám phá sức mạnh của mẫu thiết kế Pipeline, cách Laravel sử dụng nó để xử lý request và cách bạn có thể tự áp dụng nó vào code nghiệp vụ để giảm độ phức tạp.
+title: "Laravel Pipeline: Thứ tự middleware, short-circuit và đường response"
+excerpt: Dùng marker để kiểm lớp nào chạy, khi nào pipeline trả sớm và cách exception đi qua pipeline thường hoặc HTTP.
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-pipeline-pattern.webp
 tags: [laravel, pipeline, design-patterns, middleware, refactoring]
 ---
 
-Bạn đã bao giờ tự hỏi làm thế nào một Request trong Laravel lại có thể đi qua hàng chục lớp Middleware (kiểm tra Auth, check CSRF, log dữ liệu...) một cách trơn tru trước khi đến được Controller? Bí mật nằm ở **Pipeline Pattern**.
+Middleware B từ chối request và trả `403` trước khi gọi `$next`. Controller dừng ở đâu thì dễ đoán. Phần dễ nhầm hơn là đoạn code sau `$next` ở middleware A, vốn đã gọi B, vẫn có thể nhận response `403` và chạy tiếp.
 
-## 1. Pipeline Pattern là gì?
+## Đọc onion model từ dấu vết thực thi
 
-Pipeline là một mẫu thiết kế cho phép bạn chuyển một dữ liệu đầu vào qua một chuỗi các "đoạn ống" (pipes). Mỗi đoạn ống sẽ thực hiện một nhiệm vụ cụ thể, thay đổi dữ liệu đó hoặc kiểm tra điều kiện, rồi chuyển nó cho đoạn ống tiếp theo.
-
-Hãy tưởng tượng nó như một dây chuyền lắp ráp ô tô:
-
-- Stage 1: Lắp khung.
-- Stage 2: Lắp động cơ.
-- Stage 3: Sơn màu.
-- Output: Một chiếc xe hoàn chỉnh.
-
-## 2. Cách Laravel sử dụng Pipeline
-
-Mọi người đều biết Middleware, nhưng ít ai biết chúng được điều phối bởi class `Illuminate\Pipeline\Pipeline`. Logic cốt lõi của nó là hàm `array_reduce` của PHP.
+Đây là fixture dùng `Illuminate\Pipeline\Pipeline` thuần. Lưu file ở thư mục gốc của Laravel và chạy bằng PHP. Đổi `$blocked` giữa `false` và `true` để thấy đường vào và đường ra.
 
 ```php
-// Một cách trừu tượng, Laravel xử lý request như sau:
-return app(Pipeline::class)
-    ->send($request)
-    ->through($middleware)
-    ->then(function ($request) {
-        return $this->dispatchToRouter($request);
-    });
-```
+<?php
 
-## 3. Tự ứng dụng Pipeline vào Code nghiệp vụ
+require __DIR__.'/vendor/autoload.php';
 
-Đừng chỉ dùng Pipeline cho Middleware. Hãy tưởng tượng bạn có logic xử lý đơn hàng cực kỳ phức tạp với nhiều bước:
-
-1. Tính thuế.
-2. Áp dụng khuyến mãi.
-3. Kiểm tra kho.
-4. Tính phí vận chuyển.
-
-Thay vì viết một hàm `processOrder()` dài 500 dòng với hàng chục câu `if/else`, hãy dùng Pipeline:
-
-```php
 use Illuminate\Pipeline\Pipeline;
+use Symfony\Component\HttpFoundation\Response;
 
-$order = app(Pipeline::class)
-    ->send($order)
-    ->through([
-        \App\Pipelines\Orders\CalculateTax::class,
-        \App\Pipelines\Orders\ApplyDiscount::class,
-        \App\Pipelines\Orders\CheckInventory::class,
-        \App\Pipelines\Orders\CalculateShipping::class,
-    ])
-    ->thenReturn();
+$trace = [];
+$blocked = true;
+
+$a = function ($request, $next) use (&$trace) {
+    $trace[] = 'A in';
+    $response = $next($request);
+    $trace[] = 'A out';
+
+    $response->headers->set('X-Outer', 'A');
+
+    return $response;
+};
+
+$b = function ($request, $next) use (&$trace, $blocked) {
+    $trace[] = 'B in';
+
+    if ($blocked) {
+        return new Response('Forbidden', 403);
+    }
+
+    $response = $next($request);
+    $trace[] = 'B out';
+
+    return $response;
+};
+
+$response = (new Pipeline())
+    ->send('request-demo')
+    ->through([$a, $b])
+    ->then(function () use (&$trace) {
+        $trace[] = 'destination';
+
+        return new Response('Created', 201);
+    });
+
+echo implode(' → ', $trace).PHP_EOL;
+echo $response->getStatusCode().' '.$response->headers->get('X-Outer').PHP_EOL;
 ```
 
-Mỗi class pipe sẽ có một hàm `handle`:
+| Ca | Trace | Kết quả |
+| --- | --- | --- |
+| Cho qua | `A in → B in → destination → B out → A out` | `201`, header `X-Outer: A` |
+| Chặn tại B | `A in → B in → A out` | `403`, vẫn có `X-Outer: A`, không chạy đích |
 
-```php
-public function handle($order, $next)
-{
-    // Logic của bạn ở đây...
-    $order->total += 100;
+`send()` đặt giá trị đầu vào, `through()` khai báo thứ tự lúc đi vào, còn `then()` đặt hàm đích. Trong Laravel 12.56.0, `Pipeline::then()` lấy `array_reverse($this->pipes())` trước khi `array_reduce()`. Với `[A, B]`, bước reduce bọc B quanh đích trước, rồi bọc A quanh B. Nếu bọc theo danh sách chưa đảo, B sẽ nằm ngoài A. `thenReturn()` đặt đích trả lại giá trị nhận được. Với pipe dạng tên class, truyền container vào pipeline để nó resolve class và gọi `handle()` theo mặc định.
 
-    return $next($order); // Chuyển sang bước tiếp theo
-}
-```
+## Short-circuit khác exception
 
-## 4. Ưu điểm vượt trội
+Thay response `403` trong fixture bằng `throw new RuntimeException('denied')`. Pipeline thuần ném exception ra caller. `A out` sau lời gọi `$next` không chạy. Đặt thao tác dọn dẹp vào `finally` quanh `$next` nếu cần chạy cả khi có exception. Đối với HTTP, Kernel và Router dùng `Illuminate\Routing\Pipeline`. Khi passable là `Illuminate\Http\Request` và container có exception handler, pipeline này có thể render lỗi thành response trong lớp bọc phía trong. Khi đó middleware ngoài có thể nhận response và chạy đoạn sau `$next`. Để kiểm middleware gắn header lỗi, chạy thêm ca ném `HttpException(403)` qua route HTTP và kiểm cả status lẫn header. Các nhánh lỗi trong chính exception handler có thể cho kết quả khác.
 
-- **Single Responsibility:** Mỗi bước xử lý nằm trong 1 class riêng biệt.
-- **Dễ dàng mở rộng:** Muốn thêm bước "Gửi thông báo", chỉ cần thêm 1 class vào mảng `through`.
-- **Dễ Unit Test:** Bạn có thể test từng Pipe một cách cô lập.
-- **Code "Sạch":** Hàm chính của bạn cực kỳ ngắn gọn và mang tính khai báo (Declarative).
-
-## 5.Câu hỏi nhanh
-
-**Câu hỏi:** Điều gì xảy ra nếu một "Pipe" không gọi hàm `$next($passable)` mà trả về kết quả ngay lập tức?
-
-**Trả lời:**
-Toàn bộ chuỗi Pipeline sẽ **dừng lại ngay lập tức**. Đây chính là cơ chế "bẻ lái" của Middleware. Ví dụ: Nếu `AuthMiddleware` thấy người dùng chưa đăng nhập, nó trả về redirect sang trang login thay vì gọi `$next($request)`. Kết quả là request sẽ không bao giờ chạm tới được Controller. Điều này cực kỳ hữu ích để ngăn chặn các tác vụ không hợp lệ ngay từ đầu chuỗi xử lý.
-
-## 6. Kết luận
-
-Pipeline Pattern là một trong những "viên ngọc quý" của Laravel. Hiểu và áp dụng nó sẽ giúp bạn chuyển từ tư duy viết code "thủ tục" (procedural) sang tư duy xây dựng kiến trúc (architectural).
+Nếu chỉ cần tuần tự gọi vài hàm với thứ tự cố định, viết chúng trực tiếp để người đọc thấy ngay kiểu dữ liệu và điểm trả về. Pipeline phù hợp khi danh sách bước cần cấu hình hoặc từng bước thực sự cần bọc và dừng luồng. Short-circuit điều khiển bước nào được chạy, nên các tác động đã thực hiện trước đó vẫn cần hợp đồng transaction hoặc bù trừ riêng. Xem [Pipeline nghiệp vụ theo kênh](/blogs/architecture/pipeline-pattern) nếu cần chọn mô hình workflow, và [Middleware Mechanics](/blogs/laravel/laravel-middleware-mechanics) nếu cần tìm các middleware thực sự được lắp vào một route.

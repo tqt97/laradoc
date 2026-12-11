@@ -1,33 +1,60 @@
 ---
-title: "Service Container Deep Dive: Cơ chế Auto-wiring & Reflection"
-excerpt: Giải mã sức mạnh của Service Container. Tại sao bạn không cần 'new' class? Tìm hiểu về Reflection API và Dependency Injection.
+title: "Laravel Service Container: Resolve, binding và vòng đời instance"
+excerpt: Theo dõi container khi thiếu binding hoặc tham số, rồi dùng hai lượt xử lý để kiểm tra bind, singleton và scoped.
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-service-container-deep-dive.webp
 tags: [laravel, service-container, di, internals]
 ---
 
-## 1. Bài toán
+Container có thể tự tạo một class cụ thể, nhưng không thể suy ra cổng gửi nào bạn muốn dùng cho interface `ReceiptSender`, hay giá trị nào phải truyền cho `string $endpoint`. Lỗi ở đây cho biết chính xác quyết định nào ứng dụng còn nợ.
 
-Laravel cho phép bạn type-hint `Request $request` trong controller. Nó lấy instance từ đâu? Tại sao nó biết class đó cần gì?
+## Theo dõi một lần resolve
 
-## 2. Bản chất (Reflection)
+Lưu đoạn sau thành một file PHP ở thư mục gốc của ứng dụng Laravel để chạy thử với Composer autoloader.
 
-Container dùng Reflection API (`ReflectionClass`, `ReflectionMethod`) để soi constructor của class.
+```php
+<?php
 
-1. Tìm constructor.
-2. Kiểm tra các tham số của constructor.
-3. Với mỗi tham số, Container lại đệ quy tìm cách khởi tạo.
+require __DIR__.'/vendor/autoload.php';
 
-## 3. Tại sao dùng Container?
+use Illuminate\Container\Container;
 
-- **Decoupling:** Code không bị "cứng" vào một implementation. Có thể đổi class `EmailService` thành `SnsService` chỉ bằng 1 dòng bind.
-- **Dễ Unit Test:** Thay vì gọi Service thật, ta bind một Mock vào Container khi chạy test.
+interface ReceiptSender {}
 
-## 4. Câu hỏi nhanh
+final class MailReceiptSender implements ReceiptSender
+{
+    public function __construct(public readonly string $endpoint) {}
+}
 
-**Q: Singleton vs Bind?**
-**A:** Singleton: Tạo 1 instance duy nhất, dùng lại mãi mãi. Bind: Tạo mới mỗi lần được gọi (Factory pattern).
-**Q: Lỗi "Circular Dependency" xảy ra khi nào?**
-**A:** Khi Class A cần Class B, và Class B lại cần Class A. Container sẽ đứng hình (loop đệ quy).
-*Mẹo:* Sử dụng `Closure` hoặc `Setter Injection` để ngắt vòng lặp này.
+final class SendReceipt
+{
+    public function __construct(public readonly ReceiptSender $sender) {}
+}
+
+$app = new Container();
+
+$app->bind(ReceiptSender::class, fn () => new MailReceiptSender('smtp.test'));
+
+echo $app->make(SendReceipt::class)->sender->endpoint.PHP_EOL; // smtp.test
+```
+
+`make(SendReceipt::class)` chưa có instance hay binding trực tiếp, nên container đọc constructor bằng Reflection và tìm cách resolve `ReceiptSender`. Binding đã đăng ký cung cấp factory với endpoint cụ thể. Xóa binding thì interface không thể được khởi tạo. Đổi binding thành `$app->bind(ReceiptSender::class, MailReceiptSender::class)` thì container tìm được class, nhưng báo lỗi ở tham số `$endpoint` chưa có giá trị. Hai lỗi có cách sửa khác nhau. Có thể cấp tham số từ cấu hình trong factory. Một giá trị chỉ biết lúc thực thi, chẳng hạn mã đơn, nên được truyền vào phương thức nghiệp vụ.
+
+Nếu trace lặp giữa hai class, kiểm tra hướng phụ thuộc. Chẳng hạn, `SendReceipt` gọi `ReceiptSender`, nhưng adapter gửi lại cần gọi `SendReceipt` để dựng nội dung. Tách phần dựng nội dung thành dependency của use case và truyền nội dung đã dựng qua contract gửi. Trì hoãn một cạnh bằng closure có thể dời lỗi tới lúc gọi closure.
+
+## Kiểm tra state qua hai lượt xử lý
+
+Đây là kết quả của hai lần `make()` thông thường trên cùng container, rồi một lần nữa sau `forgetScopedInstances()`. Giả sử mỗi factory tạo một object mới và consumer không tự giữ reference từ lượt trước.
+
+| Đăng ký | Hai lần trong lượt A | Resolve ở lượt B sau reset scope |
+| --- | --- | --- |
+| `bind` | Hai object | Object mới |
+| `singleton` | Cùng object | Vẫn object của A |
+| `scoped` | Cùng object | Object mới |
+
+Thử cho `ActorContext` một thuộc tính `actorId` mặc định `null`. Ở lượt A, lấy context từ container rồi ghi `42`. Gọi `forgetScopedInstances()` để mô phỏng kết thúc lượt, sau đó resolve ở lượt B trước khi gán actor mới. Với `singleton`, B đọc lại `42`. Với `scoped`, B đọc `null`. Có một ca thứ ba dễ bỏ sót. Nếu một singleton giữ `ActorContext` trong constructor, việc xóa scoped instance khỏi container vẫn để singleton giữ reference cũ. B có thể đọc `42` qua singleton đó ngay cả khi `make(ActorContext::class)` trả context mới.
+
+Giữ state theo actor ở dependency ngắn hạn, hoặc truyền actor ID trực tiếp vào phương thức. Chọn singleton khi đối tượng có thể dùng lại an toàn giữa các lượt. Queue daemon của Laravel 12.56.0 có đường reset scope trong `QueueServiceProvider::registerWorker()`. Bảng trên kiểm hành vi của container khi reset được gọi. Khi triển khai runtime lâu sống, hãy chạy hai lượt liên tiếp trên cùng worker để kiểm lúc reset thực sự diễn ra và cả state mà code tự giữ. Xem [ca Octane](/blogs/performance/laravel-octane-pha-dao) và [Service Provider Bootstrapping](/blogs/laravel/laravel-service-provider-bootstrapping).
+
+Các kết quả trên được đối chiếu với `Container::resolve()`, `build()` và `forgetScopedInstances()` ở Laravel 12.56.0. Contextual binding và tham số override có thể dẫn một lần resolve đi qua nhánh build riêng. Khi các lần resolve có tham số hoặc dùng package cung cấp binding, kiểm identity theo chính lời gọi mà ứng dụng sử dụng.

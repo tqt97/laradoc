@@ -1,43 +1,62 @@
 ---
-title: "Laravel Fundamentals: Xây dựng nền tảng từ Request tới Response"
-excerpt: Phân tích chi tiết kiến trúc MVC, vòng đời của một Request và cách các thành phần cốt lõi của Laravel vận hành.
+title: "Laravel Fundamentals: Viết endpoint tạo ghi chú đầu tiên"
+excerpt: Theo một POST /notes từ route qua Form Request, Eloquent và JSON, rồi kiểm trường hợp dữ liệu sai không được ghi.
 date: 2026-03-12
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-fundamentals-overview.webp
 tags: [laravel, basics, mvc, request-lifecycle, middleware]
 ---
 
-Để trở thành chuyên gia Laravel, bạn không thể chỉ biết dùng câu lệnh, mà phải hiểu sâu cách Framework tổ chức.
+Viết một endpoint tạo ghi chú với hai kết quả rõ ràng. Gửi tiêu đề hợp lệ thì nhận `201` và DB thêm một hàng. Gửi tiêu đề rỗng với `Accept: application/json` thì nhận `422`, có lỗi của trường `title` và DB giữ nguyên. Ví dụ dùng môi trường học cục bộ với bảng `notes` đã migrate gồm `id`, `title` kiểu string và cặp timestamp.
 
-## 1. Request Lifecycle: Hành trình của dữ liệu
+## Khai báo những gì endpoint chấp nhận
 
-Mọi yêu cầu đều đi qua một hành trình logic chặt chẽ:
+Trong `app/Http/Requests/StoreNoteRequest.php`, khai báo Form Request sau. `authorize()` cho phép thao tác trong bản demo. Thêm kiểm tra quyền nếu ghi chú thuộc người dùng hoặc workspace.
 
-1. **Entry Point (`public/index.php`):** Nạp Composer Autoloader và khởi tạo `Illuminate\Foundation\Application`.
-2. **HTTP Kernel:** Giai đoạn quan trọng, nơi Laravel nạp các **Middleware toàn cục** (như `CheckForMaintenanceMode`, `TrimStrings`, `TrustProxies`). Đây là nơi đầu tiên bạn có thể tác động vào Request.
-3. **Routing & Dispatch:** Dựa vào URL và Method, Laravel xác định route nào sẽ khớp. Sau đó, nó chạy thêm **Route Middleware** (ví dụ `auth`, `throttle`).
-4. **Controller/Action:** Business logic thực sự diễn ra ở đây.
-5. **Response:** Controller trả về một object `Response` hoặc `View`, đi ngược lại qua middleware, rồi tới tay người dùng.
+```php
+<?php
 
-## 2. Kiến trúc MVC: Sự tách biệt trách nhiệm
+namespace App\Http\Requests;
 
-- **Model:** Không chỉ là lớp kết nối DB, nó là "thực thể" (Entity) chứa business logic (dùng Observer/Events nếu cần).
-- **View:** Được quản lý bởi Blade - một engine biên dịch template thành PHP thuần, giúp vừa nhanh vừa dễ đọc.
-- **Controller:** Chỉ nên là lớp trung gian, chịu trách nhiệm tiếp nhận input, gọi các Services/Actions, và trả về Response.
+use Illuminate\Foundation\Http\FormRequest;
 
-## 3. Các trụ cột quan trọng
+final class StoreNoteRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
 
-- **Routing:** Hệ thống định tuyến không chỉ ánh xạ URL, mà còn hỗ trợ Route Model Binding, giúp code gọn hơn.
-- **Validation:** Hệ thống Laravel Validation tích hợp chặt chẽ với tầng DB. Sử dụng **FormRequest** giúp tách biệt logic validate, giúp Controller luôn "mỏng".
-- **Service Container:** Là hệ thống IoC (Inversion of Control) cho phép bạn quản lý các class phụ thuộc.
+    public function rules(): array
+    {
+        return ['title' => ['required', 'string', 'max:120']];
+    }
+}
+```
 
-## 4.Câu hỏi nhanh
+Tạo model `App\Models\Note` kế thừa `Illuminate\Database\Eloquent\Model` và đặt `protected $fillable = ['title'];`. Trong `routes/web.php`, đặt route này trước wildcard nếu ứng dụng có route bắt mọi đường dẫn.
 
-- **Q: Tại sao Middleware lại là phần quan trọng nhất khi nói về Lifecycle?**
-- **A:** Vì nó cho phép bẻ gãy luồng request (ví dụ: block nếu chưa login) hoặc thay đổi dữ liệu trước khi đến Controller. Đó là điểm duy nhất để can thiệp vào request trước khi nó được xử lý.
-- **Q: Middleware chạy trước chạy sau như thế nào?**
-- **A:** Middleware chạy theo cơ chế "củ hành" (onion). Code trước `$next($request)` chạy khi request vào, code sau `$next($request)` chạy khi response đi ra.
+```php
+use App\Http\Requests\StoreNoteRequest;
+use App\Models\Note;
+use Illuminate\Support\Facades\Route;
 
-## 5. Kết luận
+Route::post('/notes', function (StoreNoteRequest $request) {
+    $note = Note::create($request->validated());
 
-Laravel Fundamentals không chỉ là cú pháp, đó là sự hiểu biết về **Pipeline** và **IoC**. Hãy dành thời gian debug qua từng lớp của `index.php` để thấy ma thuật thực sự của Framework.
+    return response()->json([
+        'id' => $note->id,
+        'title' => $note->title,
+    ], 201);
+});
+```
+
+Route chọn handler theo method và path. Laravel resolve `StoreNoteRequest` và chạy kiểm tra trước khi vào thân closure. Nếu hợp lệ, handler chuyển đúng dữ liệu đã validate vào model, ghi DB rồi chọn status và field trả về. Bài nhập môn dùng closure cho một endpoint nhỏ. Khi có thêm entry point hoặc cần dùng chung quy tắc, mới có lý do tách phần ghi thành use case riêng.
+
+## Kiểm cả response lẫn dữ liệu
+
+Trong Laravel feature test, dùng `postJson('/notes', ['title' => 'Đọc lại spec'])` và kiểm `assertCreated()`, `assertJsonPath('title', 'Đọc lại spec')` và bản ghi thật trong DB test. Gửi tiếp `postJson('/notes', ['title' => ''])` rồi kiểm `assertUnprocessable()`, `assertJsonValidationErrors('title')` và `assertDatabaseCount('notes', 1)`. Kiểm số hàng trước và sau ca lỗi quan trọng hơn việc chỉ thấy status. Một handler ghi trước rồi tự trả status lỗi vẫn có thể vượt qua bài kiểm chỉ nhìn HTTP.
+
+Form Blade gửi qua web middleware cần `@csrf` và một trang trước đó để quay lại khi validation lỗi. Trong cấu hình web thông thường, khi request không mong JSON, Laravel có thể redirect về trang trước, flash lỗi và cho Blade hiển thị `@error('title')`. Một API client gửi `Accept: application/json` để yêu cầu response JSON. Dùng `post()` cùng `from()` để kiểm nhánh form và `postJson()` để kiểm nhánh JSON. Status, định dạng lỗi và đích redirect nêu trên dựa vào Laravel 12.56.0 với exception handler mặc định. Nếu dự án thay handler hoặc nhóm middleware, kiểm lại qua entry point thật.
+
+Khi kết quả lệch, đọc `php artisan route:list --path=notes` để xác nhận method và đích, kiểm status rồi xem DB. Khi cần khoanh vùng request bị chặn ở đâu trước handler, chuyển sang [Request Lifecycle](/blogs/laravel/laravel-advanced-architecture).
