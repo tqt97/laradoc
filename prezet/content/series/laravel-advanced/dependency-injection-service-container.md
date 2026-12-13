@@ -1,9 +1,9 @@
 ---
-title: Dependency Injection & Service Container
+title: "Dependency Injection & Service Container"
 excerpt: "Phân tích chuyên sâu Dependency Injection và Service Container trong Laravel: định nghĩa, cơ chế hoạt động, vòng đời, binding nâng cao, pitfalls, tối ưu hiệu năng và bộ câu hỏi interview chi tiết."
 category: Laravel
-date: 2026-03-08
-order: 15
+date: 2026-01-31
+order: 3
 image: /prezet/img/ogimages/series-laravel-advanced-dependency-injection-service-container.webp
 ---
 
@@ -346,3 +346,33 @@ $this->app->bind(PaymentGateway::class, FakePayment::class);
 * Tránh pitfalls
 
 👉 Container mastery = kiểm soát kiến trúc hệ thống
+
+## XIII. Contextual attributes, primitives và composition root
+
+Reflection tự resolve được class concretes có constructor type-hint; scalar, primitive và ambiguity cần binding rõ. Laravel hỗ trợ contextual binding và contextual attributes như `#[Context('tenant.id')]`/`#[Config('services...')]` ở phiên bản phù hợp. Ưu tiên constructor dependency cho policy; đừng biến `app()` thành service locator trong business logic. Container wiring nên tập trung ở service provider/composition root.
+
+```php
+$this->app->when(InvoiceExporter::class)
+    ->needs(Filesystem::class)
+    ->give(fn () => Storage::disk('private'));
+```
+
+## XIV. Lifetime và worker lâu sống
+
+`bind` tạo object khi resolve; `singleton` chia sẻ instance trong container hiện hành; `scoped` chia sẻ trong một lifecycle scope (thường là request/job) và được flush giữa lifecycle bởi framework. Không suy ra rằng singleton là một instance toàn cluster. Trong PHP-FPM, process thường ngắn; Octane và queue worker giữ process lâu. Singleton mutable chứa user/tenant/request data có thể rò rỉ sang request hoặc job tiếp theo. Inject immutable configuration/client hay stateless service; dùng scoped cho request-context và kiểm tra reset dưới worker dài hạn.
+
+`register()` là nơi đăng ký binding; `boot()` chạy sau khi provider đã register, phù hợp hook cần các service khác sẵn sàng. Binding trong boot không mặc định là anti-pattern; thiết kế phụ thuộc thứ tự/lifecycle cụ thể. Deferred provider/lazy loading chỉ nên dùng khi chi phí boot đo được và provider tương thích cách discovery của ứng dụng.
+
+## XV. Container, testing và chẩn đoán
+
+Trong test có thể `$this->app->instance(PaymentGateway::class, $fake)` hoặc `swap`; reset state giữa test. Kiểm tra binding qua `app()->bound(...)`, nhưng test hành vi use case quan trọng hơn kiểm tra wiring. Tagged bindings hữu ích cho plugin/handler collection; tag chỉ là tập hợp resolve, không tự tạo thứ tự ưu tiên hay chiến lược lỗi. `extend` decorates binding đã resolve; khai báo decoration sớm trong provider.
+
+Không dùng singleton để “giảm memory”: object tồn tại lâu có thể tăng memory và giữ state cũ. Đo boot/resolve cost; tránh IO nặng trong factory vì resolution có thể diễn ra trong nhiều context. Bài tập: cùng interface `Clock` cần fake trong test, system clock mặc định và tenant clock đặc biệt; viết binding và nêu lifetime an toàn.
+
+## XVI. Attributes của container trong Laravel 13
+
+Contextual attributes cho phép khai báo dependency ngay tại constructor parameter, ví dụ `#[Storage('local')] Filesystem $disk`, `#[Config('services.foo.key')] string $key`, `#[RequestAttribute('tenant')] Tenant $tenant`. Chúng giảm wiring lặp, nhưng tăng framework coupling ở class dùng attribute; với domain thuần, truyền value object/port qua constructor thường giữ domain độc lập hơn.
+
+Laravel 13 còn có `#[Bind]`, `#[Singleton]` và `#[Scoped]` để đặt mapping/lifetime gần interface. Ưu tiên provider khi wiring cần điều kiện phức tạp, package/app override rõ ràng hoặc nhiều binding theo environment. Dù chọn attribute hay provider, review lifetime theo Octane/worker, khả năng fake trong test và vòng đời request/job. Không dùng contextual `RequestAttribute` trong singleton vì giá trị thuộc request hiện tại.
+
+Ví dụ package có thể áp `#[Bind(DefaultMailer::class)]` lên contract, nhưng app host có quyền thay bằng provider binding theo policy. Ghi precedence và test resolution thực tế, thay vì suy luận từ source class đơn lẻ. Tham khảo [Service Container Laravel 13](https://laravel.com/docs/13.x/container).

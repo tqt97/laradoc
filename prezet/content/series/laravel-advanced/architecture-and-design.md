@@ -1,10 +1,10 @@
 ---
-title: Kiến trúc & Design Patterns Trong Laravel
+title: "Kiến trúc & Design Patterns Trong Laravel"
 excerpt: "Bài viết chuyên sâu về kiến trúc trong Laravel dành cho Senior Developer: từ Service Layer, Repository, DDD đến Clean Architecture, kèm ví dụ code thực tế, kinh nghiệm triển khai và bộ câu hỏi interview chi tiết."
 category: Laravel
-date: 2026-03-08
+date: 2026-10-26
 image: /prezet/img/ogimages/series-laravel-advanced-architecture-and-design.webp
-order: 14
+order: 2
 ---
 
 Ở level junior/middle, Laravel thường được dùng theo kiểu "Controller → Model → View". Nhưng khi hệ thống lớn dần, cách tiếp cận này sẽ dẫn đến:
@@ -289,3 +289,38 @@ interface PaymentGateway
 * Thiết kế dựa trên context
 
 Kiến trúc tốt = hệ thống sống lâu + scale được + dễ maintain
+
+## 10. Ranh giới use case, domain và infrastructure
+
+Không có một thư mục `Services/` đúng cho mọi ứng dụng. Bắt đầu từ luồng thay đổi nghiệp vụ: HTTP controller chuyển input thành command/DTO, application use case điều phối transaction và ports, domain object bảo vệ invariant, infrastructure adapter hiện thực DB/gateway. Eloquent model có thể là domain model nếu độ phức tạp phù hợp; tách persistence model chỉ khi mapping thực sự đem lại lợi ích. Mục tiêu là dependency đi theo chính sách nghiệp vụ, không phải tạo nhiều class.
+
+```php
+final class PlaceOrder
+{
+    public function __construct(private OrderRepository $orders) {}
+
+    public function handle(PlaceOrderData $data): OrderId
+    {
+        return DB::transaction(function () use ($data) {
+            $order = Order::place($data->customerId, $data->lines);
+            $this->orders->save($order);
+            return $order->id();
+        }, attempts: 3);
+    }
+}
+```
+
+Transaction belongs at the consistency boundary: the use case that changes multiple records. Avoid network calls inside it; write an outbox row in the same transaction for reliable side effects. Laravel retry may execute the closure again, so only retry-safe database work belongs inside.
+
+## 11. Value objects, aggregates và invariant
+
+Dùng `Money` với integer minor units và currency, không dùng float; kiểm tra currency khi cộng. Aggregate gom các thay đổi cần nhất quán đồng thời, nhưng không biến mọi relation thành một aggregate khổng lồ. Ví dụ đặt hàng phải bảo toàn `quantity > 0`, giá chốt tại thời điểm mua, và tổng tiền bằng tổng line; DB constraint bảo vệ những invariant có thể biểu đạt, domain code bảo vệ quy tắc giàu ngữ nghĩa. Phân biệt entity identity với value equality.
+
+## 12. Quyết định kiến trúc bằng dấu hiệu
+
+* Controller mỏng nhưng service god object: chia use case theo thay đổi nghiệp vụ.
+* Repository bọc nguyên `Model::find()` không tạo abstraction có giá trị. Dùng khi domain cần query port ổn định hoặc adapter thay thế thực sự.
+* Interface cho mỗi class concrete làm tăng indirection; đặt interface ở boundary có nhiều implementation hoặc cần đảo dependency.
+* Architecture test/static rule có thể chặn import từ `Domain` sang `Infrastructure`; tài liệu naming một mình không enforce boundary.
+
+Bài tập: thiết kế hoàn tiền một phần. Liệt kê invariant, transaction boundary, provider timeout và side effect; chọn một abstraction và giải thích lý do.

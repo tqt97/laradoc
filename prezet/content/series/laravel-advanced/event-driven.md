@@ -1,11 +1,11 @@
 ---
-title: Event-Driven Architecture Deep Dive – Sync vs Async, Chaining, Decoupling
+title: "Event-Driven Architecture Deep Dive – Sync vs Async, Chaining, Decoupling"
 excerpt: "Phân tích sâu kiến trúc event-driven trong Laravel: sync vs async, event chaining, event storming và thiết kế hệ thống thực tế."
-date: 2026-04-19
+date: 2026-11-09
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-event-driven.webp
 tags: [laravel, event, architecture, distributed, system-design]
-order: 6
+order: 9
 ---
 
 Event không chỉ là:
@@ -309,3 +309,28 @@ Event-driven giúp bạn:
 * Build distributed system
 
 > Nhưng đi kèm complexity rất lớn
+
+## 14. Domain event, integration event và outbox
+
+Laravel event dispatcher chạy trong cùng process; dispatch `OrderCreated` không tự gửi message sang service khác. Domain event diễn đạt việc đã xảy ra trong domain; integration event là contract versioned gửi ra boundary. Nếu dispatch queue sau khi commit nhưng process chết trước khi enqueue, dữ liệu đã commit mà message mất. Transactional outbox ghi event row cùng transaction nghiệp vụ; relay gửi lặp được, consumer dùng inbox/unique event ID để deduplicate.
+
+```php
+DB::transaction(function () use ($order) {
+    $order->markPaid();
+    OutboxMessage::create([
+        'event_id' => (string) Str::uuid(),
+        'type' => 'OrderPaid.v1',
+        'payload' => ['order_id' => $order->id],
+    ]);
+});
+```
+
+Relay có thể gửi rồi crash trước khi đánh dấu sent; consumer vẫn phải chịu duplicate. Dùng `afterCommit` để tránh worker đọc dữ liệu chưa commit, nhưng hiểu đây vẫn không atomic giữa DB và broker.
+
+## 15. Ordering, schema và vận hành
+
+Không giả định thứ tự toàn cục. Partition theo aggregate key nếu cần thứ tự cho một đơn hàng; version event/aggregate phát hiện message cũ hoặc gap. Payload integration nên bất biến, tối thiểu và có schema version; tránh serialize Eloquent model vì cấu trúc nội bộ đổi theo code. Consumer phải xử lý event lạ, retry có giới hạn, poison message và DLQ/replay an toàn.
+
+Phân loại lỗi: lỗi tạm thời (timeout/429) có exponential backoff + jitter; lỗi dữ liệu/validation thường không retry mù. Metrics gồm consumer lag, oldest message, retry rate, DLQ count; log correlation ID và event ID. Event storming giúp khám phá command, event và policy; không phải bằng chứng hệ thống cần event sourcing.
+
+Bài tập: order commit thành công nhưng queue broker unavailable. Viết outbox schema, relay lease, dedupe consumer và thao tác replay không gửi email lần hai.

@@ -1,11 +1,11 @@
 ---
-title: Microservices Deep Dive – Trade-off, Communication, Consistency & Failure
+title: "Microservices Deep Dive – Trade-off, Communication, Consistency & Failure"
 excerpt: "Phân tích sâu microservices trong bối cảnh Laravel: trade-off thực tế, giao tiếp service (HTTP vs MQ), consistency, failure handling và case production."
-date: 2026-04-19
+date: 2026-06-28
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-microservices.webp
 tags: [laravel, microservices, architecture, distributed, system-design]
-order: 10
+order: 11
 ---
 
 ## 🚀 Microservices Deep Dive
@@ -242,3 +242,19 @@ Microservices rất mạnh nhưng rất nguy hiểm.
 > Dùng sai → hệ thống sụp 💀
 
 Đây là level của **system architect thực thụ**.
+
+## 13. Giao tiếp có timeout budget
+
+Một HTTP call đồng bộ là dependency vào latency/availability của service khác. Đặt connect/read timeout nhỏ hơn deadline request, giới hạn tổng thời gian qua chuỗi gọi, truyền correlation/trace context và retry chỉ với operation idempotent. Exponential backoff có jitter, giới hạn retry và circuit breaker theo trạng thái; không retry mọi 4xx/5xx. Fallback phải bảo toàn semantics—trả dữ liệu stale cho catalog có thể chấp nhận, nhưng giả vờ payment thành công thì không.
+
+## 14. Saga là state machine, không phải rollback
+
+Trong distributed workflow, commit ở một service không thể rollback bằng DB transaction của service khác. Saga lưu tiến trình và trạng thái từng bước; compensation là hành động nghiệp vụ mới (void authorization, release reservation), có thể thất bại và phải retry/đối soát. Định nghĩa timeout, trạng thái terminal, manual intervention và idempotency cho từng participant. Orchestration phù hợp flow cần điều khiển tập trung; choreography phù hợp flow nhỏ nhưng dễ thành event chain khó hiểu.
+
+## 15. Contract và ownership
+
+Mỗi service sở hữu dữ liệu và migration riêng; không join trực tiếp DB của service khác. API/message contract phải tương thích ngược qua rolling deploy: thêm field optional trước, chuyển consumer, rồi mới bỏ field. Contract test kiểm tra consumer expectation; schema registry/version policy hữu ích khi nhiều consumer. Laravel internal event dispatcher không thay broker liên service. Outbox/inbox xử lý dual-write và duplicate; trace xuyên HTTP/message nối với event ID.
+
+## 16. Quyết định tách service
+
+Đo pain cụ thể: deploy coordination, ownership mơ hồ, nhu cầu scaling khác nhau, ranh giới domain ổn định. Tính cả chi phí CI/CD, secrets, service discovery, observability, on-call, data migration và incident response. Thử strangler extraction sau khi modular monolith có boundary rõ; đo lead time/incident trước-sau. “Team đông” hoặc “scale lớn” tự thân chưa đủ. Bài tập: tách payment; thiết kế API, outbox, saga, timeout, reconciliation và rollout không downtime.

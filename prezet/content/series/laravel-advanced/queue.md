@@ -1,11 +1,11 @@
 ---
-title: Queue Internals Deep Dive – At-least-once, Idempotency, Retry Strategy
+title: "Queue Internals Deep Dive – At-least-once, Idempotency, Retry Strategy"
 excerpt: "Phân tích sâu queue trong Laravel: delivery semantics, idempotency, retry, failure handling và các bug production thực tế."
-date: 2026-04-19
+date: 2026-06-10
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-queue.webp
 tags: [laravel, queue, redis, performance, distributed]
-order: 5
+order: 8
 ---
 
 Queue không chỉ là:
@@ -43,16 +43,13 @@ Queue KHÔNG đảm bảo:
 
 Thực tế:
 
-> Queue = **At-least-once delivery**
+Queue driver và cấu hình có delivery/visibility semantics khác nhau; Laravel không hứa exactly-once execution. Worker có thể xử lý lại sau crash, timeout hoặc mất acknowledgement, vì vậy thiết kế handler chịu duplicate.
 
 ## 3. At-least-once vs Exactly-once
 
-### At-least-once
+### Delivery và execution semantics
 
-* Job chạy ≥ 1 lần
-* Có thể chạy lại
-
-Laravel, Redis queue = default
+Job có thể chạy lại khi worker chết, timeout hoặc ACK bị mất. Mức bảo đảm cụ thể phụ thuộc driver, cấu hình và vị trí lỗi; không khái quát “mọi Laravel queue là at-least-once” như một guarantee duy nhất. Thiết kế consumer để chịu duplicate vẫn là lựa chọn an toàn.
 
 ### Exactly-once (gần như không tồn tại)
 
@@ -76,24 +73,23 @@ Chạy 2 lần = +20 ❌
 ### ✅ Đúng
 
 ```php
-if (!$user->has_received_bonus) {
-    $user->increment('points', 10);
-    $user->has_received_bonus = true;
-    $user->save();
-}
+DB::transaction(function () use ($user, $bonusId) {
+    $claimed = DB::table('bonus_claims')->insertOrIgnore([
+        'bonus_id' => $bonusId,
+        'user_id' => $user->id,
+    ]);
+
+    if ($claimed === 1) {
+        $user->newQuery()->whereKey($user->id)->increment('points', 10);
+    }
+});
 ```
+
+Ràng buộc unique `(bonus_id, user_id)` cần tồn tại. Kiểm tra rồi update không nguyên tử khi hai worker cùng chạy.
 
 ### Cách chuẩn hơn (production)
 
-#### 1. Unique Job Key
-
-```php
-Cache::add("job:{$id}", true, 60);
-```
-
-#### 2. Database constraint
-
-* unique key
+Dùng unique constraint/claim record trong DB cho hiệu ứng nghiệp vụ. `Cache::add` có thể hữu ích như tối ưu giảm tải nhưng TTL hết hạn, eviction hoặc cache outage khiến nó không phải invariant lâu dài. Laravel có `ShouldBeUnique` và `WithoutOverlapping` để kiểm soát dispatch/chạy đồng thời; chúng dựa vào cache lock và không thay thế tính idempotent của nghiệp vụ.
 
 ## 5. Retry Strategy
 
@@ -105,8 +101,12 @@ Cache::add("job:{$id}", true, 60);
 ### Config
 
 ```php
-public $tries = 3;
-public $backoff = [10, 30, 60];
+public int $tries = 4;
+
+public function backoff(): array
+{
+    return [10, 30, 60];
+}
 ```
 
 ### Insight
@@ -251,3 +251,30 @@ Queue không đơn giản.
 > Nó là distributed system thu nhỏ.
 
 Hiểu queue giúp bạn tránh bug production nghiêm trọng.
+
+## 14. Timeout, retry_after và worker
+
+`timeout` giới hạn thời gian worker xử lý; `retry_after` (hoặc visibility timeout của broker) quyết định khi job chưa acknowledge có thể được giao lại. Nếu timeout dài hơn retry_after, job cũ có thể vẫn chạy khi bản giao lại bắt đầu. Cấu hình theo driver, worker process manager, job timeout và giới hạn request bên ngoài; không copy một con số cho mọi queue. Horizon quản lý/quan sát Redis queues; nó không thay health check và capacity planning.
+
+## 15. Dispatch sau commit và dữ liệu job
+
+Dispatch trong transaction có thể khiến worker đọc trước khi record commit. Dùng `afterCommit`/`after_commit` theo cấu hình; nếu cần bảo đảm không mất message giữa DB commit và enqueue, dùng transactional outbox. Serialize ID/immutable scalar thay cả Eloquent graph; lúc handle, re-check existence, trạng thái và quyền nghiệp vụ. Job dài nên chia bước, checkpoint, giới hạn payload và memory.
+
+## 16. Unique, overlap và giới hạn tốc độ
+
+`ShouldBeUnique` ngăn dispatch trùng trong thời gian lock; `ShouldBeUniqueUntilProcessing` giải phóng khi bắt đầu. `WithoutOverlapping` khóa thực thi đồng thời theo key. Lock hết hạn/crash/cache backend có thể làm hành vi khác mong đợi, vì vậy vẫn cần atomic DB invariant. Rate limit job theo provider/API quota bằng middleware; phân biệt retry do rate limit với lỗi permanent. Queue priority có nguy cơ starvation; theo dõi tuổi job và phân queue có chủ đích.
+
+## 17. Thiết kế retry và failure
+
+Chỉ retry lỗi transient; backoff tăng dần có jitter. Đặt `tries`, `backoff`, `timeout`, `retryUntil`/deadline và `maxExceptions` phù hợp; tránh retry chồng lặp ở SDK + job + proxy. `failed()` dùng ghi nhận/alert, không giả định nó chạy trong cùng transaction. DLQ/failure store cần quy trình phân loại, sửa nguyên nhân và retry có kiểm soát. Job phải có business operation ID để operator tra cứu. Bài tập: worker charge thành công nhưng chết trước ACK; mô tả retry và chứng minh provider key/DB state khiến charge không lặp.
+
+## 18. Routing queue theo class trong Laravel 13
+
+Laravel 13 thêm `Queue::route()` để đặt connection/queue mặc định cho class job, interface, trait hoặc parent class ở service provider. Job vẫn có thể override route nếu cần; xác định precedence và kiểm tra để job critical không rơi vào queue mặc định ngoài ý muốn.
+
+```php
+Queue::route(ProcessVideo::class, connection: 'redis', queue: 'video');
+Queue::route(ShouldRunOnReports::class, connection: 'sqs', queue: 'reports');
+```
+
+Attributes như `#[Tries]`, `#[Backoff]`, `#[Timeout]` và `#[FailOnTimeout]` cung cấp cách khai báo mới cho job behavior. Không khai báo cùng policy ở attribute, property và worker config mà không xác định nguồn ưu tiên. Timeout phải thống nhất với HTTP client timeout, `retry_after`/visibility timeout và shutdown grace period. Tham khảo [Laravel 13 Queues](https://laravel.com/docs/13.x/queues) và [release notes](https://laravel.com/docs/13.x/releases).

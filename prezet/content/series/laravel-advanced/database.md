@@ -1,11 +1,11 @@
 ---
 title: "Tối ưu Database trong Laravel: Query Plan, Index, Transaction và Deadlock"
-excerpt: Điều tra database chậm bằng query plan và số liệu; thiết kế index theo workload, xử lý transaction/deadlock, và triển khai migration an toàn.
-date: 2026-10-13
+excerpt: "Điều tra database chậm bằng query plan và số liệu; thiết kế index theo workload, xử lý transaction/deadlock, và triển khai migration an toàn."
+date: 2026-08-23
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-database.webp
 tags: [laravel, database, performance, index, optimization]
-order: 3
+order: 6
 ---
 
 Nếu bài trước bạn hiểu Eloquent performance,thì bài này sẽ trả lời câu hỏi lớn hơn:
@@ -258,6 +258,24 @@ Database optimization là skill bắt buộc.
 
 Hiểu DB = level senior thật sự.
 
+## Concurrency, upsert và Laravel 13
+
+`firstOrCreate`/`updateOrCreate` giúp biểu đạt thuận tiện nhưng không tự loại bỏ race giữa hai request. Đặt unique index ở DB và xử lý duplicate key; dùng `upsert` khi semantics phù hợp. Với Laravel 13, `upsert($rows, $uniqueBy, $update)` tạo một lệnh nguyên tử ở tầng SQL theo driver; MySQL/MariaDB dùng unique indexes hiện có để phát hiện conflict và không nhất thiết tuân theo danh sách `uniqueBy` như một số driver khác.
+
+```php
+DB::table('inventory')->upsert(
+    [['sku' => $sku, 'warehouse_id' => $warehouseId, 'quantity' => $quantity]],
+    ['sku', 'warehouse_id'],
+    ['quantity']
+);
+```
+
+Không giả định upsert thay thế được invariant nghiệp vụ hoặc hoạt động giống hệt giữa engine. Kiểm thử trên đúng DB production, cân nhắc `RETURNING`, deadlock, default/nullable columns và semantics tăng/giảm số lượng.
+
+### Locking và invariant
+
+`lockForUpdate()` chỉ bảo vệ hàng được chọn trong transaction và phạm vi engine hỗ trợ; khóa phải được giữ trong cùng connection/transaction. Đặt điều kiện kiểm tra và update dưới cùng một atomic boundary. Với decrement tồn kho, conditional update (`WHERE quantity >= ?`) kết hợp kiểm tra số dòng affected thường giảm cửa sổ race. Định nghĩa invariant bằng constraint (unique, foreign key, check) khi DB có thể enforce.
+
 ## Migration an toàn khi bảng lớn
 
 Thay đổi schema cần tương thích với các phiên bản app/worker đang chạy:
@@ -276,5 +294,5 @@ Laravel có thể retry transaction khi gặp deadlock, nhưng callback có th�
 
 ## Tài liệu tham khảo
 
-* [Database: Transactions và deadlocks – Laravel 12](https://laravel.com/docs/12.x/database)
+* [Database: Transactions và deadlocks – Laravel 13](https://laravel.com/docs/13.x/database)
 * Tài liệu query plan và locking của hệ quản trị đang dùng (MySQL, PostgreSQL, SQLite hoặc SQL Server); cú pháp và hành vi không đồng nhất giữa các engine.

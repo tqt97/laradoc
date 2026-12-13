@@ -1,7 +1,7 @@
 ---
-title: Redis, WebSocket, Microservices (Deep Dive)
+title: "Redis và WebSocket trong Laravel: vận hành, broadcasting và độ tin cậy"
 excerpt: "Khám phá các chủ đề nâng cao trong Laravel: Redis, WebSocket, Broadcasting và kiến trúc microservices với ví dụ thực tế."
-date: 2026-04-19
+date: 2026-09-11
 category: Advanced
 image: /prezet/img/ogimages/series-laravel-advanced-redis-websocket.webp
 tags: [laravel, redis, websocket, microservices, architecture]
@@ -29,7 +29,7 @@ Nhưng trong production thực tế, bạn sẽ cần:
 #### Config
 
 ```txt
-CACHE_DRIVER=redis
+CACHE_STORE=redis
 QUEUE_CONNECTION=redis
 SESSION_DRIVER=redis
 ```
@@ -74,7 +74,7 @@ Rule:
 SendEmailJob::dispatch($user);
 ```
 
-Redis giúp queue nhanh hơn database rất nhiều
+Redis queue có thể giảm latency so với database queue trong một số workload, nhưng độ bền, throughput và vận hành phụ thuộc cấu hình. Chọn driver theo semantics, persistence, monitoring và khả năng phục hồi; đo trên môi trường thực tế.
 
 ### 4. Pub/Sub (Real-time)
 
@@ -106,9 +106,11 @@ HTTP là stateless → không real-time
 ```php
 class OrderCreated implements ShouldBroadcast
 {
+    public function __construct(public int $orderId) {}
+
     public function broadcastOn()
     {
-        return ['orders'];
+        return new PrivateChannel('orders.'.$this->orderId);
     }
 }
 ```
@@ -133,12 +135,14 @@ Echo.channel('orders')
 * Notification realtime
 * Live dashboard
 
+Khai báo channel authorization và payload tối thiểu; channel public `'orders'` có thể làm lộ dữ liệu đơn hàng.
+
 ### ⚠️ Tips
 
 * Không broadcast quá nhiều event
 * Dùng queue cho broadcast
 
-## 3. Microservices với Laravel
+## 3. Ranh giới của Redis Pub/Sub và queue
 
 ### Khi nào cần?
 
@@ -166,10 +170,7 @@ Http::get('http://order-service/api/orders');
 
 #### 2. Message Queue (advanced)
 
-* Kafka
-* RabbitMQ
-
-Event-driven
+Kafka/RabbitMQ là broker độc lập; Laravel queue driver cần cấu hình/adapter tương ứng. Pub/Sub Redis không phải queue bền vững: subscriber offline sẽ bỏ lỡ message. Chọn broker theo retention, acknowledgement, ordering, throughput và năng lực vận hành.
 
 ### Ví dụ flow Order
 
@@ -182,35 +183,27 @@ User → API → Order Service → Event → Payment Service
 * Không nên dùng microservices quá sớm
 * Monolith tốt vẫn scale được
 
-## 4. Event-Driven System (Advanced)
+## 4. Broadcasting trong Laravel
 
-### Flow
-
-```
-Event → Queue → Multiple Listener
-```
-
-### Ví dụ
+Laravel Broadcasting chuyển event tới channel qua broadcaster đã cấu hình. Event `ShouldBroadcast` thường được đưa vào queue; worker cần hoạt động, và broadcast không chứng minh client đã nhận/xử lý message. Dùng private/presence channel với authorization, chỉ gửi dữ liệu client được phép xem, và để client đồng bộ lại qua API khi reconnect.
 
 ```php
-OrderCreated::dispatch($order);
+class OrderStatusChanged implements ShouldBroadcast
+{
+    public function __construct(public int $orderId, public string $status) {}
+    public function broadcastOn(): array
+    {
+        return [new PrivateChannel("orders.{$this->orderId}")];
+    }
+    public function broadcastAs(): string { return 'order.status.changed'; }
+    public function broadcastWith(): array
+    {
+        return ['order_id' => $this->orderId, 'status' => $this->status];
+    }
+}
 ```
 
-Listeners:
-
-* SendEmail
-* UpdateInventory
-* PushNotification
-
-### Ưu điểm
-
-* Decoupled
-* Scalable
-
-### Nhược điểm
-
-* Khó debug
-* Event chaining phức tạp
+Tên API broadcaster/driver và Echo phụ thuộc stack chọn. Kiểm thử quyền channel, queued broadcast, reconnect và payload tối thiểu.
 
 ## 5. Real Architecture (Production)
 
@@ -313,3 +306,24 @@ Advanced topics giúp bạn:
 * Áp dụng kiến trúc hiện đại
 
 Đây là level của **Senior → Architect thực thụ**.
+
+## 10. Redis production: durability, memory và topology
+
+Redis role phải được tách theo yêu cầu: cache có thể mất và tái tạo; queue/session/rate-limit/lock có semantics khác. Dùng cùng instance không mặc nhiên sai, nhưng eviction/memory pressure/cache flush có thể làm mất key lock/session hoặc tăng queue latency. Tách instance/cluster, persistence, eviction policy, ACL, TLS, backup và alert theo threat model. Cluster có slot/hash-tag constraint cho multi-key atomic operation; lock algorithm cần driver hỗ trợ.
+
+Theo dõi used memory, fragmentation, evicted keys, blocked clients, replication lag, command latency và rejected connections. `maxmemory`/eviction chọn sai có thể khiến ứng dụng lặp cache miss hoặc mất session. Redis persistence (RDB/AOF) là trade-off giữa recovery point/time và write cost, không phải thay backup/restore rehearsal.
+
+## 11. WebSocket authorization và trạng thái reconnect
+
+Private channel phải kiểm tra user identity và quyền với resource mỗi lần authorize; channel naming không phải bí mật. Presence channel còn tiết lộ danh sách thành viên. Broadcast message có thể mất khi client offline và có thể đến trễ/duplicate; gắn event/version ID, client dedupe nếu cần, và refetch canonical state qua HTTP sau reconnect. Không broadcast PII hoặc toàn bộ Eloquent model.
+
+Rate-limit connection/auth endpoint, giới hạn subscriptions/connection và payload size. Theo dõi active connections, disconnect rate, auth failures, broadcast queue lag và publish errors. Token hết hạn khi kết nối đang mở cần quy trình re-auth/close. Browser tự reconnect có thể tạo connection burst; dùng backoff+jitter phía client.
+
+## 12. Chọn cache, queue, pub/sub hay stream
+
+* Cache: dữ liệu tính lại được, có TTL/invalidation.
+* Queue: xử lý công việc với acknowledgement/retry theo driver.
+* Pub/Sub: thông báo realtime best-effort tới subscriber online.
+* Durable stream/log: lưu retention, replay, ordering/consumer offsets theo broker.
+
+Không dùng một Redis primitive cho mọi semantics. Trước rollout, chạy failure drill: restart Redis, network partition, memory full, consumer offline và reconnect hàng loạt; xác nhận business state vẫn đúng và có runbook phục hồi.

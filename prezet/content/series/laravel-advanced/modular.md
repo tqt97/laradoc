@@ -1,11 +1,11 @@
 ---
-title: Modular Monolith – Kiến trúc trung gian trước Microservices
+title: "Modular Monolith – Kiến trúc trung gian trước Microservices"
 excerpt: "Tìm hiểu Modular Monolith trong Laravel: cách tổ chức module, giảm coupling, scale hệ thống mà không cần microservices."
-date: 2026-04-19
+date: 2026-01-17
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-modular.webp
 tags: [laravel, architecture, modular, monolith, system-design]
-order: 9
+order: 4
 ---
 
 Rất nhiều team mắc sai lầm:
@@ -83,8 +83,8 @@ OrderService::createOrder($userId);
 
 ### Rule
 
-* Không gọi trực tiếp model module khác
-* Giao tiếp qua service
+* Tránh phụ thuộc vào persistence model nội bộ của module khác.
+* Dùng public application API khi cần kết quả đồng bộ; dùng event khi semantics bất đồng bộ phù hợp.
 
 ## 5. Communication giữa Module
 
@@ -94,7 +94,7 @@ OrderService::createOrder($userId);
 $userService->getUser($id);
 ```
 
-### 2. Event (khuyến khích)
+### 2. Event (khi phù hợp với semantics)
 
 ```php
 OrderCreated::dispatch($order);
@@ -102,7 +102,7 @@ OrderCreated::dispatch($order);
 
 ### Insight
 
-* Event → loose coupling hơn
+* Event giảm coupling thời điểm biên dịch, nhưng tăng chi phí trace, ordering và consistency.
 
 ## 6. Boundaries (rất quan trọng)
 
@@ -224,3 +224,25 @@ Modular Monolith là bước trung gian quan trọng.
 > Giúp bạn scale system mà không tăng complexity quá sớm
 
 Đây là mindset của **senior/architect thực thụ**.
+
+## 14. Định nghĩa boundary có thể enforce
+
+Module sở hữu use case, model ghi, migration và contract công khai. Không nhất thiết phải có database riêng: trong modular monolith có thể cùng DB/schema, nhưng module khác không ghi trực tiếp bảng thuộc sở hữu module. Public API có thể là application service/interface hoặc command/query DTO. Tránh import Eloquent model nội bộ xuyên module; event chỉ phù hợp khi consumer không cần kết quả đồng bộ ngay và semantics event rõ. Service call không kém kiến trúc nếu use case cần response và dependency có hướng.
+
+```text
+Modules/Orders/PublicApi/PlaceOrder.php
+Modules/Orders/Application/...
+Modules/Orders/Domain/...
+Modules/Orders/Infrastructure/Eloquent/...
+Modules/Catalog/PublicApi/...
+```
+
+## 15. Laravel integration
+
+Có thể đăng ký bindings/routes/policies per module bằng service provider; migration path và config cần discovery rõ. Giữ module route names/namespaces ổn định. Chia sẻ kernel primitives (clock, money primitives, auth identity) nhưng tránh tạo `Shared` thành kho mọi thứ. Transaction xuyên hai module trong cùng DB là khả thi, nhưng cần xác định use case owner và invariant; event nội bộ sau commit cho side effects.
+
+## 16. Kiểm tra boundary và extraction
+
+Dùng dependency rules hoặc architecture tests để chặn `Orders\Domain` import `Catalog\Infrastructure`. Test public contract thay vì test private class giữa module. Ghi dependency graph, query/table ownership, event schema và migration owner. Khi cần tách service, thay public adapter bằng HTTP/broker adapter, thiết kế outbox, data ownership và eventual consistency trước; không chỉ deploy folder riêng.
+
+Bài tập: module Orders cần giá và tồn kho từ Catalog. So sánh query trực tiếp, synchronous public query và snapshot giá; chọn dựa vào consistency và transaction boundary.
