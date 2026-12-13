@@ -1,7 +1,7 @@
 ---
-title: Eloquent ORM Deep Dive – Tránh N+1, tối ưu query và hiểu đúng để scale
-excerpt: Tìm hiểu sâu Eloquent ORM trong Laravel, cách hoạt động, N+1 problem, eager loading và các kỹ thuật tối ưu query trong production.
-date: 2026-04-19
+title: Eloquent trong production: Quan hệ, truy vấn và bộ nhớ
+excerpt: Đọc SQL phía sau Eloquent, chọn eager loading phù hợp, xử lý tập dữ liệu lớn an toàn và đo chi phí query lẫn hydration.
+date: 2026-11-23
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-eloquent-orm-deep-dive.webp
 tags: [laravel, eloquent, orm, performance, n+1]
@@ -138,7 +138,7 @@ User::chunk(100, function ($users) {
 
 Tránh load toàn bộ vào RAM
 
-## Index & Query Optimization
+## Đo SQL thay vì đếm query bằng cảm giác
 
 Nếu query chậm:
 
@@ -150,6 +150,18 @@ Ví dụ:
 ```sql
 EXPLAIN SELECT * FROM users WHERE email = 'test@example.com';
 ```
+
+`with()` thường giảm số query, nhưng không tự làm query nhanh. Quan sát SQL, bindings, số dòng trả về và query plan trên database mục tiêu. Cẩn thận khi chọn cột: phải giữ khóa chính và khóa ngoại Eloquent cần để ghép relation.
+
+Ở môi trường phát triển/test, có thể bật phát hiện lazy loading ngoài ý muốn:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+
+Model::preventLazyLoading(! app()->isProduction());
+```
+
+Điều này giúp bắt lỗi N+1 nhưng vẫn cần kiểm tra query sinh ra, đặc biệt với accessor, resource và quan hệ lồng nhau.
 
 ## Relationship Optimization
 
@@ -195,6 +207,31 @@ Tối ưu hơn nhiều
 ### Load quá nhiều data
 
 * Không select field
+
+## Xử lý tập dữ liệu lớn và ghi đồng thời
+
+`chunk()` phân trang theo offset; nếu callback thay đổi các dòng đang dùng làm điều kiện lọc, những dòng có thể bị bỏ qua hoặc xử lý lặp. Dùng `chunkById()` hoặc `lazyById()` khi quét theo khóa tăng dần và cập nhật các dòng trong lúc chạy. Nếu truy vấn có `OR`, gom điều kiện vào closure để điều kiện khóa được áp dụng đúng:
+
+```php
+User::where(function ($query) {
+    $query->where('status', 'pending')
+        ->orWhere('status', 'retry');
+})->chunkById(500, function ($users) {
+    foreach ($users as $user) {
+        $user->update(['status' => 'processing']);
+    }
+});
+```
+
+Chọn khóa ổn định, thêm điều kiện idempotency cho side effect, và lưu tiến độ nếu job cần tiếp tục sau lỗi. Chunk giảm bộ nhớ; nó không thay thế transaction, khóa đồng thời hay cơ chế resume.
+
+## Checklist điều tra query chậm
+
+1. Tái hiện bằng dữ liệu và driver gần production.
+2. Đo số query, thời gian, số dòng và bộ nhớ; phân biệt thời gian DB với hydration/serialization.
+3. Xem query plan (`EXPLAIN`, hoặc công cụ tương ứng của hệ quản trị), kiểm tra index và phân bố dữ liệu.
+4. Thử sửa một nguyên nhân mỗi lần; so sánh kết quả đúng và chi phí trước/sau.
+5. Kiểm tra query cache, replica lag và tính nhất quán nếu thêm cache hoặc read/write split.
 
 ## Performance Tips
 
@@ -245,3 +282,8 @@ Hiểu sâu giúp bạn:
 * Tránh N+1
 * Tối ưu query
 * Scale hệ thống
+
+## Tài liệu tham khảo
+
+* [Eloquent: Getting Started – Laravel 12](https://laravel.com/docs/12.x/eloquent)
+* [Eloquent Relationships – Laravel 12](https://laravel.com/docs/12.x/eloquent-relationships)

@@ -1,7 +1,7 @@
 ---
-title: Testing trong Laravel – Unit, Feature và chiến lược test production
-excerpt: Tìm hiểu testing trong Laravel từ cơ bản đến nâng cao, unit test, feature test, mock, fake và cách xây dựng chiến lược test hiệu quả.
-date: 2026-04-19
+title: Kiểm thử Laravel: Ranh giới, dữ liệu và tình huống lỗi
+excerpt: Chọn unit, feature và integration test theo ranh giới cần bảo vệ; kiểm tra cả kết quả, side effect, lỗi và giới hạn của fake/mock.
+date: 2026-06-19
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-testing.webp
 tags: [laravel, testing, unit test, feature test, tdd]
@@ -61,6 +61,8 @@ Ví dụ: controller + service + DB
 
 ## Database Testing
 
+Trait `RefreshDatabase` tổ chức trạng thái database cho test theo cấu hình và driver; nó không thay thế kiểm thử trên database tương thích production khi phụ thuộc locking, isolation, JSON, full-text hoặc DDL.
+
 Laravel hỗ trợ:
 
 ```php
@@ -70,6 +72,8 @@ use RefreshDatabase;
 Reset DB mỗi test
 
 ## Mock & Fake
+
+Mock chủ yếu xác minh tương tác với collaborator; fake thay thế một integration (ví dụ mail hoặc queue) và thường cho phép assertion về những gì đã ghi nhận. Dùng chúng khi boundary đó quan trọng, nhưng đừng mock từng method nội bộ: test sẽ khóa chặt implementation và khó refactor.
 
 ### Mock
 
@@ -119,6 +123,28 @@ Test bằng unit test
 * Unit test cho logic
 * Feature test cho flow
 * Không cần test mọi thứ
+
+Chọn test theo rủi ro: unit cho quy tắc domain cô lập; feature cho contract HTTP, authorization và validation; integration cho database/queue/cache khi hành vi phụ thuộc driver. Contract test hữu ích ở ranh giới với provider hoặc consumer độc lập.
+
+## Kiểm thử failure boundary
+
+Với một luồng tạo đơn hàng, ngoài happy path, xác minh ít nhất:
+
+* Input không hợp lệ hoặc actor không được phép không tạo dữ liệu.
+* Lỗi khi ghi một phần không để dữ liệu nửa vời nếu thao tác thuộc cùng transaction.
+* Retry cùng idempotency key không tạo đơn hoặc side effect trùng.
+* Job gửi mail chỉ được dispatch sau commit nếu cần thấy dữ liệu đã commit.
+* Lỗi provider được chuyển thành kết quả/retry dự kiến, không bị nuốt.
+
+Tách assertion trạng thái cuối khỏi assertion tương tác. Một test “đã gọi method một lần” chưa chứng minh dữ liệu đúng; một status 200 cũng chưa chứng minh authorization hay side effect đúng.
+
+## Giữ test đáng tin cậy
+
+* Mỗi test tự tạo fixture tối thiểu và không phụ thuộc thứ tự chạy.
+* Dùng factory state có tên theo tình huống thay vì fixture toàn cục khó hiểu.
+* Tránh thời gian ngẫu nhiên, sleep và gọi network thật; dùng clock/transport giả ở boundary phù hợp.
+* Chạy test quan trọng trên database cùng họ với production; SQLite không mô phỏng đầy đủ hành vi MySQL/PostgreSQL.
+* Đưa test nhanh và test tích hợp chậm vào CI có mục tiêu rõ; coverage là tín hiệu, không phải tiêu chuẩn đúng sai.
 
 Focus vào:
 
@@ -196,3 +222,7 @@ Test tốt giúp:
 * Tự tin deploy
 * Giảm bug
 * Dễ refactor
+
+## Tài liệu tham khảo
+
+* [Testing – Laravel 12](https://laravel.com/docs/12.x/testing)
