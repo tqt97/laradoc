@@ -1,5 +1,5 @@
 ---
-title: Tối ưu Database trong Laravel: Query Plan, Index, Transaction và Deadlock
+title: "Tối ưu Database trong Laravel: Query Plan, Index, Transaction và Deadlock"
 excerpt: Điều tra database chậm bằng query plan và số liệu; thiết kế index theo workload, xử lý transaction/deadlock, và triển khai migration an toàn.
 date: 2026-10-13
 category: Advanced Laravel
