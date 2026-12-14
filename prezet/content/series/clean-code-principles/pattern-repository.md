@@ -3,7 +3,7 @@ title: Design Pattern - Repository là gì? Áp dụng chuẩn Architect trong P
 excerpt: Phân tích chuyên sâu Repository Pattern từ bản chất đến kiến trúc hệ thống, anti-pattern, trade-off, cách áp dụng đúng trong Laravel và khi nào KHÔNG nên dùng. Kèm ví dụ production-level và interview questions.
 tags: [pattern-repository]
 date: 2025-10-12
-order: 12
+order: 25
 image: /prezet/img/ogimages/series-clean-code-principles-pattern-repository.webp
 ---
 
@@ -315,3 +315,11 @@ Dùng sai:
 
 👉 Senior biết dùng
 👉 Architect biết khi KHÔNG dùng
+
+## Repository là lựa chọn thiết kế, không phải lớp bắt buộc giữa service và ORM
+
+Repository có giá trị khi domain/application cần collection/query contract có nghĩa nghiệp vụ và cần ẩn persistence model. Nếu interface chỉ forward `all()`, `find()`, `create()` tới Eloquent, nó thêm indirection nhưng không giảm coupling đáng kể. Trả Eloquent Builder ra ngoài làm abstraction leaky; generic `findBy(array $criteria)` cũng có thể đẩy query grammar về caller.
+
+Phân biệt repository domain/write path với query service/read model cho màn hình báo cáo. Read query có thể dùng query builder trực tiếp để lấy projection hiệu quả, trong khi aggregate update cần invariant và transaction. Interface đặt ở phía application/domain consumer; Eloquent adapter ở infrastructure.
+
+Mock repository giúp test orchestration, không chứng minh SQL, scopes, tenant filter, locking hay pagination đúng. Bổ sung integration tests cho adapter quan trọng và test authorization độc lập. Xem thêm bài Repository trong series Design Pattern để đối chiếu định nghĩa enterprise pattern; ở đây trọng tâm là quyết định boundary trong Clean Code.
