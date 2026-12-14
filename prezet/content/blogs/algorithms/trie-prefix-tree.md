@@ -1,6 +1,6 @@
 ---
 title: "Trie (Prefix Tree): Sức mạnh của tìm kiếm từ khóa"
-excerpt: Tìm hiểu cấu trúc dữ liệu Trie, ứng dụng trong tính năng Auto-complete và kiểm tra từ điển siêu tốc.
+excerpt: "Tìm hiểu cấu trúc dữ liệu Trie, ứng dụng trong tính năng Auto-complete và kiểm tra từ điển siêu tốc."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-trie-prefix-tree.webp

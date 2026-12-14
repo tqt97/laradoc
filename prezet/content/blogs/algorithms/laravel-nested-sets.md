@@ -1,6 +1,6 @@
 ---
 title: "Nested Sets & Adjacency List: Cách Laravel xử lý danh mục đa cấp"
-excerpt: Giải mã thuật toán duyệt cây danh mục (Category Tree) trong Laravel. So sánh cách truy vấn đệ quy và kỹ thuật Nested Sets.
+excerpt: "Giải mã thuật toán duyệt cây danh mục (Category Tree) trong Laravel. So sánh cách truy vấn đệ quy và kỹ thuật Nested Sets."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-algorithms-laravel-nested-sets.webp

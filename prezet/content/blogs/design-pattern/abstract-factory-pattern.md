@@ -1,6 +1,6 @@
 ---
 title: "Abstract Factory: Kiến trúc tạo họ đối tượng"
-excerpt: Giải mã Abstract Factory Pattern - Giải pháp tạo ra các họ đối tượng liên quan mà không cần chỉ định class cụ thể.
+excerpt: "Giải mã Abstract Factory Pattern - Giải pháp tạo ra các họ đối tượng liên quan mà không cần chỉ định class cụ thể."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-abstract-factory-pattern.webp

@@ -1,6 +1,6 @@
 ---
 title: "Currying & Composition: Tư duy lập trình hàm trong JS"
-excerpt: Biến các hàm phức tạp thành các hàm nhỏ, linh hoạt bằng Currying và kết hợp chúng bằng Composition.
+excerpt: "Biến các hàm phức tạp thành các hàm nhỏ, linh hoạt bằng Currying và kết hợp chúng bằng Composition."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-currying-composition.webp

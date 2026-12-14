@@ -1,36 +1,67 @@
 ---
-title: "State Pattern: Quản lý Workflow phức tạp"
-excerpt: State Pattern cho phép một đối tượng thay đổi hành vi của mình khi trạng thái bên trong thay đổi. Cực hữu ích cho các hệ thống đơn hàng/workflow.
+title: "State Pattern và State Machine: Bảo vệ transition nghiệp vụ"
+excerpt: "Phân biệt trạng thái lưu trữ với behavior polymorphism, kiểm soát transition hợp lệ và xử lý hai worker cùng đổi một entity."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-state-pattern.webp
 tags: [design-patterns, php, laravel, workflow, behavior]
 ---
 
-## 1. Vấn đề
+State Pattern chuyển hành vi phụ thuộc trạng thái vào các state object; object context giữ state hiện tại và delegate operation. State machine mô tả state, event, transition, guard và effect. Chúng liên quan nhưng không đồng nghĩa: một workflow có thể cần state machine rõ ràng mà không cần class cho từng state.
 
-Đơn hàng (`Order`) có các trạng thái: `Pending`, `Paid`, `Shipped`, `Cancelled`. Mỗi trạng thái có hành vi khác nhau (ví dụ: `Paid` mới cho xuất hàng, `Cancelled` không cho chỉnh sửa). Viết `if/else` theo trạng thái sẽ làm Model bị "phình to" kinh khủng.
+## Bắt đầu bằng transition table
 
-## 2. Định nghĩa
+Đơn hàng có các trạng thái `pending`, `paid`, `shipped`, `cancelled`. Định nghĩa event được phép thay đổi state:
 
-State Pattern (Nhóm Behavioral) cho phép một đối tượng thay đổi hành vi của mình khi trạng thái bên trong thay đổi. Đối tượng đó sẽ trông như thể nó thay đổi lớp (class) của mình.
+| Current | Event | Next | Guard/side effect |
+| --- | --- | --- | --- |
+| pending | payment_confirmed | paid | Provider reference đã đối soát |
+| pending | cancel_requested | cancelled | Chưa có payment capture |
+| paid | ship_requested | shipped | Tồn kho đã được reserve |
+| shipped/cancelled | ship_requested | reject | Terminal/không hợp lệ |
 
-## 3. Cách giải quyết
+Không nhận `next_status` trực tiếp từ client. Endpoint nhận command (“ship order”) rồi domain kiểm transition, quyền và invariant. Các side effect như email/warehouse dispatch cần thời điểm và retry semantics riêng.
+
+## State object hay enum + transition service?
+
+Enum + transition function đủ khi số state nhỏ và luật gọn:
 
 ```php
-interface OrderState { public function ship(Order $order); }
+enum OrderStatus: string
+{
+    case Pending = 'pending';
+    case Paid = 'paid';
+    case Shipped = 'shipped';
+    case Cancelled = 'cancelled';
+}
 
-class PaidState implements OrderState {
-    public function ship(Order $order) { $order->setState(new ShippedState()); }
+function nextStatus(OrderStatus $current, string $event): OrderStatus
+{
+    return match ([$current, $event]) {
+        [OrderStatus::Pending, 'payment_confirmed'] => OrderStatus::Paid,
+        [OrderStatus::Pending, 'cancel_requested'] => OrderStatus::Cancelled,
+        [OrderStatus::Paid, 'ship_requested'] => OrderStatus::Shipped,
+        default => throw new DomainException('Transition is not allowed.'),
+    };
 }
 ```
 
-## 4. Khi nào áp dụng
+State classes có giá trị khi mỗi state sở hữu nhiều behavior/guard riêng, transition behavior cần compose hoặc object context delegate các thao tác liên quan. Nếu class chỉ chứa một `if` cho một trạng thái, số type/DI/serialization tăng mà clarity không đổi. Với persisted workflow, lưu enum/status thường đủ; serialize State object vào DB/job làm deploy compatibility phức tạp hơn.
 
-- Khi object có quá nhiều trạng thái và hành vi phụ thuộc vào trạng thái đó.
-- Tránh `if` hoặc `switch` dài lê thê trong class.
+## Concurrency là phần của correctness
 
-## 5. Câu hỏi phỏng vấn
+Hai request có thể cùng đọc `pending`; một request mark paid, request kia cancel. Kiểm transition trong PHP rồi `save()` không ngăn race. Dùng transaction/row lock hoặc compare-and-set:
 
-- **Q: Khác biệt với Strategy?** Strategy là người gọi chọn hành vi. State là đối tượng tự thay đổi hành vi dựa trên trạng thái nội tại.
-- **Q: Có cách nào áp dụng đơn giản hơn trong Laravel?** Có, dùng package `spatie/laravel-model-states` – giúp quản lý state bằng class rất chuyên nghiệp.
+```sql
+UPDATE orders
+SET status = 'cancelled', version = version + 1
+WHERE id = ? AND status = 'pending' AND version = ?;
+```
+
+Chỉ một update đúng một dòng mới thắng; 0 dòng nghĩa là state/version đã đổi và caller phải đọc lại/xử lý conflict. Với nhiều bước qua service khác, dùng workflow/saga và lưu bước bền; DB transaction cục bộ không bảo vệ cổng thanh toán ngoài process.
+
+## Test model
+
+Test từng transition hợp lệ/bị cấm, guard fail, terminal state, duplicate event và event đến sai thứ tự. Test persistence riêng cho hai writer cạnh tranh trên DB engine production-like; test side effect chỉ publish khi transition commit. Nếu transition tạo event ngoài DB, dùng outbox hoặc cơ chế after-commit có retry/reconciliation phù hợp.
+
+Dùng package state machine khi cần graph/nesting/history/transition hooks nhiều và contract được cả đội hiểu. Package không tự đảm bảo concurrent transition, idempotency hay atomicity với side effect; các invariant đó vẫn thuộc thiết kế hệ thống.

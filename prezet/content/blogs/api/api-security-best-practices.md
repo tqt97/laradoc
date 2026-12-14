@@ -1,6 +1,6 @@
 ---
 title: "API Security: Bảo mật và Kiểm soát tải"
-excerpt: Bảo mật API với Sanctum, cơ chế Rate Limiting, CORS và phòng chống tấn công API.
+excerpt: "Bảo mật API với Sanctum, cơ chế Rate Limiting, CORS và phòng chống tấn công API."
 date: 2026-04-18
 category: API
 image: /prezet/img/ogimages/blogs-api-api-security-best-practices.webp

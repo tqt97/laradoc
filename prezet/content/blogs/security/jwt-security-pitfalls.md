@@ -1,50 +1,30 @@
 ---
-title: "JWT Security: Những lỗ hổng 'chết người' và cách phòng chống"
-excerpt: "Token-based authentication rất phổ biến, nhưng nếu cấu hình sai, bạn đang mở toang cửa cho hacker. Tìm hiểu về 'alg: none', lộ Secret Key và chiến lược Refresh Token"
+title: "JWT Security: xác thực token đúng protocol và threat model"
+excerpt: "Khóa algorithm, issuer, audience, thời hạn và token purpose; thiết kế rotation, revocation và storage theo kiến trúc thực tế."
 date: 2026-04-18
 category: Security
 image: /prezet/img/ogimages/blogs-security-jwt-security-pitfalls.webp
-tags: [security, jwt, authentication, laravel, web-security]
+tags: [security, jwt, authentication, oauth, web-security]
 ---
 
-JSON Web Token (JWT) là tiêu chuẩn cho các ứng dụng SPA và Mobile hiện đại. Tuy nhiên, sự tiện lợi của tính "Stateless" đi kèm với những rủi ro bảo mật cực lớn nếu lập trình viên không hiểu rõ bản chất.
+JWT là định dạng token, không phải một chiến lược authentication hoàn chỉnh. JWS thường cung cấp integrity/authenticity, không che giấu payload; JWE là dạng mã hóa riêng. Base64url encoding không phải encryption. Trước khi chọn JWT, xác định ai phát hành, ai verify, token dùng ở đâu và cần thu hồi nhanh tới mức nào.
 
-## 1. Lỗ hổng kinh điển: "alg: none"
+## Verification là policy, không phải decode
 
-JWT Header chứa tham số `alg` để báo cho server biết thuật toán dùng để ký (ví dụ HS256, RS256).
+Resource server phải dùng thư viện đã được duy trì và cấu hình verification policy từ trust configuration phía server. Không chọn thuật toán chỉ dựa trên header `alg` do token gửi. Allowlist algorithm/key type; ràng buộc key với algorithm; verify signature trước khi tin claims. `alg:none` là ví dụ lịch sử về cấu hình sai, nhưng không nên mô tả như thể thư viện hiện đại mặc định chấp nhận nó.
 
-- **Tấn công:** Hacker thay đổi Header thành `{"alg": "none"}` và xóa phần chữ ký (signature).
-- **Hậu quả:** Nếu thư viện JWT của bạn không kiểm tra kỹ, nó sẽ coi token này là hợp lệ và cho phép hacker giả mạo bất kỳ User ID nào.
-- **Giải pháp:** Luôn ép buộc (enforce) thuật toán ký ở phía server.
+Sau chữ ký, kiểm tra claims theo contract: `iss` đúng issuer, `aud` chứa đúng resource server, `exp` chưa hết hạn, `nbf` đã hiệu lực nếu dùng, và subject/client phù hợp. `iat` chỉ là thời điểm phát hành; tự nó không chứng minh token hợp lệ hoặc mới. Giới hạn clock skew có chủ đích. Ràng buộc `typ`/token purpose nếu cùng hệ thống có nhiều loại JWT để tránh dùng nhầm ID token, access token hoặc token reset cho endpoint khác.
 
-## 2. Rò rỉ Secret Key
+## Key lifecycle và thuật toán
 
-Nếu bạn dùng thuật toán đối xứng (Symmetric) như HS256, cả server và client (hoặc các service khác) đều dùng chung một chìa khóa. Nếu key này bị lộ, hacker có thể tự sinh ra token vô hạn.
+HS256 dùng shared secret: mọi verifier có key đều có khả năng ký token, nên phạm vi tin cậy rộng. RS256/ES256 tách private signing key khỏi public verifier key, hữu ích khi nhiều service cần verify; đổi lại cần quản lý key ID, JWKS/cache, rotation và fallback khi key cũ còn token sống. Không có thuật toán “an toàn hơn cho mọi hệ thống”; chọn từ protocol, thư viện/provider hỗ trợ và mô hình phân phối key.
 
-- **Giải pháp:** Sử dụng thuật toán bất đối xứng (Asymmetric) như **RS256** (Cặp khóa Public/Private). Server chỉ giữ Private Key để ký, các service khác dùng Public Key để kiểm tra.
+Khi rotate, phát hành bằng key mới nhưng giữ verify key cũ trong khoảng token hợp lệ tối đa cộng clock skew và propagation delay. Emergency compromise cần quy trình revoke key, invalidate token liên quan và xác định tác động outage. Không lưu secret/private key trong source control hoặc image; giới hạn quyền đọc và audit access.
 
-## 3. Thách thức: Token Revocation (Thu hồi token)
+## Revocation, storage và replay
 
-Vì JWT là stateless, server không cần check DB để biết token còn hạn không. Vậy nếu user bị mất máy, làm sao để vô hiệu hóa token đó ngay lập tức?
+JWT ngắn hạn giảm cửa sổ rủi ro nhưng không cung cấp thu hồi tức thời. Blacklist theo `jti`/digest tới thời điểm hết hạn, token version hoặc introspection có thể tạo trạng thái server-side; lựa chọn phụ thuộc latency, số service và yêu cầu revoke. Refresh token thường cần lưu/rotate có phát hiện reuse, revoke theo session/device và bảo vệ như credential dài hạn.
 
-- **Giải pháp:**
-  1. **Blacklisting:** Lưu các token bị hủy vào Redis với thời gian hết hạn bằng đúng thời hạn của token.
-  2. **Short-lived Access Token:** Để Access Token có hạn cực ngắn (5-15 phút) và dùng **Refresh Token** (lưu ở DB) để cấp mới.
+Browser storage có trade-off: cookie `HttpOnly`, `Secure`, `SameSite` giảm khả năng đọc token bằng JavaScript nhưng cookie tự gửi theo request nên cần thiết kế CSRF/origin; local storage dễ truy cập bằng script bị XSS. Không đưa bearer token vào URL vì có thể lộ qua history, logs và referrer. JWT vẫn có thể bị replay nếu bị đánh cắp; TLS, audience/scope hẹp, expiry ngắn, rotation và kiểm soát phía client giảm rủi ro nhưng không xóa nó.
 
-## 4.Câu hỏi nhanh
-
-**Câu hỏi:** Tại sao không bao giờ được lưu thông tin nhạy cảm (như mật khẩu, số điện thoại) vào JWT Payload?
-
-**Trả lời:**
-Vì JWT Payload chỉ được mã hóa dưới dạng **Base64Url**, không phải là mã hóa bí mật (Encryption). Bất kỳ ai có token đều có thể dùng các công cụ online để decode và xem toàn bộ nội dung Payload một cách dễ dàng. JWT chỉ đảm bảo tính **Toàn vẹn** (Integrity) - tức là dữ liệu không bị sửa đổi - chứ không đảm bảo tính **Bí mật** (Confidentiality).
-
-**Câu hỏi mẹo:** Phân biệt `exp` và `iat` trong JWT claim?
-**Trả lời:**
-
-- `iat` (Issued At): Thời điểm token được tạo ra.
-- `exp` (Expiration Time): Thời điểm token hết hạn.
-Server cần kiểm tra `exp` để từ chối các token cũ và có thể dùng `iat` để đảm bảo token không được tạo ra từ "tương lai" (do lệch múi giờ server).
-
-## 5. Kết luận
-
-JWT không phải là "viên đạn bạc". Với các ứng dụng web thông thường trên cùng domain, **Session Cookie** truyền thống thường an toàn và dễ quản lý hơn. Chỉ dùng JWT khi bạn thực sự cần kiến trúc Stateless cho Microservices hoặc Mobile App.
+Với một ứng dụng web cùng domain, session cookie opaque có thể đơn giản hơn và cho phép revoke tập trung. Dùng JWT khi cần interoperability hoặc phân phối verification phù hợp, không chỉ vì nhãn “stateless”. Test signature sai, key/algorithm không khớp, issuer/audience sai, hết hạn, token purpose nhầm, key rotation, refresh reuse và quyền revoke theo session.

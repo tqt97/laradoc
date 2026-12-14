@@ -1,94 +1,34 @@
 ---
-title: "Xử lý Race Condition trong hệ thống thanh toán: Từ lý thuyết đến thực chiến"
-excerpt: Chia sẻ kinh nghiệm xương máu về lỗi trùng lặp giao dịch (Race Condition), phân tích các kỹ thuật Locking trong Database và cách sử dụng Redis Distributed Lock để bảo vệ hệ thống.
+title: "Race condition trong thanh toán: invariant, idempotency và khóa"
+excerpt: "Thiết kế chống double charge dựa trên invariant ở database và idempotency của provider; distributed lock chỉ là công cụ phối hợp."
 date: 2026-01-18
 category: Kinh nghiệm
 image: /prezet/img/ogimages/blogs-experience-race-condition-thanh-toan.webp
-tags: [race-condition, database, locking, payment-system, concurrency, redis]
+tags: [race-condition, database, locking, payment-system, idempotency]
 ---
 
-Trong một dự án Fintech tôi từng tham gia, chúng tôi đã gặp một bug "triệu đô": Người dùng nhấn nút "Thanh toán" 2 lần cực nhanh, và hệ thống trừ tiền... 2 lần. Chào mừng bạn đến với thế giới của **Race Condition** - lỗi logic phát sinh khi nhiều tiến trình cùng thao tác trên một dữ liệu dùng chung tại cùng một thời điểm.
+Hai request cùng đọc balance 100 rồi cùng ghi 50 có thể làm mất một lần trừ tiền. Trong thanh toán, điều cần bảo vệ không chỉ là thao tác bấm nút mà là invariant: một payment intent không được ghi nhận/charge hai lần; ledger phải cân bằng; số dư không âm nếu nghiệp vụ cấm overdraft. Mọi retry, timeout và redelivery đều phải giữ invariant.
 
-## 1. Nguyên nhân gốc rễ: "Check-then-Act" Anti-pattern
+## Bảo vệ invariant trong database
 
-Hãy tưởng tượng luồng xử lý rút tiền:
-
-1. **Check:** Đọc số dư từ DB (`Balance = 100k`).
-2. **Validate:** Kiểm tra nếu `Balance >= 50k` (OK).
-3. **Act:** Tính toán số dư mới (`100k - 50k = 50k`).
-4. **Persist:** Lưu `50k` vào DB.
-
-Nếu 2 request đến cùng lúc:
-
-- Request 1 đọc DB: 100k.
-- Request 2 đọc DB: 100k (vì Request 1 chưa lưu).
-- Cả 2 đều thấy 100k >= 50k -> Cả 2 đều trừ tiền và lưu 50k.
-**Hậu quả:** Khách hàng rút 100k nhưng số dư chỉ bị trừ 50k (hoặc ngược lại tùy logic).
-
-## 2. Giải pháp 1: Pessimistic Locking (Khóa bi quan)
-
-Dùng lệnh `SELECT FOR UPDATE` trong SQL. Khi Request 1 đang đọc, nó sẽ "khóa" hàng đó lại, Request 2 phải ĐỢI cho đến khi Request 1 kết thúc transaction.
-
-```php
-// Laravel code
-DB::transaction(function () {
-    $wallet = DB::table('wallets')
-        ->where('user_id', 1)
-        ->lockForUpdate() // Kích hoạt SELECT FOR UPDATE
-        ->first();
-
-    if ($wallet->balance >= 50000) {
-        DB::table('wallets')
-            ->where('user_id', 1)
-            ->decrement('balance', 50000);
-    }
-});
-```
-
-- **Ưu điểm:** An toàn tuyệt đối ở mức Database.
-- **Nhược điểm:** Dễ gây nghẽn cổ chai (bottleneck) nếu hàng bị khóa quá lâu hoặc có quá nhiều request tranh chấp.
-
-## 3. Giải pháp 2: Optimistic Locking (Khóa lạc quan)
-
-Thêm cột `version` hoặc `timestamp` vào bảng. Chúng ta không dùng khóa, mà chỉ kiểm tra xem dữ liệu có bị ai khác sửa mất trong lúc mình đang tính toán không.
+Với wallet nội bộ, dùng conditional update để phép kiểm và thay đổi là một statement nguyên tử, rồi kiểm số row bị ảnh hưởng:
 
 ```sql
--- Câu lệnh SQL thực tế
-UPDATE wallets 
-SET balance = 50000, version = version + 1 
-WHERE id = 1 AND version = 5; -- 5 là version lúc chúng ta vừa đọc ra
+UPDATE wallets
+SET balance = balance - :amount
+WHERE id = :wallet_id AND balance >= :amount;
 ```
 
-Nếu `UPDATE` trả về 0 hàng bị ảnh hưởng -> Nghĩa là có ai đó đã nhanh tay sửa trước -> Báo lỗi hoặc thử lại (Retry).
+Nếu cần ghi ledger/debit/credit nhiều bản ghi, thực hiện trong transaction và đặt unique constraint cho business key như `payment_intent_id`. Với pessimistic locking, lock row cần thiết theo thứ tự ổn định trong transaction ngắn; kiểm balance sau khi đã lấy lock. Với optimistic locking, update theo version và coi 0 affected rows là conflict cần xử lý. Cần xác nhận engine/isolation/affected-row semantics; không dựa vào số dư đã đọc ngoài transaction.
 
-## 4. Giải pháp 3: Redis Distributed Lock (Khóa phân tán)
+## External payment provider
 
-Khi hệ thống chạy trên nhiều server, Database Locking đôi khi là chưa đủ. Chúng ta dùng Redis để tạo một "chiếc chìa khóa" chung.
+Không giữ transaction DB mở trong lúc gọi network. Ghi payment intent/idempotency key bền vững, gửi request tới provider bằng cùng key qua mọi retry, rồi reconcile trạng thái provider với ledger/outbox. Timeout không cho biết provider đã charge hay chưa; tra cứu theo provider reference/idempotency key trước khi gửi lại bằng key mới. Dùng state machine rõ (`pending`, `succeeded`, `failed`, `unknown/reconciliation`) và xử lý webhook lặp theo event ID unique.
 
-```php
-use Illuminate\Support\Facades\Redis;
+Unique constraint là hàng rào cuối cho duplicate command; idempotency key phải có scope/TTL phù hợp và không được tái sử dụng cho payload khác. HTTP retry policy cần phân biệt lỗi chắc chắn chưa gửi, lỗi chắc chắn bị từ chối và kết quả không xác định.
 
-$lockKey = "lock_user_1";
-$lock = Redis::set($lockKey, true, 'NX', 'EX', 10); // NX: Chỉ set nếu chưa có, EX: Hết hạn sau 10s
+## Vai trò và giới hạn của lock
 
-if ($lock) {
-    try {
-        // Xử lý thanh toán tại đây
-    } finally {
-        Redis::del($lockKey); // Luôn luôn giải phóng khóa
-    }
-} else {
-    return response()->json(['message' => 'Giao dịch đang được xử lý...'], 429);
-}
-```
+Database row lock thích hợp khi invariant nằm trong cùng database và transaction. Redis lock có thể giảm concurrent work hoặc serialize theo key, nhưng không thay transaction/unique constraint. Ví dụ `SET key value NX EX ttl` cần owner token ngẫu nhiên; khi release phải compare-and-delete nguyên tử để không xóa lock của owner mới sau khi TTL cũ hết. Lease hết hạn trong khi process cũ còn chạy có thể tạo hai owner đồng thời; fencing token hoặc database-side condition cần bảo vệ tài nguyên nếu stale owner vẫn ghi được.
 
-## 5.Câu hỏi nhanh
-
-**Câu hỏi:** Tại sao chúng ta cần thời gian hết hạn (TTL/Expiration) cho khóa trong Redis (`EX 10` ở ví dụ trên)?
-
-**Trả lời:**
-Để phòng trường hợp **Server bị sập đột ngột** ngay sau khi vừa chiếm được khóa nhưng chưa kịp chạy đến dòng `Redis::del()`. Nếu không có thời gian hết hạn, khóa đó sẽ tồn tại vĩnh viễn trong Redis, và người dùng đó sẽ không bao giờ thực hiện được giao dịch nữa (Deadlock). 10 giây là khoảng thời gian "an toàn" đủ để code xử lý xong nhưng cũng đủ ngắn để hệ thống tự hồi phục.
-
-## 6. Kết luận
-
-Race Condition không chỉ là vấn đề kỹ thuật, nó là vấn đề về **tư duy phòng thủ**. Với các hệ thống tài chính, hãy luôn ưu tiên sự nhất quán (Consistency) hơn là tốc độ (Availability).
+Tránh khẳng định một TTL cố định “an toàn”. Chọn TTL theo thời gian xử lý, renewal/fencing, recovery và failure model; quan sát lock contention/expiry. Trả `202/409` hay trạng thái pending tùy API contract, không dùng `429` chỉ vì lock đang bận trừ khi đó đúng nghĩa quota. Kiểm tra duplicate request, concurrent request, worker crash sau provider success, webhook lặp, timeout không rõ kết quả và replay sau deploy.

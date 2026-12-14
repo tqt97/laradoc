@@ -1,33 +1,35 @@
 ---
-title: "Git Cherry-Pick: Mang tính năng sang nhánh khác"
-excerpt: Cách lấy duy nhất 1 commit từ nhánh này sang nhánh kia mà không cần merge cả nhánh.
+title: "Git cherry-pick: chọn commit mà vẫn quản lý được lịch sử"
+excerpt: "Áp dụng commit lên branch khác, hiểu commit identity mới, range semantics và cách tránh tách lịch sử release."
 date: 2026-04-18
 category: Git
 image: /prezet/img/ogimages/blogs-git-git-cherry-pick.webp
-tags: [git, workflow, cherry-pick]
+tags: [git, workflow, release, cherry-pick]
 ---
 
-## 1. Bài toán
+`git cherry-pick <commit>` lấy thay đổi được biểu diễn bởi commit và tạo commit mới trên branch hiện tại với parent hiện tại. Commit mới có hash khác vì parent/metadata khác; nó không chuyển nguyên commit object hoặc tự mang theo mọi dependency của feature branch. Dùng cho backport fix có phạm vi rõ, không phải cách mặc định tích hợp một chuỗi feature dài.
 
-Bạn đã làm một tính năng hoàn hảo trên nhánh `feature-login`, nhưng khách hàng chỉ muốn lấy đúng cái đó vào nhánh `release-1.0` mà không muốn dính các code chưa xong khác trên nhánh `feature-login`.
+```sh
+git switch release/1.x
+git cherry-pick -x <fix-commit>
+```
 
-## 2. Giải pháp: Cherry-Pick
+`-x` ghi nguồn commit trong message, hữu ích khi áp dụng công khai giữa branch. Trước đó xác nhận commit đã bao gồm dependency/schema/migration cần thiết. Nếu commit phụ thuộc nhiều commit, cherry-pick theo thứ tự dependency hoặc chọn merge/rebase phù hợp để giữ quan hệ lịch sử.
 
-`git cherry-pick <commit_id>` tạo ra một commit mới trên nhánh hiện tại với nội dung y hệt commit đã chọn.
+## Range và conflict
 
-## 3. Workflow thực tế
+`git cherry-pick A..B` chọn các commit reachable từ B nhưng không reachable từ A; đây không nhất thiết là chuỗi tuyến tính trên mọi graph. Kiểm tra danh sách trước bằng `git log --oneline A..B` và chỉ chọn các commit dự định.
 
-1. Checkout sang nhánh muốn mang commit đến: `git checkout release-1.0`.
-2. Cherry-pick: `git cherry-pick a1b2c3d`.
+Khi conflict, Git giữ trạng thái sequencer để tiếp tục:
 
-## 4. Lưu ý & Mẹo
+```sh
+git status
+# sửa conflict, stage file đã giải quyết
+git cherry-pick --continue
+# hoặc hủy toàn bộ thao tác đang dở
+git cherry-pick --abort
+```
 
-- **Xung đột:** Cherry-pick cũng có thể gây conflict như merge. Giải quyết xong thì `git cherry-pick --continue`.
-- **Đừng lạm dụng:** Nếu bạn thường xuyên cherry-pick nhiều commit, hãy xem xét lại quy trình branching.
+Không dùng `--skip` nếu chưa hiểu commit bị bỏ sẽ làm mất điều kiện nào cho commit sau. Khi backport cùng bugfix lên nhiều release branch, mỗi nhánh có commit identity riêng; sửa tiếp sau đó cần được truyền có chủ đích. Trước khi merge ngược về main, cân nhắc duplicate patch/conflict; `git patch-id` có thể hỗ trợ nhận diện nội dung tương tự nhưng không thay review.
 
-## 5. Phỏng vấn Senior
-
-**Q: Cherry-pick có thay đổi lịch sử không?**
-**A:** Nó tạo ra một commit ID hoàn toàn mới (vì nó có timestamp và parent mới), mặc dù code thay đổi là giống hệt.
-**Q: Cách dùng với nhiều commit?**
-**A:** `git cherry-pick A..B` (pick tất cả từ A đến B, không bao gồm A).
+Cherry-pick giúp chọn thay đổi, nhưng cũng tạo lịch sử song song và có thể làm đội ngũ mất dấu một fix đã áp dụng ở đâu. Ghi nhận branch/version đã nhận fix và dùng quy trình release/backport nhất quán.

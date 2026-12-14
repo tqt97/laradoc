@@ -1,6 +1,6 @@
 ---
 title: "QuickSort vs MergeSort: Cuộc chiến của sự chia để trị"
-excerpt: Phân tích kỹ thuật sắp xếp 'chia để trị', so sánh hiệu năng, bộ nhớ và trường hợp sử dụng tối ưu trong PHP.
+excerpt: "Phân tích kỹ thuật sắp xếp 'chia để trị', so sánh hiệu năng, bộ nhớ và trường hợp sử dụng tối ưu trong PHP."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-sorting-quicksort-mergesort.webp

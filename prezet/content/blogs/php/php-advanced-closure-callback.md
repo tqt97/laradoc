@@ -1,33 +1,51 @@
 ---
-title: "PHP Advanced: Closure và Callback chuyên sâu"
-excerpt: Hiểu sâu về cách Closure capture biến qua `use`, cách callback được thực thi trong Zend Engine và ứng dụng trong các framework hiện đại.
+title: "PHP Closures: Capture, scope binding và lifecycle của callback"
+excerpt: "Phân biệt value/reference capture, arrow function và bound scope; tránh callback giữ state hoặc resource lâu hơn dự kiến."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-advanced-closure-callback.webp
 tags: [php, closure, callback, internals, functional-programming]
 ---
 
-## 1. Closure & Scope Binding
+Closure là object callable có thể mang lexical variables và scope context. Callback rộng hơn: bất kỳ callable hợp lệ như function name, `[$object, 'method']`, invokable object hoặc Closure. API nhận `callable` không hàm ý callback được gọi ngay; framework có thể lưu và thực thi sau.
 
-Trong PHP, Closure là một anonymous function có khả năng capture biến từ scope cha qua từ khóa `use`.
+## Capture by value và by reference
+
+Anonymous function dùng `use`; capture by value lấy giá trị tại thời điểm định nghĩa, reference chia sẻ biến có thể thay đổi:
 
 ```php
-$tax = 0.1;
-$applyTax = function($price) use ($tax) {
-    return $price * (1 + $tax);
+$rate = 0.1;
+$byValue = function (int $amount) use ($rate): int {
+    return (int) round($amount * (1 + $rate));
+};
+
+$sequence = 0;
+$next = function () use (&$sequence): int {
+    return ++$sequence;
 };
 ```
 
-## 2. Bản chất Closure
+Arrow function tự capture outer variables theo value semantics, ngắn hơn nhưng không hỗ trợ `use (&$x)` như anonymous function. Nếu cần mutable state, object hoặc explicit closure reference cần được chọn có chủ đích.
 
-Bên dưới, mỗi Closure thực chất là một instance của class `Closure`. Khi bạn định nghĩa Closure, PHP tạo ra một object có chứa "state" (các biến đã capture). Đó là lý do bạn có thể `bindTo` (đổi scope) cho Closure để truy cập private properties của một class khác.
+## `$this`, static closure và scope
 
-## 3. Callback trong Framework
+Closure khai báo trong object context có thể giữ `$this`; `static function` không bind `$this` ngầm. `Closure::bindTo()`/`Closure::call()` đổi bound object/scope access, vì vậy có thể truy cập private members trong scope được bind. Đây là metaprogramming mạnh, không nên dùng như cơ chế authorization hoặc encapsulation thay thế contract public.
 
-Laravel dùng `callable` type-hinting ở khắp nơi (ví dụ: trong Event Listeners). Việc sử dụng `[ $this, 'methodName' ]` là một kiểu callback đặc biệt giúp Framework gọi đúng method mong muốn mà không cần biết class cụ thể.
+Static closure hữu ích khi callback không cần instance và tránh giữ object `$this` ngoài ý muốn. Nhưng capture vẫn giữ những giá trị được capture; `static` không đồng nghĩa không có state.
 
-## Thực hành và giới hạn
+## Callback và ownership
 
-Closure hữu ích khi cần truyền hành vi ngắn vào `array_map`, `Collection` hoặc callback event. Khi closure có nhiều nhánh, capture nhiều biến hoặc chứa I/O, hãy chuyển nó thành method/class có tên để dễ trace và test.
+```php
+$ids = array_map(
+    static fn (User $user): int => $user->id,
+    $users,
+);
+```
 
-Luôn kiểm tra biến được capture theo value hay reference. Capture reference trong vòng lặp có thể tạo side effect khó thấy; test nên kiểm tra cả kết quả và trạng thái bên ngoài callback.
+Closure được lưu trong event listener, timer hoặc worker có thể kéo dài lifetime của captured object graph. Khi đăng ký callback, xác định ai sở hữu nó và cách unregister; callback được dispatch bất đồng bộ cần xem serialization/job lifecycle riêng, vì Closure không phải payload bền vững tùy ý.
+
+## Chọn callable có tên khi behavior cần quản lý
+
+Inline Closure phù hợp mapping/filter ngắn tại call site. Chuyển thành method/invokable class khi logic có nhiều nhánh, cần dependency injection, được tái sử dụng, có retry/error policy hoặc cần trace trong profiler. Callable string/array có thể lỗi lúc runtime nếu method visibility/instance thay đổi; test contract ở nơi registration.
+
+Không capture toàn bộ `$this` nếu chỉ cần một scalar; truyền dependency/value nhỏ giảm coupling và retained memory. Với callback xử lý batch, test empty input, exception và side effect từng phần để biết callback fail thì dữ liệu trước đó đã được xử lý tới đâu.

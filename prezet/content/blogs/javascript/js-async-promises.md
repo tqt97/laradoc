@@ -1,6 +1,6 @@
 ---
 title: "Promises & Async/Await: Bất đồng bộ tinh gọn"
-excerpt: Giải mã cơ chế bất đồng bộ, từ Promise tới Async/Await. Tránh 'Callback Hell' và hiểu sâu về Event Loop.
+excerpt: "Giải mã cơ chế bất đồng bộ, từ Promise tới Async/Await. Tránh 'Callback Hell' và hiểu sâu về Event Loop."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-async-promises.webp

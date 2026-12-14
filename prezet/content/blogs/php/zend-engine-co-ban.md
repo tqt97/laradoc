@@ -1,6 +1,6 @@
 ---
 title: "Bản chất của PHP: Một cuộc dạo chơi trong Zend Engine"
-excerpt: Tìm hiểu sâu về cách mã PHP của bạn được biên dịch và thực thi, giải mã cấu trúc zval, cơ chế quản lý bộ nhớ và tại sao PHP 7/8 lại có bước nhảy vọt về hiệu năng.
+excerpt: "Tìm hiểu sâu về cách mã PHP của bạn được biên dịch và thực thi, giải mã cấu trúc zval, cơ chế quản lý bộ nhớ và tại sao PHP 7/8 lại có bước nhảy vọt về hiệu năng."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-zend-engine-co-ban.webp

@@ -1,6 +1,6 @@
 ---
 title: "Laravel Service Container: Resolve, binding và vòng đời instance"
-excerpt: Theo dõi container khi thiếu binding hoặc tham số, rồi dùng hai lượt xử lý để kiểm tra bind, singleton và scoped.
+excerpt: "Theo dõi container khi thiếu binding hoặc tham số, rồi dùng hai lượt xử lý để kiểm tra bind, singleton và scoped."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-service-container-deep-dive.webp

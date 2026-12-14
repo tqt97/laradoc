@@ -1,6 +1,6 @@
 ---
 title: "Modular Monolith: Chuyển quyền sở hữu dữ liệu trong cùng ứng dụng"
-excerpt: Dùng Billing và Accounts để thay truy cập bảng trực tiếp bằng hợp đồng giữa module, giữ nguyên dữ liệu và kiểm ranh giới trong CI.
+excerpt: "Dùng Billing và Accounts để thay truy cập bảng trực tiếp bằng hợp đồng giữa module, giữ nguyên dữ liệu và kiểm ranh giới trong CI."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-modular-monolith-transition.webp

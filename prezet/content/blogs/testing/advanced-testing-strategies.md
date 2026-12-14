@@ -1,6 +1,6 @@
 ---
 title: "Advanced Testing: TDD và chiến lược Mocking thực chiến"
-excerpt: Viết test cho logic nghiệp vụ phức tạp, cách Mocking các class ẩn bên trong service và tư duy TDD cho Laravel.
+excerpt: "Viết test cho logic nghiệp vụ phức tạp, cách Mocking các class ẩn bên trong service và tư duy TDD cho Laravel."
 date: 2026-04-18
 category: Testing
 image: /prezet/img/ogimages/blogs-testing-advanced-testing-strategies.webp

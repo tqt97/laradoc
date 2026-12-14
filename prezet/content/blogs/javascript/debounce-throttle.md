@@ -1,6 +1,6 @@
 ---
 title: "Debounce & Throttle: Tối ưu các sự kiện tần suất cao"
-excerpt: Giải quyết vấn đề 'bùng nổ' sự kiện bằng cách kiểm soát tần suất thực thi hàm.
+excerpt: "Giải quyết vấn đề 'bùng nổ' sự kiện bằng cách kiểm soát tần suất thực thi hàm."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-debounce-throttle.webp

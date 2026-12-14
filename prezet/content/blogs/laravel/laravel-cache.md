@@ -1,5 +1,5 @@
 ---
-title: Cache là gì? Deep Dive Cache System (Redis, Consistency, Invalidation, Scaling, Failure)
+title: "Cache là gì? Deep Dive Cache System (Redis, Consistency, Invalidation, Scaling, Failure)"
 excerpt: "Tài liệu đầy đủ về cache system ở level production: bản chất, chiến lược cache, invalidation, consistency, scaling, cost, failure handling, benchmark và incident thực tế."
 date: 2026-04-27
 category: Laravel

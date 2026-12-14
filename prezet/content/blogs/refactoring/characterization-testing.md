@@ -1,6 +1,6 @@
 ---
 title: "Characterization Testing: Đóng băng hành vi trước khi Refactor"
-excerpt: Kỹ thuật giúp bạn refactor code cũ (Legacy) mà không lo làm hỏng tính năng cũ bằng cách tạo lưới an toàn.
+excerpt: "Kỹ thuật giúp bạn refactor code cũ (Legacy) mà không lo làm hỏng tính năng cũ bằng cách tạo lưới an toàn."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-characterization-testing.webp

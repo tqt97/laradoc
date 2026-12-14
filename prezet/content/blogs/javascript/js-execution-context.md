@@ -1,6 +1,6 @@
 ---
 title: "Execution Context & Hoisting: Trình tự thực thi của JS"
-excerpt: Giải mã Call Stack, Hoisting và tại sao 'var' lại khác biệt hoàn toàn so với 'let/const'.
+excerpt: "Giải mã Call Stack, Hoisting và tại sao 'var' lại khác biệt hoàn toàn so với 'let/const'."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-execution-context.webp

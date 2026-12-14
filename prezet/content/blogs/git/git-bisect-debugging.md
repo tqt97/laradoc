@@ -1,31 +1,33 @@
 ---
-title: "Git Bisect: Truy vết lỗi thần tốc"
-excerpt: Cách dùng Git Bisect để tìm ra commit chính xác đã gây ra lỗi bằng thuật toán tìm kiếm nhị phân.
+title: "Git bisect: tìm commit gây regression bằng phép thử có oracle"
+excerpt: "Thu hẹp lịch sử bằng binary search nhưng kiểm soát merge, build lỗi, flaky test và mã thoát của script tự động."
 date: 2026-04-18
 category: Git
 image: /prezet/img/ogimages/blogs-git-git-bisect-debugging.webp
-tags: [git, debugging, performance, automation]
+tags: [git, debugging, regression, workflow]
 ---
 
-## 1. Bài toán
+`git bisect` tìm ranh giới giữa revision tốt và xấu bằng binary search trên lịch sử commit. Với N commit tuyến tính, cần xấp xỉ `log2(N)` lần phân loại, nhưng chỉ khi mỗi lần kiểm tra có oracle đáng tin cậy: cùng điều kiện, deterministic và phân biệt rõ good/bad.
 
-Code hôm nay lỗi, nhưng lỗi này đã xuất hiện từ 2 tuần trước. Bạn không biết chính xác commit nào gây ra lỗi.
+```sh
+git bisect start
+git bisect bad HEAD
+git bisect good <known-good-commit>
+```
 
-## 2. Giải pháp: `git bisect`
+Ở mỗi revision được checkout, chạy phép tái hiện. Dùng `git bisect good` nếu lỗi chưa tồn tại, `git bisect bad` nếu đã tồn tại, hoặc `git bisect skip` nếu revision không thể phân loại. Kết thúc bằng `git bisect reset` để quay về branch/ref ban đầu. Bisect di chuyển HEAD trong repository hiện tại; lưu/shelve thay đổi chưa commit trước khi bắt đầu.
 
-Git Bisect sử dụng thuật toán **Binary Search** trên lịch sử commit.
+## Tự động hóa mà không phân loại sai
 
-1. `git bisect start`
-2. `git bisect bad` (commit hiện tại lỗi)
-3. `git bisect good <commit_id>` (commit cách đây 2 tuần ổn)
-4. Git sẽ tự động "checkout" một commit ở giữa. Bạn test, nếu lỗi thì `git bisect bad`, nếu ổn thì `git bisect good`.
-5. Sau vài bước, Git chỉ đích danh commit gây lỗi.
+```sh
+git bisect run sh -c 'php artisan test --filter=RegressionTest'
+```
 
-## 3. Kinh nghiệm
+Script phải trả mã 0 cho good, 1–127 (ngoại trừ 125) cho bad; mã 125 báo revision không kiểm tra được. Đảm bảo dependency/build setup không khiến một commit cũ bị đánh dấu bad chỉ vì môi trường hiện tại không tương thích. Script có side effect cần được cô lập.
 
-- **Automated Bisect:** Bạn có thể truyền một script test vào: `git bisect run php artisan test`. Git sẽ tự động chạy script này cho mỗi bước kiểm tra. Cực mạnh cho CI/CD.
+```sh
+git bisect run ./scripts/reproduce-regression.sh
+git bisect log > /tmp/bisect-session.log
+```
 
-## 4. Phỏng vấn
-
-**Q: Độ phức tạp của Git Bisect?**
-**A:** O(log N) với N là số lượng commit. Rất nhanh so với việc đi check từng commit một (O(N)).
+Các giới hạn quan trọng: flaky test làm hỏng giả định oracle; merge commit có thể làm lịch sử không tuyến tính; regression do tương tác nhiều commit không nhất thiết có một commit đơn lẻ; commit đầu/cuối chưa build được có thể cần skip. Với branch graph phức tạp, cân nhắc `git bisect start --first-parent` nếu câu hỏi là commit merge nào đưa regression vào nhánh chính. Sau khi tìm được commit, đọc diff và xác nhận bằng cách chạy lại phép tái hiện trên parent và commit đó; bisect chỉ định vị theo oracle đã cung cấp, không chứng minh nguyên nhân.

@@ -1,6 +1,6 @@
 ---
 title: "Laravel Pipeline: Thứ tự middleware, short-circuit và đường response"
-excerpt: Dùng marker để kiểm lớp nào chạy, khi nào pipeline trả sớm và cách exception đi qua pipeline thường hoặc HTTP.
+excerpt: "Dùng marker để kiểm lớp nào chạy, khi nào pipeline trả sớm và cách exception đi qua pipeline thường hoặc HTTP."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-pipeline-pattern.webp

@@ -1,6 +1,6 @@
 ---
 title: "PHP vs Laravel: Đo chi phí runtime theo cùng một request"
-excerpt: Phân biệt bootstrap, I/O và application work khi profiling PHP tối giản với Laravel; framework selection cần cùng contract và benchmark tái lập.
+excerpt: "Phân biệt bootstrap, I/O và application work khi profiling PHP tối giản với Laravel; framework selection cần cùng contract và benchmark tái lập."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-vs-laravel-tradeoff.webp

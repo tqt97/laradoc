@@ -1,6 +1,6 @@
 ---
 title: "Composition vs Inheritance: Khi nào nên ngừng dùng 'extends'?"
-excerpt: Tại sao kế thừa (Inheritance) thường dẫn đến kiến trúc cứng nhắc và thảm họa 'Fragile Base Class'? Tìm hiểu cách thay thế bằng Composition để code linh hoạt và dễ test hơn.
+excerpt: "Tại sao kế thừa (Inheritance) thường dẫn đến kiến trúc cứng nhắc và thảm họa 'Fragile Base Class'? Tìm hiểu cách thay thế bằng Composition để code linh hoạt và dễ test hơn."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-composition-over-inheritance.webp

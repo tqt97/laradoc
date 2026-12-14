@@ -1,6 +1,6 @@
 ---
 title: "JS Metaprogramming: Proxies & Reflect"
-excerpt: Kiểm soát mọi tương tác với Object bằng Proxy. Đây là ma thuật đằng sau hệ thống Reactivity (như Vue.js 3).
+excerpt: "Kiểm soát mọi tương tác với Object bằng Proxy. Đây là ma thuật đằng sau hệ thống Reactivity (như Vue.js 3)."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-proxy-reflect.webp

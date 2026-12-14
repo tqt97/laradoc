@@ -1,6 +1,6 @@
 ---
 title: "API Design: Từ RESTful đến Versioning chuyên nghiệp"
-excerpt: Bí kíp thiết kế API nhất quán, dễ dùng và cách Versioning không gây 'đứt gãy' hệ thống cũ.
+excerpt: "Bí kíp thiết kế API nhất quán, dễ dùng và cách Versioning không gây 'đứt gãy' hệ thống cũ."
 date: 2026-04-18
 category: API
 image: /prezet/img/ogimages/blogs-api-restful-design-versioning.webp

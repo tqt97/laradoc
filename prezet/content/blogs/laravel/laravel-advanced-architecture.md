@@ -1,6 +1,6 @@
 ---
 title: "Laravel Request Lifecycle: Trace request từ bootstrap đến response"
-excerpt: Khoanh vùng request chậm bằng marker qua bootstrap, middleware, routing, validation và response, kể cả khi controller chưa chạy.
+excerpt: "Khoanh vùng request chậm bằng marker qua bootstrap, middleware, routing, validation và response, kể cả khi controller chưa chạy."
 date: 2026-04-10
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-advanced-architecture.webp

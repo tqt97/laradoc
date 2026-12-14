@@ -1,6 +1,6 @@
 ---
 title: "Decision Framework: Khi nào dùng Service, Action, Trait, Interface?"
-excerpt: Dùng ca CapturePayment và một endpoint CRUD để xác định chỗ nên tách Action, đặt interface và giữ code trực tiếp trong Laravel.
+excerpt: "Dùng ca CapturePayment và một endpoint CRUD để xác định chỗ nên tách Action, đặt interface và giữ code trực tiếp trong Laravel."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-decision-framework.webp

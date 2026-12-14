@@ -1,6 +1,6 @@
 ---
 title: "Two Pointers: Chiến lược tối ưu O(n) cho mảng"
-excerpt: Kỹ thuật dùng 2 con trỏ để giải quyết các bài toán tìm cặp số, mảng con trong O(n) thay vì O(n²).
+excerpt: "Kỹ thuật dùng 2 con trỏ để giải quyết các bài toán tìm cặp số, mảng con trong O(n) thay vì O(n²)."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-two-pointers-pattern.webp

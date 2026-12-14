@@ -1,6 +1,6 @@
 ---
 title: "JavaScript Memory Leaks: Tìm và diệt"
-excerpt: Các nguyên nhân gây leak bộ nhớ phổ biến (Global variables, Closure, Event Listeners) và công cụ debug trên trình duyệt.
+excerpt: "Các nguyên nhân gây leak bộ nhớ phổ biến (Global variables, Closure, Event Listeners) và công cụ debug trên trình duyệt."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-memory-leaks.webp

@@ -1,6 +1,6 @@
 ---
 title: "Kiểm tra bản phát hành Laravel: Config cache, queue và query plan"
-excerpt: Dùng một bản phát hành xuất báo cáo để kiểm cấu hình sau deploy, tuổi job trong queue và chi phí của index trên cả đường đọc lẫn đường ghi.
+excerpt: "Dùng một bản phát hành xuất báo cáo để kiểm cấu hình sau deploy, tuổi job trong queue và chi phí của index trên cả đường đọc lẫn đường ghi."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-laravel-architect-tips.webp

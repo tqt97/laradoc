@@ -1,6 +1,6 @@
 ---
 title: "Laravel Security: Giải mã Encryption & Hashing"
-excerpt: Phân tích cơ chế Hashing (bcrypt/argon2) và Encryption (AES-256) trong Laravel. Tại sao bạn nên dùng chúng thay vì tự làm?
+excerpt: "Phân tích cơ chế Hashing (bcrypt/argon2) và Encryption (AES-256) trong Laravel. Tại sao bạn nên dùng chúng thay vì tự làm?"
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-security-hashing-encryption.webp

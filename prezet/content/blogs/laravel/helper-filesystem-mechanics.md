@@ -1,6 +1,6 @@
 ---
 title: "Filesystem & Helpers: Bí mật của tính 'tiện dụng'"
-excerpt: Cách Laravel build hệ thống Filesystem trừu tượng hóa và tại sao Helper lại là một dạng 'tĩnh hóa' của Service Container.
+excerpt: "Cách Laravel build hệ thống Filesystem trừu tượng hóa và tại sao Helper lại là một dạng 'tĩnh hóa' của Service Container."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-helper-filesystem-mechanics.webp

@@ -1,6 +1,6 @@
 ---
 title: "Laravel hay PHP thuần? Đo theo workload trước khi chọn"
-excerpt: So một trang quản trị phụ thuộc DB với một worker tốn CPU, kiểm chi phí của framework trên cùng chức năng và điều kiện vận hành.
+excerpt: "So một trang quản trị phụ thuộc DB với một worker tốn CPU, kiểm chi phí của framework trên cùng chức năng và điều kiện vận hành."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-framework-tradeoffs.webp

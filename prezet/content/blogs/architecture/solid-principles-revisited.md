@@ -1,6 +1,6 @@
 ---
 title: "SOLID qua một thay đổi nghiệp vụ: Thêm cách giao hàng"
-excerpt: Dùng hợp đồng tính phí giao hàng và một yêu cầu thêm nhà vận chuyển để xem nguyên lý SOLID nào thực sự giảm số nơi phải sửa.
+excerpt: "Dùng hợp đồng tính phí giao hàng và một yêu cầu thêm nhà vận chuyển để xem nguyên lý SOLID nào thực sự giảm số nơi phải sửa."
 date: 2026-04-18
 image: /prezet/img/ogimages/blogs-architecture-solid-principles-revisited.webp
 tags: [solid, design-principles, architecture, oop, clean-code]

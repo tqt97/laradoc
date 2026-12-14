@@ -1,6 +1,6 @@
 ---
 title: "React: Stale State trong Closure"
-excerpt: Tại sao 'setInterval' hay 'useEffect' lại dùng mãi giá trị cũ của state? Cách giải quyết bằng Functional Update.
+excerpt: "Tại sao 'setInterval' hay 'useEffect' lại dùng mãi giá trị cũ của state? Cách giải quyết bằng Functional Update."
 date: 2026-04-18
 category: React
 image: /prezet/img/ogimages/blogs-react-stale-state-closure.webp

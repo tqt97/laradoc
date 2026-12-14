@@ -1,6 +1,6 @@
 ---
 title: "Index trong MySQL: Khi nào là 'thuốc bổ', khi nào là 'thuốc độc'?"
-excerpt: Tìm hiểu sâu về các loại Index, cơ chế B-Tree, quy tắc Leftmost Prefix và cách đánh Index thông minh để tối ưu hóa tốc độ truy vấn cho hệ thống hàng triệu record.
+excerpt: "Tìm hiểu sâu về các loại Index, cơ chế B-Tree, quy tắc Leftmost Prefix và cách đánh Index thông minh để tối ưu hóa tốc độ truy vấn cho hệ thống hàng triệu record."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-indexing-than-chu.webp

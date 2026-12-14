@@ -1,6 +1,6 @@
 ---
 title: "Git Architect Handbook: Khái niệm, Lệnh & Phỏng vấn"
-excerpt: Tổng hợp toàn diện Git từ cơ chế DAG, các lệnh thực chiến đến tư duy giải quyết conflict và phỏng vấn cấp cao.
+excerpt: "Tổng hợp toàn diện Git từ cơ chế DAG, các lệnh thực chiến đến tư duy giải quyết conflict và phỏng vấn cấp cao."
 date: 2026-04-18
 category: Git
 image: /prezet/img/ogimages/blogs-git-git-architect-handbook.webp

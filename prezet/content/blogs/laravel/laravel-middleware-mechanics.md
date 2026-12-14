@@ -1,6 +1,6 @@
 ---
 title: "Laravel Middleware Mechanics: Cơ chế hoạt động của 'Chuỗi' xử lý"
-excerpt: Giải mã cách Laravel đăng ký, load và thực thi Middleware thông qua Pipeline pattern và HTTP Kernel.
+excerpt: "Giải mã cách Laravel đăng ký, load và thực thi Middleware thông qua Pipeline pattern và HTTP Kernel."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-middleware-mechanics.webp

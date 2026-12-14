@@ -1,6 +1,6 @@
 ---
 title: "Proxy Pattern: Đại diện ủy quyền"
-excerpt: Proxy Pattern cung cấp một đối tượng đại diện cho một đối tượng khác để kiểm soát quyền truy cập.
+excerpt: "Proxy Pattern cung cấp một đối tượng đại diện cho một đối tượng khác để kiểm soát quyền truy cập."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-proxy-pattern.webp

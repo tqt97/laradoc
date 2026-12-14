@@ -1,6 +1,6 @@
 ---
 title: "N+1 Query: Những hiểu lầm tai hại và cách giải quyết triệt để"
-excerpt: Phân tích lỗi N+1 Query trong Laravel Eloquent, tại sao Eager Loading đôi khi vẫn chậm và các kỹ thuật nâng cao để tối ưu hóa hiệu năng Database.
+excerpt: "Phân tích lỗi N+1 Query trong Laravel Eloquent, tại sao Eager Loading đôi khi vẫn chậm và các kỹ thuật nâng cao để tối ưu hóa hiệu năng Database."
 date: 2026-04-12
 category: Kinh nghiệm
 image: /prezet/img/ogimages/blogs-experience-n-plus-1-hieu-lam.webp

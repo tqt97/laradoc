@@ -1,6 +1,6 @@
 ---
 title: "Heaps & Priority Queues: Sắp xếp ưu tiên trong thời gian thực"
-excerpt: Ứng dụng Min-Heap/Max-Heap để giải quyết bài toán Top-K phần tử và xây dựng hệ thống xử lý tác vụ ưu tiên.
+excerpt: "Ứng dụng Min-Heap/Max-Heap để giải quyết bài toán Top-K phần tử và xây dựng hệ thống xử lý tác vụ ưu tiên."
 date: 2026-01-02
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-heap-priority-queue.webp

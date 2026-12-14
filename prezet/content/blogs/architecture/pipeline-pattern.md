@@ -1,6 +1,6 @@
 ---
 title: "Pipeline nghiệp vụ: Khi nào danh sách bước đáng dùng?"
-excerpt: So một service tính báo giá với pipeline cấu hình theo kênh, kiểm thứ tự tính phí và hành vi khi một bước dừng luồng.
+excerpt: "So một service tính báo giá với pipeline cấu hình theo kênh, kiểm thứ tự tính phí và hành vi khi một bước dừng luồng."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-pipeline-pattern.webp

@@ -1,6 +1,6 @@
 ---
 title: "Branch by Abstraction: Thay thế hệ thống trong khi đang chạy"
-excerpt: Cách thay thế một module cũ bằng module mới trong một hệ thống đang live mà không làm gián đoạn người dùng.
+excerpt: "Cách thay thế một module cũ bằng module mới trong một hệ thống đang live mà không làm gián đoạn người dùng."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-branch-by-abstraction.webp

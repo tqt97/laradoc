@@ -1,6 +1,6 @@
 ---
 title: "Observer Pattern: Nghệ thuật 'Bắn và Quên' trong kiến trúc sự kiện"
-excerpt: Giải mã Observer Pattern, cách Laravel biến nó thành hệ thống Events/Listeners mạnh mẽ và cách sử dụng nó để giảm Coupling trong mã nguồn.
+excerpt: "Giải mã Observer Pattern, cách Laravel biến nó thành hệ thống Events/Listeners mạnh mẽ và cách sử dụng nó để giảm Coupling trong mã nguồn."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-observer-pattern-laravel-events.webp

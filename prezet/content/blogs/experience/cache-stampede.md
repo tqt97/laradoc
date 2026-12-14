@@ -1,6 +1,6 @@
 ---
 title: "Cache Stampede: Khi Database sập vì Cache hết hạn"
-excerpt: Hiện tượng hàng ngàn request cùng đổ xô vào Database khi một key Cache hết hạn. Cách khắc phục bằng 'Locking' hoặc 'Jitter'.
+excerpt: "Hiện tượng hàng ngàn request cùng đổ xô vào Database khi một key Cache hết hạn. Cách khắc phục bằng 'Locking' hoặc 'Jitter'."
 date: 2026-04-18
 category: Experience
 image: /prezet/img/ogimages/blogs-experience-cache-stampede.webp

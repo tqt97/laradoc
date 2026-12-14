@@ -1,6 +1,6 @@
 ---
 title: "DRY: Khi hai đoạn code giống nhau nhưng đổi vì hai lý do"
-excerpt: Dùng ca ưu đãi giao hàng để phân biệt lặp biểu thức và lặp quy tắc nghiệp vụ, rồi kiểm quyết định tách hoặc gộp bằng hai bộ test.
+excerpt: "Dùng ca ưu đãi giao hàng để phân biệt lặp biểu thức và lặp quy tắc nghiệp vụ, rồi kiểm quyết định tách hoặc gộp bằng hai bộ test."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-dry-solid-real-world.webp

@@ -1,6 +1,6 @@
 ---
 title: "PHP Attributes & Reflection: Sức mạnh của Siêu dữ liệu (Metadata)"
-excerpt: Khám phá cách PHP 8 Attributes thay thế DocBlocks truyền thống và cách kết hợp với Reflection API để xây dựng các Framework mạnh mẽ, linh hoạt.
+excerpt: "Khám phá cách PHP 8 Attributes thay thế DocBlocks truyền thống và cách kết hợp với Reflection API để xây dựng các Framework mạnh mẽ, linh hoạt."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-attributes-and-reflection.webp

@@ -1,43 +1,69 @@
 ---
-title: "Strategy Pattern: Thay thế If-Else bằng tính linh hoạt"
-excerpt: Cách thay thế cấu trúc if-else/switch cồng kềnh trong xử lý Payment, Shipping bằng các class chiến lược.
+title: "Strategy Pattern: Tách biến thể nghiệp vụ khỏi luồng use case"
+excerpt: "Đưa chính sách thay đổi độc lập sau contract ổn định; chọn strategy qua allowlist, kiểm thử tương thích và biết lúc nào switch vẫn rõ hơn."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-strategy-pattern.webp
 tags: [design-patterns, php, laravel, refactoring]
 ---
 
-## 1. Bài toán
+Strategy biểu diễn một nhóm thuật toán/chính sách thay thế được qua cùng contract. Use case gọi contract ổn định; composition root hoặc registry chọn implementation. Mục tiêu là cô lập variation có thật, không phải biến mọi `if` thành class.
 
-Hệ thống thanh toán hỗ trợ: CreditCard, Paypal, Stripe. Bạn có hàm `pay()` đầy rẫy `if/else`. Mỗi khi thêm cổng mới, bạn lại phải sửa code cũ (vi phạm Open/Closed Principle).
-
-## 2. Giải pháp
-
-Tách mỗi cổng thanh toán thành 1 class riêng biệt implement cùng một interface `PaymentStrategy`.
-
-## 3. Code mẫu (Laravel)
+## Ví dụ chọn phương thức thanh toán
 
 ```php
-interface PaymentStrategy { public function pay($amount); }
+enum PaymentMethod: string
+{
+    case Card = 'card';
+    case Wallet = 'wallet';
+}
 
-class StripePayment implements PaymentStrategy { ... }
-class PaypalPayment implements PaymentStrategy { ... }
+final readonly class PaymentCommand
+{
+    public function __construct(
+        public string $orderId,
+        public int $amountMinor,
+        public string $currency,
+    ) {}
+}
 
-// Trong Service:
-public function checkout(PaymentStrategy $gateway) {
-    return $gateway->pay($amount);
+interface PaymentStrategy
+{
+    public function authorize(PaymentCommand $command): AuthorizationResult;
+}
+
+final class PaymentAuthorizer
+{
+    /** @param array<string, PaymentStrategy> $strategies */
+    public function __construct(private array $strategies) {}
+
+    public function authorize(PaymentMethod $method, PaymentCommand $command): AuthorizationResult
+    {
+        $strategy = $this->strategies[$method->value]
+            ?? throw new DomainException('Unsupported payment method.');
+
+        return $strategy->authorize($command);
+    }
 }
 ```
 
-## 4. Câu hỏi nhanh
+Map registry bằng trusted enum/config; không lấy class name tùy ý từ request rồi instantiate. Mỗi implementation phải giữ semantics chung: currency/amount units, outcome, timeout/unknown và side effect. Nếu provider có capability khác nhau, biểu diễn capability/result rõ thay vì làm contract chung giả vờ mọi provider giống nhau.
 
-**Q: Sự khác biệt lớn nhất với State Pattern?**
-**A:** Strategy là người gọi (Client) quyết định chọn chiến thuật nào. State là đối tượng tự chọn hành vi dựa trên trạng thái nội tại của chính nó.
-**Q: Ứng dụng phổ biến trong Laravel?**
-**A:** Xử lý Storage Driver (S3, Local, Rackspace), Cache Driver, Notifications (Mail, SMS, Slack).
+## Chọn Strategy thay vì `switch`
 
-## Thực hành và giới hạn
+Giữ `match` nếu chỉ có vài nhánh ổn định và mỗi nhánh rất nhỏ. Strategy có ích khi các biến thể thay đổi độc lập, cần test contract riêng, có dependency riêng hoặc được compose/chọn tại runtime. Nếu việc thêm provider vẫn phải sửa một registry trung tâm thì OCP không có nghĩa là “không sửa file nào”; registry là composition boundary có thể thay đổi có chủ đích.
 
-Strategy nên biểu diễn một biến thể nghiệp vụ có tên, không phải từng dòng code khác nhau. Registry hoặc factory cần validate key không hợp lệ và có default rõ ràng; nếu không, lỗi sẽ xuất hiện muộn ở runtime.
+Strategy không phù hợp khi các bước là một chuỗi có thứ tự/short-circuit (Pipeline/Chain), khi hành vi phụ thuộc transition của object qua lifecycle (State), hoặc chỉ cần chọn một class constructor (Factory). Không biến mỗi giá trị config thành một class nếu không có behavior đáng tách.
 
-Test từng strategy ở contract chung, sau đó test bộ chọn. Khi chỉ có một biến thể và chưa có dấu hiệu mở rộng, một function đơn giản thường là lựa chọn tốt hơn.
+## Laravel composition và failure semantics
+
+Bind implementations ở provider/container hoặc truyền registry đã validate vào use case. Đừng resolve service từ container bên trong domain class nếu constructor injection có thể diễn đạt dependency. Khi strategy gọi cổng ngoài, timeout sau khi gửi request phải biểu diễn outcome chưa rõ; retry, idempotency và reconciliation thuộc contract nghiệp vụ chứ không chỉ là chi tiết adapter.
+
+## Bộ kiểm thử
+
+- Contract test chạy cùng ca cho mọi strategy: thành công, từ chối, timeout/unknown và đơn vị tiền.
+- Selection test: mỗi enum map đúng implementation; key lạ bị từ chối trước side effect.
+- Use case test: quyết định chung không phụ thuộc class cụ thể.
+- Integration test riêng cho payload/auth/status mapping từng provider.
+
+Nếu chỉ một strategy tồn tại, chưa có biến thể dự kiến và không có boundary test riêng, function/match thường đọc rõ hơn. Thêm abstraction khi nó giảm coupling hoặc giới hạn blast radius đã quan sát được.

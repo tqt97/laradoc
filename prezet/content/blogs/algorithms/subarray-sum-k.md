@@ -1,6 +1,6 @@
 ---
 title: "Subarray Sum Equals K: Tối ưu với Prefix Sum & HashMap"
-excerpt: Giải quyết bài toán tìm số lượng mảng con có tổng bằng K trong O(n) thay vì O(n²) bằng kỹ thuật Prefix Sum.
+excerpt: "Giải quyết bài toán tìm số lượng mảng con có tổng bằng K trong O(n) thay vì O(n²) bằng kỹ thuật Prefix Sum."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-subarray-sum-k.webp

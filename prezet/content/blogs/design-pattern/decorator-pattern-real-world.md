@@ -1,6 +1,6 @@
 ---
 title: "Decorator Pattern: Mở rộng tính năng không cần kế thừa"
-excerpt: Tìm hiểu cách sử dụng Decorator Pattern để thêm chức năng cho object một cách linh hoạt tại runtime. Ví dụ thực tế về hệ thống tính giá sản phẩm trong E-commerce.
+excerpt: "Tìm hiểu cách sử dụng Decorator Pattern để thêm chức năng cho object một cách linh hoạt tại runtime. Ví dụ thực tế về hệ thống tính giá sản phẩm trong E-commerce."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-decorator-pattern-real-world.webp

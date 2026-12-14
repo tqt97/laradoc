@@ -1,6 +1,6 @@
 ---
 title: "Garbage Collection trong PHP: Cơ chế dọn rác giúp server 'sống sót'"
-excerpt: Tìm hiểu sâu về Reference Counting, Cyclic References và cách Garbage Collector của PHP giải phóng bộ nhớ để ngăn chặn lỗi Memory Limit Exceeded.
+excerpt: "Tìm hiểu sâu về Reference Counting, Cyclic References và cách Garbage Collector của PHP giải phóng bộ nhớ để ngăn chặn lỗi Memory Limit Exceeded."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-garbage-collection-deep-dive.webp

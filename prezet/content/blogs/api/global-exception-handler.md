@@ -1,6 +1,6 @@
 ---
 title: "API Architecture: Global Exception Handler & Standard Response"
-excerpt: Cách chuẩn hóa response API và bắt toàn bộ ngoại lệ tập trung để tránh lộ stack trace và tạo trải nghiệm đồng nhất cho client.
+excerpt: "Cách chuẩn hóa response API và bắt toàn bộ ngoại lệ tập trung để tránh lộ stack trace và tạo trải nghiệm đồng nhất cho client."
 date: 2026-04-18
 category: API
 image: /prezet/img/ogimages/blogs-api-global-exception-handler.webp

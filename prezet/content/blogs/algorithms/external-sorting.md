@@ -1,6 +1,6 @@
 ---
 title: "External Sorting: Khi dữ liệu lớn không vừa RAM"
-excerpt: Giải pháp sắp xếp tập dữ liệu khổng lồ (vượt quá RAM) bằng kỹ thuật chia nhỏ và merge, thường dùng trong xử lý logs/Big Data.
+excerpt: "Giải pháp sắp xếp tập dữ liệu khổng lồ (vượt quá RAM) bằng kỹ thuật chia nhỏ và merge, thường dùng trong xử lý logs/Big Data."
 date: 2026-04-15
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-external-sorting.webp

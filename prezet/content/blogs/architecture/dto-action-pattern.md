@@ -1,6 +1,6 @@
 ---
 title: "DTO và Action: Một hợp đồng đầu vào cho HTTP và import CSV"
-excerpt: Dùng ca sửa hạn thanh toán để chia validation theo nguồn, giữ một quy tắc ghi chung và quyết định khi nào controller hoặc service hiện có đã đủ.
+excerpt: "Dùng ca sửa hạn thanh toán để chia validation theo nguồn, giữ một quy tắc ghi chung và quyết định khi nào controller hoặc service hiện có đã đủ."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-dto-action-pattern.webp

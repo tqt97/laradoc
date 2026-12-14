@@ -1,6 +1,6 @@
 ---
 title: "Nghệ thuật Refactoring: Biến Code chạy được thành Code 'sạch' chuẩn Senior"
-excerpt: Chia sẻ các kỹ thuật refactoring thực chiến để giải quyết "Code Smell", tối ưu cấu trúc bằng Design Patterns và giảm nợ kỹ thuật trong dự án lớn.
+excerpt: "Chia sẻ các kỹ thuật refactoring thực chiến để giải quyết \"Code Smell\", tối ưu cấu trúc bằng Design Patterns và giảm nợ kỹ thuật trong dự án lớn."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-clean-code-thuc-chien.webp

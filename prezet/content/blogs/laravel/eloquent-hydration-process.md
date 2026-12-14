@@ -1,6 +1,6 @@
 ---
 title: "Eloquent Hydration: Đo bộ nhớ và số query khi đọc hàng loạt"
-excerpt: Dùng cùng tập ID để so Eloquent get, Query Builder, cursor và lazyById, rồi đo riêng số query, peak RSS và dữ liệu đã xử lý.
+excerpt: "Dùng cùng tập ID để so Eloquent get, Query Builder, cursor và lazyById, rồi đo riêng số query, peak RSS và dữ liệu đã xử lý."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-eloquent-hydration-process.webp

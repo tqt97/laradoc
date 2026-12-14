@@ -1,6 +1,6 @@
 ---
 title: "Laravel Octane: Phá bỏ giới hạn hiệu năng của PHP-FPM"
-excerpt: Tìm hiểu sâu về Laravel Octane, cách nó sử dụng Swoole và RoadRunner để giữ ứng dụng luôn trong RAM, xử lý hàng nghìn request mỗi giây và những lưu ý "sống còn" về State Management.
+excerpt: "Tìm hiểu sâu về Laravel Octane, cách nó sử dụng Swoole và RoadRunner để giữ ứng dụng luôn trong RAM, xử lý hàng nghìn request mỗi giây và những lưu ý \"sống còn\" về State Management."
 date: 2026-04-18
 category: Performance
 image: /prezet/img/ogimages/blogs-performance-laravel-octane-pha-dao.webp

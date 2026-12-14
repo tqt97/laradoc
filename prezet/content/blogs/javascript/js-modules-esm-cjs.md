@@ -1,35 +1,36 @@
 ---
-title: "JS Modules: ESM vs CommonJS"
-excerpt: Phân biệt các chuẩn module trong JS, tại sao chúng tồn tại và cách webpack/vite giải quyết sự xung đột này.
+title: "ES Modules và CommonJS: semantics, interop và package boundary"
+excerpt: "So sánh live bindings, runtime loading và cách cấu hình Node/bundler; tránh lỗi dual package khi chuyển module format."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-modules-esm-cjs.webp
-tags: [javascript, modules, esm, commonjs]
+tags: [javascript, modules, esm, commonjs, nodejs]
 ---
 
-## 1. CommonJS (CJS)
+ESM (`import`/`export`) là module system của ECMAScript với dependency graph có thể phân tích tĩnh. CommonJS (`require`/`module.exports`) là hệ thống Node truyền thống, trong đó module được thực thi và có thể gọi `require()` động. Không nên giản lược thành “ESM bất đồng bộ, CJS đồng bộ”: đặc tính loading thực tế phụ thuộc runtime, module graph và cách interop.
 
-- **Đặc trưng:** Dùng `require()` và `module.exports`.
-- **Môi trường:** Truyền thống của Node.js.
-- **Tính chất:** Đồng bộ (Synchronous).
+```js
+// ESM: binding export là live binding
+export let status = 'pending';
+export function complete() { status = 'done'; }
+```
 
-## 2. ESM (ECMAScript Modules)
+ESM import binding phản ánh giá trị export được cập nhật, không phải bản copy thông thường. `import`/`export` ở top level tạo graph mà bundler có thể phân tích; tree shaking vẫn phụ thuộc side effects, package metadata và toolchain. Dynamic `import()` là cơ chế runtime/lazy loading.
 
-- **Đặc trưng:** Dùng `import` và `export`.
-- **Môi trường:** Chuẩn của trình duyệt và Node.js hiện đại.
-- **Tính chất:** Bất đồng bộ (Asynchronous), hỗ trợ Tree-shaking tốt hơn.
+CommonJS `require()` trả giá trị `module.exports` sau khi module evaluate; exports thường là object reference và circular dependency có thể quan sát export chưa hoàn chỉnh. `require()` có thể nằm trong nhánh điều kiện nên static analysis khó hơn, dù một số bundler vẫn phân tích được pattern cụ thể.
 
-## 3. Tại sao lại xung đột?
+## Node package boundary
 
-JS phát triển mà không có hệ thống module chính thức. CJS ra đời từ cộng đồng Node.js, trong khi ESM là chuẩn ngôn ngữ.
+Trong Node, cách diễn giải `.js` phụ thuộc package scope và cấu hình `type`; `.mjs` và `.cjs` biểu thị rõ hơn ESM/CJS. `exports` map của package có thể cung cấp entry khác nhau cho `import` và `require`, nhưng dual publishing cần kiểm tra hai graph không tạo hai bản singleton của cùng package. Interop default/named export khác nhau theo loader và transpiler; đừng suy từ code chạy trong bundler sang Node trực tiếp.
 
-## 4. Quizz Senior
+```json
+{
+  "type": "module",
+  "exports": {
+    "import": "./dist/index.js",
+    "require": "./dist/index.cjs"
+  }
+}
+```
 
-**Q: "Tại sao ESM tốt hơn cho Tree-shaking?"**
-**A:** Vì ESM có cấu trúc tĩnh (Static Structure). Công cụ build (Webpack/Vite) có thể phân tích code mà không cần thực thi, từ đó xóa sạch những code không dùng đến. CJS thì phải thực thi code mới biết module đó export cái gì, làm việc tree-shaking trở nên cực khó.
-
-## Thực hành và giới hạn
-
-ESM và CommonJS khác nhau ở loading model, interop và thời điểm resolve module. Khi chuyển đổi, kiểm tra cả package export, default/named import và môi trường runtime; đổi extension đơn lẻ thường chưa đủ.
-
-Một module tốt có public surface nhỏ và không chạy side effect khi import. Test build trong đúng Node/bundler production để bắt lỗi chỉ xuất hiện sau bundling.
+Khi chuyển đổi, kiểm tra test runner, scripts, config files, extension tương đối, `__dirname`/`import.meta.url`, dependency CJS-only và package exports. Với library, test consumer fixture riêng cho `import` và `require`, xác nhận types/declarations, side effects và singleton identity. Chọn một module format nếu ecosystem cho phép; dual package support tăng bề mặt tương thích và chi phí release.

@@ -1,6 +1,6 @@
 ---
 title: "PHP Fiber & Concurrency: Kỷ nguyên lập trình bất đồng bộ mới"
-excerpt: Tìm hiểu sâu về Fiber trong PHP 8.1, cách nó thay đổi tư duy lập trình tuần tự và so sánh với Coroutines trong Go hay Event Loop của Node.js.
+excerpt: "Tìm hiểu sâu về Fiber trong PHP 8.1, cách nó thay đổi tư duy lập trình tuần tự và so sánh với Coroutines trong Go hay Event Loop của Node.js."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-fiber-concurrency.webp

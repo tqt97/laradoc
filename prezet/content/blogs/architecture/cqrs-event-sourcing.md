@@ -1,6 +1,6 @@
 ---
 title: "CQRS và Event Sourcing: Tách mô hình đọc đến đâu?"
-excerpt: Dùng màn hình lịch sử thanh toán để chọn giữa truy vấn trực tiếp, projection và event store, rồi kiểm độ trễ và khả năng dựng lại dữ liệu.
+excerpt: "Dùng màn hình lịch sử thanh toán để chọn giữa truy vấn trực tiếp, projection và event store, rồi kiểm độ trễ và khả năng dựng lại dữ liệu."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-cqrs-event-sourcing.webp

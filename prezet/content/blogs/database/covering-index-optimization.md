@@ -1,6 +1,6 @@
 ---
 title: "Covering Index: Bí thuật tối ưu query mà không cần chạm vào Table"
-excerpt: Tìm hiểu về Covering Index (Index-only scan), tại sao nó lại nhanh hơn Index thông thường hàng chục lần và cách thiết kế Index thông minh cho các bảng dữ liệu lớn.
+excerpt: "Tìm hiểu về Covering Index (Index-only scan), tại sao nó lại nhanh hơn Index thông thường hàng chục lần và cách thiết kế Index thông minh cho các bảng dữ liệu lớn."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-covering-index-optimization.webp

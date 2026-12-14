@@ -1,6 +1,6 @@
 ---
 title: "Merge Sort: Thuật toán sắp xếp bền vững"
-excerpt: Phân tích tư duy 'Chia để trị' (Divide and Conquer), tại sao Merge Sort luôn giữ O(n log n) và sự đánh đổi về bộ nhớ.
+excerpt: "Phân tích tư duy 'Chia để trị' (Divide and Conquer), tại sao Merge Sort luôn giữ O(n log n) và sự đánh đổi về bộ nhớ."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-merge-sort-deep-dive.webp

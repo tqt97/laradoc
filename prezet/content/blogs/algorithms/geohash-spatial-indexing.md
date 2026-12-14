@@ -1,6 +1,6 @@
 ---
 title: "Geohash: Tối ưu bài toán vị trí địa lý"
-excerpt: Cách biến tọa độ (Latitude, Longitude) thành chuỗi ký tự để thực hiện tìm kiếm gần nhất cực nhanh bằng B-Tree Index.
+excerpt: "Cách biến tọa độ (Latitude, Longitude) thành chuỗi ký tự để thực hiện tìm kiếm gần nhất cực nhanh bằng B-Tree Index."
 date: 2026-01-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-geohash-spatial-indexing.webp

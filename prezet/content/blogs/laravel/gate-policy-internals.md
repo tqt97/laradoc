@@ -1,6 +1,6 @@
 ---
 title: "Gate & Policy: Hệ thống Authorization tinh gọn"
-excerpt: Phân tích cơ chế kiểm tra quyền truy cập của Laravel và cách tối ưu chúng cho hệ thống RBAC phức tạp.
+excerpt: "Phân tích cơ chế kiểm tra quyền truy cập của Laravel và cách tối ưu chúng cho hệ thống RBAC phức tạp."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-gate-policy-internals.webp

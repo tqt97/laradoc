@@ -1,6 +1,6 @@
 ---
-title: 'Laravel Queue: Đo độ trễ và vận hành worker'
-excerpt: Theo dõi từ lúc nhận yêu cầu xuất báo cáo đến khi file sẵn sàng, tính ngân sách retry và chẩn đoán backlog theo từng queue.
+title: "Laravel Queue: Đo độ trễ và vận hành worker"
+excerpt: "Theo dõi từ lúc nhận yêu cầu xuất báo cáo đến khi file sẵn sàng, tính ngân sách retry và chẩn đoán backlog theo từng queue."
 date: 2026-04-27
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-index.webp

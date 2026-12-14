@@ -1,30 +1,58 @@
 ---
-title: "PHP Generators (yield): Giải pháp xử lý Big Data tiết kiệm RAM"
-excerpt: Hiểu sâu về cách PHP Generator hoạt động, so sánh với mảng truyền thống và ứng dụng trong các bài toán xử lý dữ liệu khổng lồ.
+title: "PHP Generators: Lazy iteration, backpressure và resource lifecycle"
+excerpt: "Dùng yield để tạo iterable một lần theo nhu cầu, phân biệt giảm allocation với streaming thật và quản lý file/DB resource an toàn."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-generators.webp
 tags: [php, performance, memory-management, generators, big-data]
 ---
 
-Khi xử lý file log 5GB hoặc bảng Database 1 triệu dòng, việc đưa tất cả vào mảng (`array`) sẽ làm sập RAM server của bạn. **Generators** là "vị cứu tinh".
+Generator function trả về `Generator` khi được gọi; thân hàm thực thi đến `yield` khi consumer yêu cầu phần tử. Runtime giữ execution state và tiếp tục từ vị trí yield ở lần resume sau. Điều này cho phép tạo iterable lazy, nhưng memory không mặc định “bằng đúng một phần tử”: producer, consumer, captured values và I/O driver vẫn có thể buffer.
 
-## 1. Bản chất
+## Streaming file với cleanup
 
-Thay vì dùng `return array`, bạn dùng `yield`.
-PHP sẽ "đóng băng" trạng thái của hàm và trả về từng phần tử một. Khi gọi lại, hàm sẽ chạy tiếp từ câu lệnh `yield` cuối cùng.
+```php
+function lines(string $path): Generator
+{
+    $handle = fopen($path, 'rb');
+    if ($handle === false) {
+        throw new RuntimeException("Cannot open file: $path");
+    }
 
-## 2. Tiết kiệm RAM
+    try {
+        while (($line = fgets($handle)) !== false) {
+            yield rtrim($line, "\r\n");
+        }
+    } finally {
+        fclose($handle);
+    }
+}
 
-- `return array`: RAM = size của toàn bộ dữ liệu.
-- `yield`: RAM = size của 1 phần tử (cực thấp).
+foreach (lines('/var/log/app.log') as $line) {
+    processLine($line);
+}
+```
 
-## 3. Ứng dụng thực tế
+Execution lazy có nghĩa file được mở khi iteration bắt đầu, không nhất thiết lúc function được gọi. `finally` chạy khi generator kết thúc bình thường hoặc bị đóng/unwound; consumer giữ generator không dùng có thể giữ resource lâu hơn. Dùng `break`/exception theo lifecycle rõ và tránh lưu generator vô thời hạn.
 
-Dùng Generator khi đọc file log hoặc export dữ liệu lớn từ Database để đảm bảo ứng dụng luôn ổn định ở mức bộ nhớ thấp.
+## `yield from`, key và return value
 
-## Thực hành và giới hạn
+`yield $key => $value` tạo key cho iterator; duplicate keys có thể overwrite nếu consumer materialize thành associative array. `yield from $iterable` delegate các giá trị từ iterable khác và có thể nhận return value của generator con. Generator có thể `return $summary`, đọc sau khi iteration hoàn tất qua `getReturn()`; gọi trước completion hoặc resume sau close là sai lifecycle.
 
-Generator giúp xử lý tập dữ liệu lớn theo từng phần vì không cần materialize toàn bộ mảng. Nó không làm nguồn dữ liệu tự nhiên nhanh hơn; nếu query vẫn lấy toàn bộ rows trước khi yield thì lợi ích bộ nhớ đã mất.
+Generator thường là one-pass. Nếu cần lặp lại nhiều lần, materialize có chủ đích hoặc cung cấp factory tạo iterator mới. Không gọi `iterator_to_array()` rồi kỳ vọng vẫn tiết kiệm RAM: thao tác đó materialize toàn bộ.
 
-Khi dùng với file hoặc cursor database, cần đóng resource khi iteration kết thúc hoặc bị exception. Test nên kiểm tra thứ tự phần tử, iteration một lần và hành vi khi nguồn rỗng.
+## Lazy không đồng nghĩa database streaming
+
+```php
+foreach (User::query()->orderBy('id')->cursor() as $user) {
+    exportUser($user);
+}
+```
+
+Eloquent/DBAL có thể yield model từng lượt nhưng PDO driver/config có thể buffer result set trong native memory; một query khổng lồ cũng giữ cursor/connection và snapshot transaction lâu. Kiểm driver, buffering mode và đo RSS/peak memory. `chunkById`/`lazyById` tạo nhiều bounded queries và phù hợp khi bảng thay đổi đồng thời, nhưng cần khóa sort key ổn định và điều kiện id không bị cập nhật làm record nhảy/chạy lặp. OFFSET chunk có thể chậm dần hoặc bỏ/lặp dữ liệu khi tập thay đổi.
+
+## Backpressure và lỗi một phần
+
+Generator pull-based: consumer điều khiển tốc độ request phần tử tiếp theo; nếu consumer gọi API từ xa chậm, producer tự chậm theo. Nhưng side effect trước lỗi vẫn đã xảy ra. Export stream ra HTTP/file cần quyết định response partial có được chấp nhận không, flush/timeout ra sao và có thể retry từ checkpoint nào.
+
+Test empty source, exception giữa iteration, early break, resource close và digest đầu ra. So với array, memory thường thấp hơn khi consumer xử lý từng phần tử và không giữ reference; đo cả allocation PHP lẫn memory native của extension/driver.

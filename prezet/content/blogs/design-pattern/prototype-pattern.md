@@ -1,6 +1,6 @@
 ---
 title: "Prototype Pattern: Clone đối tượng linh hoạt"
-excerpt: Prototype Pattern cho phép sao chép các đối tượng hiện có mà không làm cho mã của bạn phụ thuộc vào các class của chúng.
+excerpt: "Prototype Pattern cho phép sao chép các đối tượng hiện có mà không làm cho mã của bạn phụ thuộc vào các class của chúng."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-prototype-pattern.webp

@@ -1,6 +1,6 @@
 ---
 title: "Template Method Pattern: Định nghĩa bộ khung xử lý"
-excerpt: Định nghĩa khung của một thuật toán trong class cha, cho phép các class con ghi đè một số bước mà không thay đổi cấu trúc tổng thể.
+excerpt: "Định nghĩa khung của một thuật toán trong class cha, cho phép các class con ghi đè một số bước mà không thay đổi cấu trúc tổng thể."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-template-method-pattern.webp

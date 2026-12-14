@@ -1,6 +1,6 @@
 ---
 title: "Laravel Facade: Ma thuật tĩnh (Static) đằng sau Service Container"
-excerpt: Giải mã cách Laravel biến các phương thức tĩnh thành lời gọi đến các object thực sự trong Service Container thông qua `__callStatic`.
+excerpt: "Giải mã cách Laravel biến các phương thức tĩnh thành lời gọi đến các object thực sự trong Service Container thông qua `__callStatic`."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-facade-internals.webp

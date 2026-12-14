@@ -1,26 +1,51 @@
 ---
-title: "JS Call, Apply, Bind: Kiểm soát 'this' context"
-excerpt: Hiểu cách điều khiển 'this' trong các ngữ cảnh khác nhau và tại sao Bind là chìa khóa cho các ứng dụng OOP-style trong JS.
+title: "JavaScript call, apply và bind: quy tắc this khi gọi hàm"
+excerpt: "Phân biệt invocation với tạo hàm mới, strict mode, arrow function, callback và constructor của bound function."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-call-apply-bind.webp
-tags: [javascript, this, scope, callback]
+tags: [javascript, this, functions, callbacks]
 ---
 
-## 1. Bài toán
+`this` của function thông thường được xác định bởi cách gọi, không phải nơi function được định nghĩa. Ba method `call`, `apply`, `bind` điều khiển `this` và cách chuyển arguments, nhưng có semantics khác nhau.
 
-Trong JS, `this` không cố định. Nó phụ thuộc vào việc "hàm được gọi như thế nào". Điều này làm dev phát điên khi dùng Callback.
+```javascript
+function describe(prefix, suffix) {
+  return `${prefix}${this.name}${suffix}`;
+}
 
-## 2. Giải pháp: Control 'this'
+const user = { name: 'Lan' };
+describe.call(user, 'Hi ', '!');       // gọi ngay, args rời
+describe.apply(user, ['Hi ', '!']);    // gọi ngay, args dạng array-like
+const greet = describe.bind(user, 'Hi '); // tạo function mới, partial application
+greet('!');
+```
 
-- **`.call(thisArg, arg1, arg2)`:** Gọi hàm ngay lập tức với `this` là `thisArg` và danh sách tham số rời.
-- **`.apply(thisArg, [args])`:** Gọi hàm ngay lập tức, tham số truyền vào dưới dạng **Array**.
-- **`.bind(thisArg)`:** Trả về một hàm mới có `this` cố định là `thisArg`. Nó KHÔNG gọi hàm ngay.
+| API | Kết quả | Arguments |
+| --- | --- | --- |
+| `call(thisArg, ...args)` | Giá trị trả về của lần gọi | Danh sách rời |
+| `apply(thisArg, args)` | Giá trị trả về của lần gọi | Array hoặc array-like |
+| `bind(thisArg, ...args)` | Function mới | Có thể bind trước một phần |
 
-## 3. Quizz Senior
+Trong strict mode, `thisArg` được giữ nguyên, kể cả `undefined`/`null`; ở sloppy mode, function có thể chuyển chúng thành global object và box primitive. Với method của object, `obj.method()` đặt `this` là `obj`, nhưng tách method ra rồi gọi độc lập sẽ mất receiver. `bind` tạo bound function giữ receiver và arguments đã bind; gọi `.bind()` thêm lần nữa không thay receiver đã khóa.
 
-**Q: "Khi nào cần bind?"**
-**A:** Khi bạn dùng một hàm trong class nhưng passed vào event listener hoặc `setTimeout`. Lúc đó, `this` sẽ mất ngữ cảnh (không còn là class hiện tại nữa). `bind(this)` giúp "đóng đinh" lại ngữ cảnh.
+## Arrow function và callback
 
-**Q: Arrow Function có `bind` không?**
-**A:** Không, Arrow function không có `this` riêng, nó lấy `this` từ scope bao quanh nó (Lexical scoping).
+Arrow function không có `this` riêng và không thể đổi `this` bằng `call`/`apply`/`bind`; chúng đọc `this` lexical từ scope tạo ra. Đây là lý do arrow thường tiện cho callback cần giữ instance, nhưng dùng arrow làm object method thường khiến `this` không phải object đó.
+
+```javascript
+class Poller {
+  constructor() {
+    this.count = 0;
+    this.onTick = this.onTick.bind(this);
+  }
+
+  onTick() { this.count++; }
+}
+```
+
+Có thể thay bằng class-field arrow `onTick = () => { ... }`; đổi lại mỗi instance có function riêng thay vì method dùng chung trên prototype. Chọn theo API/lifecycle, không bind lại mỗi lần render hoặc mỗi lần đăng ký event vì identity thay đổi và việc remove listener sẽ khó.
+
+## Bound function với `new`
+
+Bound function giữ arguments đã bind nhưng khi được gọi bằng `new`, receiver đã bind bị bỏ qua; object mới được tạo theo semantics constructor. Tuy vậy `bind` không phù hợp để biến arrow thành constructor, và không phải cách thay thế rõ ràng cho subclassing. Dùng `call`/`apply` cho invocation có chủ đích, `bind` khi cần lưu callback có receiver ổn định; với code hiện đại, closure thường truyền dependency tường minh hơn việc dựa vào `this`.

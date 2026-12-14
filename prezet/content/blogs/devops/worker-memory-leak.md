@@ -1,27 +1,29 @@
 ---
-title: "Memory Leak trong Queue Worker: Khi Worker 'ăn' sạch RAM"
-excerpt: Những bài học xương máu về rò rỉ bộ nhớ trong các process chạy ngầm (long-running processes) và cách xử lý.
+title: "PHP queue worker tăng bộ nhớ: phân biệt leak với workload lớn"
+excerpt: "Chẩn đoán RSS theo job, object retention và worker lifecycle; dùng recycle limit như containment chứ không thay root cause."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-worker-memory-leak.webp
-tags: [devops, laravel, memory, performance, queue]
+tags: [devops, php, memory, performance, queue]
 ---
 
-## 1. Bài toán
-Bạn chạy `php artisan queue:work`. Ban đầu nó tốn 50MB RAM, sau 1 ngày nó tốn 2GB và bị OOM (Out of memory).
+Worker lâu sống giữ process/framework giữa các job nên không được giải phóng toàn bộ request state như PHP-FPM request mới. RSS tăng không tự chứng minh memory leak: allocator có thể giữ page đã cấp phát, một job có thể cần dataset lớn, hoặc cache chủ động giữ object. Phân biệt bằng cách đo baseline và delta memory theo job loại/count, đồng thời quan sát `memory_get_usage(true)`, `memory_get_peak_usage(true)` và RSS của process.
 
-## 2. Tại sao?
-Trong các process chạy ngầm (long-running), PHP không hủy mọi thứ sau khi xong 1 job.
-- **Static Variables:** Dữ liệu lưu trong biến tĩnh không bao giờ mất đi.
-- **Service Container Singleton:** Nếu bạn bind một service mà bên trong có mảng lưu log/data, nó sẽ tích tụ mãi mãi.
-- **Eloquent Collections:** Load quá nhiều record vào bộ nhớ mà không `unset`.
+## Nguồn giữ bộ nhớ thường gặp
 
-## 3. Kinh nghiệm thực chiến
-- **Restart worker:** Luôn dùng `php artisan queue:work --max-jobs=1000 --max-time=3600`.
-- **Dùng Generator:** Luôn xử lý data lớn bằng `cursor()` để duyệt từng bản ghi.
-- **Monitor:** Cài đặt Prometheus/Grafana hoặc đơn giản là dùng `htop` để nhìn process tăng trưởng.
+- Static/global arrays, singleton/scoped service lưu dữ liệu theo job mà không reset.
+- Listener, callback, logger context hoặc registry giữ reference tới object graph cũ.
+- Hydrate collection lớn, serialize payload lớn hoặc giữ kết quả trong closure/job property.
+- Native extension/driver allocation không phản ánh đầy đủ trong PHP allocator metric.
 
-## 4. Phỏng vấn
-**Q: Sự khác biệt giữa `queue:work` và `queue:listen`?**
-**A:** `listen` luôn tải lại framework sau mỗi job (chậm nhưng sạch). `work` giữ nguyên framework trong RAM (cực nhanh nhưng dễ bị leak nếu code không sạch).
-**Mẹo đánh đố:** Với hệ thống lớn, hãy chạy `queue:work` kết hợp với `Supervisor` để nó tự động restart worker khi bị chết.
+`unset()` chỉ bỏ một reference; nó không đảm bảo RSS của process giảm ngay. Chuyển sang `cursor()` cũng không chứng minh O(1) memory nếu driver buffer kết quả, relations được giữ hoặc consumer tích lũy dữ liệu.
+
+## Điều tra theo workload
+
+Chạy cùng loại job lặp lại trên worker cô lập, ghi memory trước/sau mỗi job và theo dõi xu hướng sau khi hoàn tất cùng một workload. So sánh job nhỏ/lớn, kiểm tra container reset và tạo profile heap khi cần. Nếu RSS chỉ tăng tới high-water mark rồi ổn định, có thể là allocator/cache; tăng tuyến tính theo số job với workload cố định gợi ý retained references nhưng vẫn cần profile để xác nhận.
+
+## Giới hạn worker và containment
+
+`--max-jobs`, `--max-time` hoặc `--memory` có thể recycle worker, giảm blast radius và bảo vệ host; chúng không sửa nguyên nhân. Giám sát process manager phải khởi động worker mới, graceful shutdown phải chờ job hiện tại trong giới hạn timeout và số worker phải tương thích CPU, DB connections, queue visibility timeout và downstream capacity.
+
+Đặt giới hạn dựa trên p95/p99 memory/job và budget container, có headroom cho job cực đại. Nếu recycle quá thường xuyên, tăng cold boot và làm giảm throughput. Laravel `queue:work` giữ worker giữa các job; `queue:listen` có chi phí khởi động lại worker để cách ly state tốt hơn nhưng vẫn không thay kiểm soát process/memory ở deployment. Xác nhận semantics theo framework/version và queue driver đang chạy.

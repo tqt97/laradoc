@@ -1,6 +1,6 @@
 ---
 title: "Clean Architecture trong Laravel: Tách ranh giới hủy đơn từ đâu?"
-excerpt: Tách một use case hủy đơn theo Dependency Rule, chỉ ra chi phí mapping và kiểm adapter ở ca cập nhật cạnh tranh.
+excerpt: "Tách một use case hủy đơn theo Dependency Rule, chỉ ra chi phí mapping và kiểm adapter ở ca cập nhật cạnh tranh."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-clean-architecture-basics.webp

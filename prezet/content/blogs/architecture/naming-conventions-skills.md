@@ -1,6 +1,6 @@
 ---
 title: "Từ báo cáo nhập CSV đến câu lệnh UPDATE: Đặt tên theo điều đã kiểm chứng"
-excerpt: Lần theo một import có dòng hợp lệ nhưng không cập nhật để phân biệt số dòng đọc, số dòng qua kiểm tra và số thay đổi đã commit.
+excerpt: "Lần theo một import có dòng hợp lệ nhưng không cập nhật để phân biệt số dòng đọc, số dòng qua kiểm tra và số thay đổi đã commit."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-naming-conventions-skills.webp

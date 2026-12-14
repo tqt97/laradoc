@@ -1,6 +1,6 @@
 ---
 title: "Adapter Pattern: Cầu nối cho các Interface không tương thích"
-excerpt: Tìm hiểu cách sử dụng Adapter Pattern để tích hợp nhiều dịch vụ bên thứ ba (như cổng thanh toán) mà không làm bẩn logic nghiệp vụ của bạn.
+excerpt: "Tìm hiểu cách sử dụng Adapter Pattern để tích hợp nhiều dịch vụ bên thứ ba (như cổng thanh toán) mà không làm bẩn logic nghiệp vụ của bạn."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-adapter-pattern-integration.webp

@@ -1,6 +1,6 @@
 ---
 title: "LRU Cache: Kiến trúc bộ nhớ thông minh"
-excerpt: Thiết kế hệ thống Cache loại bỏ dữ liệu cũ dựa trên nguyên tắc Least Recently Used.
+excerpt: "Thiết kế hệ thống Cache loại bỏ dữ liệu cũ dựa trên nguyên tắc Least Recently Used."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-lru-cache.webp

@@ -1,6 +1,6 @@
 ---
 title: "Longest Common Subsequence: Quy hoạch động trong so sánh chuỗi"
-excerpt: Tìm độ dài chuỗi con chung dài nhất giữa 2 chuỗi. Ứng dụng trong hệ thống Version Control và so sánh dữ liệu.
+excerpt: "Tìm độ dài chuỗi con chung dài nhất giữa 2 chuỗi. Ứng dụng trong hệ thống Version Control và so sánh dữ liệu."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-lcs-dynamic-programming.webp

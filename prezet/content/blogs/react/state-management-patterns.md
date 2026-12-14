@@ -1,6 +1,6 @@
 ---
 title: "React State Management: Chiến lược cho hệ thống lớn"
-excerpt: Phân biệt Local State, Global State, và Server State. Khi nào dùng Context, Redux, hay React Query?
+excerpt: "Phân biệt Local State, Global State, và Server State. Khi nào dùng Context, Redux, hay React Query?"
 date: 2026-04-18
 category: React
 image: /prezet/img/ogimages/blogs-react-state-management-patterns.webp

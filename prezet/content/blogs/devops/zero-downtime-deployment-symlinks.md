@@ -1,6 +1,6 @@
 ---
 title: "Zero-Downtime Deployment: Chiến lược Symlink và Blue-Green"
-excerpt: Làm thế nào để deploy code mới mà người dùng không gặp lỗi 502 hay gián đoạn dịch vụ? Tìm hiểu cách các công cụ như Deployer hay Envoyer vận hành.
+excerpt: "Làm thế nào để deploy code mới mà người dùng không gặp lỗi 502 hay gián đoạn dịch vụ? Tìm hiểu cách các công cụ như Deployer hay Envoyer vận hành."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-zero-downtime-deployment-symlinks.webp

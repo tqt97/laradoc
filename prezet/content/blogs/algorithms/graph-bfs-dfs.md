@@ -1,6 +1,6 @@
 ---
 title: "BFS vs DFS: Duyệt đồ thị và tư duy phân cấp"
-excerpt: Phân tích Breadth-First Search và Depth-First Search. Ứng dụng trong Recommendation System, Social Graph và xử lý Category đa cấp.
+excerpt: "Phân tích Breadth-First Search và Depth-First Search. Ứng dụng trong Recommendation System, Social Graph và xử lý Category đa cấp."
 date: 2026-02-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-graph-bfs-dfs.webp

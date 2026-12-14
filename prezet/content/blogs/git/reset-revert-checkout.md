@@ -1,6 +1,6 @@
 ---
 title: "Git Reset vs Revert vs Checkout: Làm chủ dòng thời gian"
-excerpt: Phân biệt 3 lệnh 'nguy hiểm' nhất trong Git. Khi nào dùng để sửa sai, khi nào dùng để quay đầu.
+excerpt: "Phân biệt 3 lệnh 'nguy hiểm' nhất trong Git. Khi nào dùng để sửa sai, khi nào dùng để quay đầu."
 date: 2026-04-18
 category: Git
 image: /prezet/img/ogimages/blogs-git-reset-revert-checkout.webp

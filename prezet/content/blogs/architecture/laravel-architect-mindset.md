@@ -1,6 +1,6 @@
 ---
 title: "Laravel: Khi nào nên tách quy tắc nghiệp vụ khỏi Eloquent?"
-excerpt: So một màn chỉnh nhãn với quy tắc hoàn tiền dùng chung giữa HTTP và tác vụ nhập liệu để chọn mức cô lập vừa đủ.
+excerpt: "So một màn chỉnh nhãn với quy tắc hoàn tiền dùng chung giữa HTTP và tác vụ nhập liệu để chọn mức cô lập vừa đủ."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-laravel-architect-mindset.webp

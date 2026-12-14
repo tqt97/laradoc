@@ -1,6 +1,6 @@
 ---
 title: "LeetCode: Merge K Sorted Lists - Chiến lược chia để trị"
-excerpt: Cách gộp K danh sách đã sắp xếp hiệu quả bằng Min-Heap (Priority Queue).
+excerpt: "Cách gộp K danh sách đã sắp xếp hiệu quả bằng Min-Heap (Priority Queue)."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-leetcode-merge-k-sorted-lists.webp

@@ -1,29 +1,44 @@
 ---
 title: "Closure & Lexical Scope: Bí mật của hàm JS"
-excerpt: Hiểu cách hàm nhớ được môi trường xung quanh nó. Ứng dụng trong việc tạo biến private và quản lý state.
+excerpt: "Hiểu cách hàm nhớ được môi trường xung quanh nó. Ứng dụng trong việc tạo biến private và quản lý state."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-closure-lexical-scope.webp
 tags: [javascript, closure, scope, functional-programming]
 ---
 
-## 1. Bản chất
+## Environment được giữ lại
 
-- **Lexical Scope:** Hàm "nhớ" được phạm vi nơi nó được định nghĩa, chứ không phải nơi nó được gọi.
-- **Closure:** Một function kết hợp với môi trường lexical của nó. Nó cho phép hàm truy cập biến bên ngoài ngay cả khi hàm cha đã thực thi xong.
+Closure là function cùng các lexical binding mà function có thể truy cập. Engine không nhất thiết giữ nguyên toàn bộ scope như một object nguyên khối; nó chỉ cần bảo toàn binding còn reachable theo semantics. Khi closure còn được tham chiếu, dữ liệu cần cho binding đó không thể được thu gom.
 
-## 2. Ứng dụng thực tế: Data Privacy
+## Encapsulation, không phải security boundary
 
 ```javascript
 function createCounter() {
-    let count = 0; // Private biến
-    return () => ++count;
+  let count = 0;
+  return {
+    increment: () => ++count,
+    value: () => count,
+  };
 }
-const counter = createCounter(); // count không thể truy cập từ ngoài
+const counter = createCounter();
+counter.increment();
 ```
 
-## 3. Phỏng vấn Senior
+`count` không thể truy cập qua API trả về, nhưng closure không phải ranh giới bảo mật chống code đã có quyền gọi các method đó. Đây là encapsulation hữu ích cho module nhỏ, state machine và factory.
 
-**Q: "Tại sao closure hay gây ra memory leak trong React?"**
-**A:** Vì closure giữ tham chiếu đến biến của scope cha. Nếu closure đó được gán vào một sự kiện (event listener) lâu dài mà không clean up, các object lớn ở scope cha sẽ không bao giờ được Garbage Collector dọn dẹp.
-**Mẹo:** Luôn `null` các biến hoặc `removeEventListener` khi component unmount.
+## Binding theo thời điểm tạo
+
+```javascript
+const callbacks = [];
+for (var i = 0; i < 3; i++) callbacks.push(() => i);
+// Mỗi callback đọc cùng binding i, kết quả đều là 3.
+
+const independent = [];
+for (let j = 0; j < 3; j++) independent.push(() => j);
+// Mỗi iteration có binding riêng, kết quả 0, 1, 2.
+```
+
+Closure đọc binding tại thời điểm thực thi, không chụp snapshot giá trị mặc định. Đây là nguồn lỗi stale state trong callback async: callback có thể giữ render-era value hoặc đọc mutable binding đã đổi. Chọn snapshot rõ ràng, functional state update hoặc token/version tùy semantics.
+
+Closure không tự động gây memory leak. Leak hình thành khi một reference sống lâu (timer, listener, registry, cache) giữ closure và từ đó giữ object graph không còn cần. Hủy đúng resource owner; không đặt `null` tùy tiện vì còn alias khác và nulling không thay thế cleanup lifecycle.

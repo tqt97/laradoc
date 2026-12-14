@@ -1,6 +1,6 @@
 ---
 title: "PHP Array Optimization: Bản chất thuật toán của các hàm Core"
-excerpt: Phân tích độ phức tạp của array_unique, array_intersect và cách sử dụng Hashing để biến bài toán O(n²) thành O(n).
+excerpt: "Phân tích độ phức tạp của array_unique, array_intersect và cách sử dụng Hashing để biến bài toán O(n²) thành O(n)."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-php-array-optimization.webp

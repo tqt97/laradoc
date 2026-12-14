@@ -1,6 +1,6 @@
 ---
 title: "Debug & Traceability: Làm chủ hệ thống trong Production"
-excerpt: Bí kíp debug, trace lỗi và xây dựng hệ thống logging tập trung để không bao giờ phải 'đoán' lỗi ở đâu.
+excerpt: "Bí kíp debug, trace lỗi và xây dựng hệ thống logging tập trung để không bao giờ phải 'đoán' lỗi ở đâu."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-debugging-observability-strategy.webp

@@ -1,6 +1,6 @@
 ---
 title: "API Performance: Chiến lược Cache & ETag"
-excerpt: Sử dụng Cache layer để tối ưu API và dùng ETag để client không cần tải lại dữ liệu không thay đổi.
+excerpt: "Sử dụng Cache layer để tối ưu API và dùng ETag để client không cần tải lại dữ liệu không thay đổi."
 date: 2026-04-18
 category: API
 image: /prezet/img/ogimages/blogs-api-api-caching-etag.webp

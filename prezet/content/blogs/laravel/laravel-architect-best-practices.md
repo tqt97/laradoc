@@ -1,6 +1,6 @@
 ---
 title: "Laravel Architecture: Tư duy Senior Architect"
-excerpt: Phân tích sâu về Service Container, Repository, Action Pattern và cách áp dụng SOLID để xây dựng ứng dụng bền vững.
+excerpt: "Phân tích sâu về Service Container, Repository, Action Pattern và cách áp dụng SOLID để xây dựng ứng dụng bền vững."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-architect-best-practices.webp

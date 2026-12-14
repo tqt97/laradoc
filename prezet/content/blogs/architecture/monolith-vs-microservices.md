@@ -1,6 +1,6 @@
 ---
 title: "Monolith hay microservices? Khi nào cần tách một dịch vụ"
-excerpt: So worker dùng chung bản phát hành với dịch vụ triển khai độc lập qua ca xử lý ảnh, có tiêu chí chuyển tải và quay lui.
+excerpt: "So worker dùng chung bản phát hành với dịch vụ triển khai độc lập qua ca xử lý ảnh, có tiêu chí chuyển tải và quay lui."
 date: 2026-04-18
 category: Architecture
 image: /prezet/img/ogimages/blogs-architecture-monolith-vs-microservices.webp

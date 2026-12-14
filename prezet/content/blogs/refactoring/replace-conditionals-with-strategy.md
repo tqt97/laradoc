@@ -1,6 +1,6 @@
 ---
 title: "Refactor: Thay thế If-Else bằng Strategy Pattern"
-excerpt: Cách xóa bỏ các chuỗi 'if-else' hoặc 'switch-case' khổng lồ bằng tính đa hình (Polymorphism).
+excerpt: "Cách xóa bỏ các chuỗi 'if-else' hoặc 'switch-case' khổng lồ bằng tính đa hình (Polymorphism)."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-replace-conditionals-with-strategy.webp

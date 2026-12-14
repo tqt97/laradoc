@@ -1,6 +1,6 @@
 ---
-title: 'Laravel Job Internals: Payload, timeout và phục hồi job lỗi'
-excerpt: Lần theo một job trên Laravel 12.56.0 từ lúc tạo payload đến khi bị giao lại, rồi kiểm điều kiện để phát lại job lỗi an toàn.
+title: "Laravel Job Internals: Payload, timeout và phục hồi job lỗi"
+excerpt: "Lần theo một job trên Laravel 12.56.0 từ lúc tạo payload đến khi bị giao lại, rồi kiểm điều kiện để phát lại job lỗi an toàn."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-queue-job-internals.webp

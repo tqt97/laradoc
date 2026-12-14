@@ -1,6 +1,6 @@
 ---
 title: "Dockerize ứng dụng Laravel: Từ Development đến Production chuẩn Senior"
-excerpt: Hướng dẫn xây dựng hệ thống môi trường Docker chuẩn cho Laravel, tối ưu Image size bằng Multi-stage Build và quy trình bảo mật container cho môi trường Production.
+excerpt: "Hướng dẫn xây dựng hệ thống môi trường Docker chuẩn cho Laravel, tối ưu Image size bằng Multi-stage Build và quy trình bảo mật container cho môi trường Production."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-dockerize-laravel-chuan-prod.webp

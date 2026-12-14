@@ -1,61 +1,30 @@
 ---
-title: "AWS cho Web Developer: 5 Dịch vụ 'Sống còn' và Cách Tối ưu"
-excerpt: Hướng dẫn dành cho lập trình viên Web khi bắt đầu với AWS, phân biệt EC2, S3, RDS, Lambda, IAM và cách thiết kế hạ tầng chịu tải cao, tiết kiệm chi phí.
+title: "AWS cho web developer: chọn compute, storage và data boundary"
+excerpt: "Hiểu trách nhiệm vận hành của EC2, S3, RDS, Lambda và IAM trước khi ghép thành kiến trúc production."
 date: 2026-04-18
 category: Cloud
 image: /prezet/img/ogimages/blogs-cloud-aws-co-ban-cho-dev.webp
-tags: [cloud, aws, devops, serverless, architecture, scalability, s3, rds]
+tags: [cloud, aws, architecture, security, operations]
 ---
 
-Thế giới Cloud của AWS cực kỳ rộng lớn với hàng trăm dịch vụ. Với một Web Developer, bạn không cần biết hết, nhưng phải làm chủ được 5 "trụ cột" sau đây để xây dựng và vận hành ứng dụng thực tế.
+Chọn dịch vụ AWS không chỉ là chọn nơi chạy code; mỗi lựa chọn phân chia trách nhiệm về patching, scaling, availability, backup, network và incident response. Đánh giá theo workload, RTO/RPO, team skill và chi phí tổng (compute, storage, request, data transfer, observability), không dựa vào nhãn “serverless” hay một bảng giá tutorial.
 
-## 1. Amazon EC2 (Elastic Compute Cloud)
+## Compute: EC2 và Lambda
 
-Đây là những máy chủ ảo (Virtual Servers). Bạn có toàn quyền cài đặt OS (thường là Linux), Nginx, PHP...
+EC2 cung cấp máy ảo với quyền kiểm soát OS/runtime. Team chịu trách nhiệm patching, image, scaling, health check, process supervision và capacity. EBS là block storage có lifecycle khác instance store; dữ liệu bền vững cần thiết kế backup/snapshot và kiểm phục hồi, không lưu state duy nhất trên local instance khi Auto Scaling có thể thay node.
 
-- **Tip Senior:** Đừng bao giờ lưu dữ liệu quan trọng trên ổ cứng của EC2 (Instance Store) vì nó sẽ mất sạch khi bạn Stop instance. Hãy dùng **EBS (Elastic Block Store)**.
-- **Tối ưu chi phí:** Dùng **Reserved Instances** hoặc **Savings Plans** nếu server chạy 24/7 để tiết kiệm tới 72% chi phí so với On-demand.
+Lambda chạy function theo event với giới hạn runtime/concurrency và tích hợp dịch vụ khác. Phù hợp workload event-driven hoặc bursty nếu cold start, timeout, package size, concurrency và retry semantics chấp nhận được. Chi phí không nhất thiết bằng zero khi không có invocation: có thể còn provisioning, storage, logs, network hoặc companion services. Retry có thể tạo duplicate execution; handler cần idempotent.
 
-## 2. Amazon S3 (Simple Storage Service)
+## Storage và database
 
-Đừng lưu ảnh, video người dùng upload trực tiếp trên ổ cứng server. Hãy đẩy lên S3.
+S3 là object storage, không phải POSIX filesystem thay thế hoàn toàn. Thiết kế bucket policy/Block Public Access, encryption, versioning/lifecycle, multipart upload và retention theo data classification. File nhạy cảm thường private; presigned URL cấp quyền bearer có thời hạn, cần giới hạn scope/TTL và xử lý thu hồi. CloudFront có cache/invalidation behavior riêng.
 
-- **Độ bền (Durability):** 99.999999999% (11 con số 9). Gần như không bao giờ mất dữ liệu.
-- **Phân phối:** Kết hợp với **CloudFront (CDN)** để ảnh được tải cực nhanh từ các Edge Server gần người dùng nhất.
+RDS quản lý phần lớn việc provisioning/backup/patching theo cấu hình, nhưng ứng dụng vẫn chịu trách nhiệm schema migration, connection capacity, query tuning, backup retention và restore rehearsal. Multi-AZ cải thiện khả năng phục hồi theo thiết kế dịch vụ nhưng failover gây gián đoạn và không thay backup; thời gian phục hồi phụ thuộc engine/workload/config, không hứa “vài giây” cho mọi hệ thống. Read replica thường phục vụ scale đọc/DR theo semantics riêng và có replication lag.
 
-## 3. Amazon RDS (Relational Database Service)
+## Identity, network và vận hành
 
-Thay vì tự cài MySQL/PostgreSQL lên EC2 và tự lo backup, hãy dùng RDS.
+Ứng dụng chạy trên AWS nên lấy credential tạm thời qua role/workload identity thay vì nhúng access key dài hạn vào source hoặc image. Least privilege cần giới hạn action/resource và có audit. Tách public/private subnet, security group ingress/egress và database access theo luồng thực tế; “ở trong VPC” không tự làm service an toàn.
 
-- **Lợi ích:** Tự động backup, tự động vá lỗi bảo mật.
-- **High Availability:** Bật chế độ **Multi-AZ**. AWS sẽ tạo một bản sao ở một vùng vật lý khác. Nếu vùng chính gặp sự cố (đứt cáp, cháy nổ), hệ thống tự động nhảy sang bản sao trong vài giây.
+Mô hình tối thiểu nên có environment/account boundary, logging/metrics/alarms, encryption key ownership, backup policy, deployment rollback và runbook. Mỗi dịch vụ managed vẫn có quota, regional failure, permission failure và chi phí data transfer. Bắt đầu bằng sơ đồ request/data flow và failure modes, sau đó chọn dịch vụ nhỏ nhất đáp ứng availability/security target.
 
-## 4. AWS Lambda (Serverless)
-
-Bạn chỉ viết code (function), AWS tự lo việc chạy code đó khi có event.
-
-- **Ứng dụng:** Xử lý ảnh sau khi upload lên S3, gửi email notification, hoặc các task chạy định kỳ (Cron jobs).
-- **Thanh toán:** Bạn chỉ trả tiền cho thời gian code thực sự chạy (tính bằng mili giây). Nếu không có ai dùng, chi phí bằng 0.
-
-## 5. IAM (Identity and Access Management)
-
-Đây là trái tim của bảo mật AWS.
-
-- **Nguyên tắc:** Luôn dùng **IAM Roles** thay vì Access Keys.
-- Nếu ứng dụng chạy trên EC2 cần truy cập S3, hãy gán Role cho EC2 đó. Bạn không cần phải lưu mã bí mật (`AWS_SECRET_KEY`) vào file `.env`, giảm thiểu rủi ro bị lộ key lên Github.
-
-## 6.Câu hỏi nhanh
-
-**Câu hỏi:** Làm thế nào để bảo mật các file "nhạy cảm" (ví dụ: hóa đơn khách hàng) trên S3 mà không cần để file ở chế độ Public?
-
-**Trả lời:**
-Sử dụng **S3 Presigned URLs**.
-
-1. Mọi file trên S3 để ở chế độ **Private** hoàn toàn.
-2. Khi người dùng hợp lệ muốn xem file, ứng dụng Laravel sẽ sử dụng AWS SDK để tạo một URL tạm thời có kèm chữ ký bảo mật và thời gian hết hạn (ví dụ 10 phút).
-3. Người dùng sử dụng URL này để tải file trực tiếp từ S3. Hết 10 phút, URL sẽ vô hiệu lực.
-Điều này giúp bảo mật tối đa và giảm tải cho server ứng dụng vì không phải đóng vai trò "người vận chuyển" dữ liệu.
-
-## 7. Kết luận
-
-AWS không khó nếu bạn biết tập trung vào những thứ quan trọng nhất. Hãy bắt đầu từ EC2 và S3, sau đó mở rộng dần sang RDS và Serverless để tối ưu hóa hệ thống.
+Trước production, thử tạo và xóa resource trên sandbox, kiểm IAM denial đúng, khôi phục backup, rotate secret và mô phỏng dependency unavailable. Chốt RTO/RPO và cost alert theo account/tenant; không lấy “AWS tự quản lý” làm bằng chứng rằng ứng dụng đã có disaster recovery.

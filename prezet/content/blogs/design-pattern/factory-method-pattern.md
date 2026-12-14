@@ -1,6 +1,6 @@
 ---
 title: "Factory Method Pattern: Khởi tạo linh hoạt"
-excerpt: Factory Method giúp tách biệt việc tạo đối tượng khỏi mã nghiệp vụ, cho phép class con quyết định kiểu đối tượng sẽ được khởi tạo.
+excerpt: "Factory Method giúp tách biệt việc tạo đối tượng khỏi mã nghiệp vụ, cho phép class con quyết định kiểu đối tượng sẽ được khởi tạo."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-factory-method-pattern.webp

@@ -1,6 +1,6 @@
 ---
 title: "Chain of Responsibility: Chuỗi xử lý Middleware"
-excerpt: Chain of Responsibility cho phép chuyển yêu cầu qua một chuỗi các trình xử lý. Đây là cách Laravel vận hành Middleware.
+excerpt: "Chain of Responsibility cho phép chuyển yêu cầu qua một chuỗi các trình xử lý. Đây là cách Laravel vận hành Middleware."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-chain-of-responsibility.webp

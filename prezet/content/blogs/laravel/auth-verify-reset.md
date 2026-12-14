@@ -1,6 +1,6 @@
 ---
 title: "Laravel Auth: Email Verification & Password Reset Internals"
-excerpt: Phân tích cơ chế ký (signing) URL, Signed Route và cách Laravel quản lý luồng khôi phục mật khẩu.
+excerpt: "Phân tích cơ chế ký (signing) URL, Signed Route và cách Laravel quản lý luồng khôi phục mật khẩu."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-auth-verify-reset.webp

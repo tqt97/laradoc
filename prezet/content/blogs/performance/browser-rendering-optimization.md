@@ -1,6 +1,6 @@
 ---
 title: "Browser Rendering Pipeline: Tối ưu hiệu suất giao diện 60 FPS"
-excerpt: Hiểu cách trình duyệt biến HTML/CSS thành pixel trên màn hình qua các giai đoạn Reflow, Repaint và Composite để tối ưu hóa hiệu năng giao diện mượt mà.
+excerpt: "Hiểu cách trình duyệt biến HTML/CSS thành pixel trên màn hình qua các giai đoạn Reflow, Repaint và Composite để tối ưu hóa hiệu năng giao diện mượt mà."
 date: 2026-04-18
 category: Performance
 image: /prezet/img/ogimages/blogs-performance-browser-rendering-optimization.webp

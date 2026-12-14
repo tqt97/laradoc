@@ -1,6 +1,6 @@
 ---
 title: "Async/Await trong .map(): Lỗi phổ biến nhất"
-excerpt: Tại sao `.map()` không chờ đợi các 'await' bên trong hàm callback và cách dùng Promise.all để giải quyết.
+excerpt: "Tại sao `.map()` không chờ đợi các 'await' bên trong hàm callback và cách dùng Promise.all để giải quyết."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-async-map-problem.webp

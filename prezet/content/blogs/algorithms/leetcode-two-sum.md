@@ -1,6 +1,6 @@
 ---
 title: "LeetCode: Two Sum - Giải pháp tối ưu với HashMap"
-excerpt: Phân tích sự đánh đổi giữa Brute Force (O(n²)) và HashMap (O(n)) trong bài toán kinh điển Two Sum.
+excerpt: "Phân tích sự đánh đổi giữa Brute Force (O(n²)) và HashMap (O(n)) trong bài toán kinh điển Two Sum."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-leetcode-two-sum.webp

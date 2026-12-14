@@ -1,6 +1,6 @@
 ---
 title: "Event Loop: Cơ chế xử lý bất đồng bộ"
-excerpt: Giải mã Microtask, Macrotask và cách Event Loop duy trì hiệu năng mượt mà của JavaScript.
+excerpt: "Giải mã Microtask, Macrotask và cách Event Loop duy trì hiệu năng mượt mà của JavaScript."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-event-loop-deep-dive.webp

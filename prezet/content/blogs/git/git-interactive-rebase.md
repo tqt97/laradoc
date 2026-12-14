@@ -1,6 +1,6 @@
 ---
 title: "Git Interactive Rebase: Nghệ thuật làm sạch lịch sử"
-excerpt: Cách sử dụng 'rebase -i' để gộp commit, chỉnh sửa message và cấu trúc lại lịch sử trước khi merge vào nhánh chính.
+excerpt: "Cách sử dụng 'rebase -i' để gộp commit, chỉnh sửa message và cấu trúc lại lịch sử trước khi merge vào nhánh chính."
 date: 2026-04-18
 category: Git
 image: /prezet/img/ogimages/blogs-git-git-interactive-rebase.webp

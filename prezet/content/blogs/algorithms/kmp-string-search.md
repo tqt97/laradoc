@@ -1,6 +1,6 @@
 ---
 title: "KMP (Knuth-Morris-Pratt): Tìm kiếm chuỗi tối ưu"
-excerpt: Giải quyết bài toán tìm kiếm chuỗi con bằng bảng tiền tố để đạt độ phức tạp O(n+m).
+excerpt: "Giải quyết bài toán tìm kiếm chuỗi con bằng bảng tiền tố để đạt độ phức tạp O(n+m)."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-kmp-string-search.webp

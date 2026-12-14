@@ -1,27 +1,33 @@
 ---
-title: "Database Sharding: Chiến lược Scale cho hàng Terabyte dữ liệu"
-excerpt: Giải mã Sharding - cách chia nhỏ database để xử lý hàng triệu query mỗi giây và những cạm bẫy 'Hot Shard'.
+title: "Database sharding: partitioning dữ liệu qua nhiều node"
+excerpt: "Đánh giá shard key, routing, hot shard, giao dịch xuyên shard và chi phí vận hành trước khi chia database."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-database-sharding-scaling.webp
-tags: [database, sharding, scalability, system-design]
+tags: [database, sharding, scalability, distributed-systems]
 ---
 
-## 1. Vấn đề
+Sharding phân phối các hàng của cùng logical dataset lên nhiều database node và yêu cầu ứng dụng hoặc proxy định tuyến truy vấn. Nó tăng dung lượng và khả năng ghi theo chiều ngang, nhưng chuyển nhiều trách nhiệm từ một database sang hệ phân tán: routing, di chuyển dữ liệu, quan sát, backup, schema migration và xử lý giao dịch đa shard. Trước khi sharding, xác định bottleneck bằng workload/metrics; index, query plan, partitioning trong một node, read replica hoặc vertical scaling có thể giải quyết với chi phí thấp hơn.
 
-Khi Database của bạn đạt tới giới hạn của một server vật lý (CPU/RAM/Disk), việc tiếp tục upgrade server (Vertical Scaling) trở nên quá đắt đỏ và có giới hạn.
+## Chọn shard key theo truy vấn và lifecycle
 
-## 2. Định nghĩa Sharding
+Shard key tốt có cardinality/phân bố đủ đều, nằm trong phần lớn truy vấn cần định tuyến, và gom dữ liệu thường được đọc/cập nhật cùng nhau. Tenant ID thường giúp truy vấn tenant-local và cô lập workload, nhưng tenant lớn tạo hot shard. Hash phân bố đều hơn range theo thời gian nhưng làm range scan đắt; range giúp truy vấn tuần tự nhưng dễ nóng ở đầu range. Đánh giá cùng lúc:
 
-Sharding là kỹ thuật chia nhỏ dữ liệu của một bảng khổng lồ ra nhiều database instances khác nhau. Mỗi shard chỉ chứa một phần dữ liệu (ví dụ: User có ID 1-1tr ở Shard A, 1tr-2tr ở Shard B).
+- **Skew và hot key:** một tenant, celebrity account hoặc partition mới nhận phần lớn traffic.
+- **Locality:** order, item và account có cần cùng transaction/query không.
+- **Uniqueness:** unique constraint thường chỉ được đảm bảo trong shard; ID global cần cơ chế riêng.
+- **Evolution:** thêm shard, đổi thuật toán/hash ring, split tenant hoặc chuyển vùng sẽ diễn ra thế nào.
 
-## 3. Quizz phỏng vấn
+`hash(key) % N` đơn giản nhưng thay đổi N có thể remap phần lớn key. Consistent hashing/vnode giảm remap trong một số thiết kế nhưng không loại bỏ migration, routing metadata hay cân bằng shard.
 
-**Câu hỏi:** Làm thế nào để giải quyết vấn đề "Cross-shard Query" (query dữ liệu nằm ở nhiều shard)?
-**Trả lời:**
+## Cross-shard là ranh giới kiến trúc
 
-- Tốt nhất là thiết kế lại Schema để dữ liệu liên quan nằm cùng Shard (ví dụ: Orders của User A phải cùng Shard với User A).
-- Nếu không thể, dùng một lớp **Aggregator** ở tầng Application để chạy query song song ở các shard rồi gộp kết quả lại (chậm và tốn tài nguyên).
+Query theo shard key có thể route tới một node. Query không có key có thể fan-out, tốn kết nối và latency theo shard chậm nhất, rồi cần merge/sort/paginate ở application. Pagination toàn cục đòi cursor/ordering nhất quán; `OFFSET` trên mỗi shard không tạo ra thứ tự toàn cục đúng một cách tự động.
 
-**Câu hỏi mẹo:** Thế nào là "Hot Shard"?
-**Trả lời:** Là tình trạng một shard nhận được quá nhiều traffic so với các shard còn lại. Nguyên nhân thường do "Sharding Key" không tốt (ví dụ shard theo `region`, nhưng 90% user của bạn lại nằm ở US).
+Transaction ACID nhiều row trong cùng shard thường giữ được tính cục bộ. Cross-shard transaction cần distributed coordination hoặc thiết kế saga/outbox với trạng thái trung gian và bù trừ; không giả định một transaction Laravel có thể atomic qua nhiều connection/node. Các báo cáo toàn cục thường phù hợp với read model/warehouse được cập nhật bất đồng bộ hơn là fan-out trên đường request.
+
+## Di chuyển và vận hành
+
+Tách routing khỏi business logic để có thể ánh xạ key → shard qua metadata/config có version. Mở rộng thường cần dual-read/dual-write có kiểm soát, backfill idempotent, kiểm tra checksum/row counts, chuyển traffic theo cohort và có rollback plan. Tránh đổi mapping âm thầm khi request đang chạy; mọi bước phải quan sát được theo shard.
+
+Theo dõi QPS, p95/p99, storage, replication lag, lock contention và tỷ lệ lỗi riêng từng shard. Sharding không chữa query kém hiệu quả; nó nhân số nơi phải tối ưu và tăng hậu quả của shard nóng. Chỉ triển khai khi có dữ liệu tải chứng minh node đơn là giới hạn và tổ chức có năng lực vận hành migration phân tán.

@@ -1,6 +1,6 @@
 ---
 title: "Builder Pattern: Giải thoát khỏi 'Constructor Hell'"
-excerpt: Cách xây dựng các đối tượng phức tạp từng bước một mà không cần những constructor dài ngoằng với hàng chục tham số.
+excerpt: "Cách xây dựng các đối tượng phức tạp từng bước một mà không cần những constructor dài ngoằng với hàng chục tham số."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-builder-pattern-deep-dive.webp

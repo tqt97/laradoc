@@ -1,60 +1,46 @@
 ---
-title: "Repository Pattern: Khi nào nên dùng, khi nào nên bỏ?"
-excerpt: Tìm hiểu về Repository Pattern trong Laravel, cách nó tạo ra lớp trừu tượng cho tầng dữ liệu và những tranh cãi về việc lạm dụng pattern này trong các dự án nhỏ.
+title: "Repository Pattern: Đặt abstraction ở ranh giới dữ liệu nào?"
+excerpt: "Phân biệt query reuse, persistence port và repository domain; đánh giá trade-off với Eloquent mà không biến mọi truy vấn thành lớp chuyển tiếp."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-repository-pattern-best-practices.webp
 tags: [design-patterns, php, laravel, database, clean-code, architecture]
 ---
 
-**Repository Pattern** là một trong những pattern phổ biến nhất trong cộng đồng Laravel. Nó đóng vai trò là một lớp trung gian (Mediator) giữa tầng nghiệp vụ (Domain) và tầng truy cập dữ liệu (Data Source).
+Repository là abstraction để domain/use case làm việc với tập aggregate hoặc persistence contract mà không phụ thuộc chi tiết lưu trữ. Trong Laravel, Eloquent đã cung cấp Active Record, query builder, relation loading và persistence. Vì vậy, thêm `UserRepository::find()` chỉ bọc `User::find()` thường tăng indirection mà không tạo ranh giới hữu ích.
 
-## 1. Tại sao phải dùng Repository?
+## Ba vấn đề khác nhau hay bị gọi là Repository
 
-Hãy tưởng tượng bạn có 5 Controller khác nhau đều cần lấy "Top 10 bài viết mới nhất". Nếu bạn viết `Post::latest()->take(10)->get()` ở cả 5 nơi, khi bạn muốn đổi sang lấy "Top 20", bạn phải sửa ở 5 file.
-**Repository** giải quyết vấn đề này bằng cách tập trung logic truy vấn vào một nơi duy nhất.
+1. **Query reuse:** một query/report phức tạp dùng ở nhiều nơi. Query object/read service hoặc scope có thể đủ; không nhất thiết cần generic repository.
+2. **Persistence boundary:** use case cần phụ thuộc port ổn định, còn Eloquent là adapter. Interface trả domain model/value, không để `Builder`/Eloquent model rò qua boundary nếu mục tiêu là tách domain thật.
+3. **Aggregate repository (DDD):** load/save aggregate theo invariant. Nó không nhất thiết cung cấp `all()`, `where()`, `orderBy()` tổng quát; collection query/report thường là read model riêng.
 
-## 2. Cấu trúc chuẩn của một Repository
+## Chọn theo yêu cầu thay đổi
 
-Một triển khai tốt thường đi kèm với **Interface**:
+Repository hợp lý khi persistence boundary là rủi ro/điểm thay đổi thực tế: nhiều adapter được sử dụng, domain cần độc lập khỏi ORM, transaction/load aggregate cần được kiểm soát, hoặc contract giúp test use case không phụ thuộc DB. Không tạo chỉ vì “5 controller có cùng `latest()->take(10)`”; có thể dùng query object/chunk chia sẻ, paginate, policy caching và data scope trực tiếp.
 
-1. `UserRepositoryInterface`: Định nghĩa các phương thức (ví dụ: `getActiveUsers()`).
-2. `EloquentUserRepository`: Triển khai interface đó bằng Eloquent.
-3. `Service/Controller`: Chỉ gọi thông qua Interface.
+Đổi từ MySQL sang API/NoSQL không chỉ thay class implementation. Transaction, consistency, pagination, uniqueness, locking và failure model có thể đổi; interface quá giống `find/save/all` che mất khác biệt đó. Abstraction phải diễn đạt semantics mà use case cần, không hứa khả năng thay nguồn miễn phí.
+
+## Ví dụ port hẹp
 
 ```php
-interface UserRepositoryInterface {
-    public function all();
-}
-
-class EloquentUserRepository implements UserRepositoryInterface {
-    public function all() {
-        return User::all();
-    }
+interface PendingPaymentStore
+{
+    public function claim(string $attemptId, int $expectedVersion): ?PaymentAttempt;
+    public function saveOutcome(PaymentAttempt $attempt, int $expectedVersion): bool;
 }
 ```
 
-## 3. Lợi ích vượt trội
+Port này biểu đạt claim có version và conditional save — behavior cần cho use case — thay vì lộ `Builder`. Eloquent adapter cần transaction/index/affected-row semantics phù hợp. Nếu chỉ có một ứng dụng Laravel, có thể để interface trong use case/domain module và bind adapter trong composition root; không cần tạo interface cho từng model mặc định.
 
-- **Dễ Unit Test:** Bạn có thể dễ dàng tạo một `MockUserRepository` trả về dữ liệu mẫu mà không cần chạm vào Database thật.
-- **Thay đổi Data Source linh hoạt:** Nếu ngày mai bạn muốn lấy User từ một API bên thứ 3 thay vì Database, bạn chỉ cần tạo class mới implement interface đó mà không phải sửa code ở Controller.
+## Test strategy: mock không thay DB correctness
 
-## 4.Câu hỏi nhanh
+Mock port kiểm use case quyết định đúng khi claim fail/provider timeout. Nó không kiểm SQL, constraint, isolation, query plan, eager loading hay lock. Adapter cần integration test trên DB engine tương ứng cho concurrent claim, transaction rollback, unique key và query behavior. SQLite test có thể không mô phỏng lock/isolation của MySQL/PostgreSQL production.
 
-**Câu hỏi:** Tại sao nhiều chuyên gia lại cho rằng việc sử dụng Repository Pattern với Eloquent là một sự lãng phí (Redundant)?
+## Ranh giới query và unit of work
 
-**Trả lời:**
-Vì bản thân **Eloquent đã là một implementation của Active Record Pattern**, nó vốn dĩ đã cung cấp một lớp trừu tượng rất mạnh mẽ cho Database.
+Tránh `Repository<T>` generic có mọi filter/sort tùy ý: caller khi đó vẫn điều khiển persistence query qua abstraction. Tránh trả collection chưa rõ eager loading khiến N+1 xuất hiện bên ngoài. Đặt pagination, selected fields, tenant scope và consistency expectation vào method/use case rõ ràng.
 
-- Nếu bạn chỉ viết `public function find($id) { return Post::find($id); }` trong Repository, bạn đang lặp lại chính xác những gì Eloquent đã làm.
-- **Giải pháp Senior:** Chỉ nên dùng Repository khi:
-  1. Logic truy vấn cực kỳ phức tạp (phối hợp nhiều bảng, cache phức tạp).
-  2. Bạn thực sự có ý định đổi Database Engine trong tương lai (rất hiếm).
-  3. Dự án áp dụng **Domain-Driven Design (DDD)** và muốn tách biệt hoàn toàn Domain khỏi Persistence layer.
+Với bulk reporting, read model/query service trả projection có thể phù hợp hơn aggregate repository. Với cập nhật nghiệp vụ nhiều row, use case sở hữu transaction/invariant; repository không nên tự mở transaction ở mỗi method khiến caller không thể bảo vệ atomic workflow.
 
-**Câu hỏi mẹo:** Làm thế nào để giải quyết vấn đề "N+1 Query" khi sử dụng Repository?
-**Trả lời:** Repository nên cung cấp các tham số để nạp quan hệ (Eager Loading). Ví dụ: `public function getAll($with = [])`. Điều này giúp lớp gọi (Controller) có thể quyết định nạp những quan hệ nào cần thiết mà không làm hỏng tính đóng gói của Repository.
-
-## 5. Kết luận
-
-Đừng dùng Repository chỉ vì "mọi người đều dùng". Hãy dùng nó khi bạn thực sự cần sự tách biệt và khả năng kiểm thử cao. Với các dự án nhỏ, **Query Scopes** của Eloquent thường là giải pháp gọn nhẹ và hiệu quả hơn.
+Quyết định tốt là lớp nhỏ nhất thể hiện ownership và failure semantics cần giữ ổn định. Nếu bỏ repository mà behavior/test không đổi, có thể nó chưa tạo giá trị; nếu use case đang phụ thuộc ORM ở mọi đường, abstraction có thể giảm coupling nhưng cần tính rõ chi phí mapping và query capability bị mất.

@@ -1,27 +1,26 @@
 ---
-title: "API Security: Throttling & Signed URLs chuyên sâu"
-excerpt: Bảo vệ API khỏi DoS bằng Rate Limiting và cách dùng Signed URLs để tạo các link tạm thời bảo mật.
+title: "API throttling và signed URL: quota, scope và threat model"
+excerpt: "Thiết kế rate limit phân tán và link có chữ ký với giới hạn thời gian, quyền truy cập, cache và khả năng thu hồi."
 date: 2026-04-18
 category: API
 image: /prezet/img/ogimages/blogs-api-throttling-signed-urls.webp
-tags: [api, security, throttle, signed-urls]
+tags: [api, security, rate-limiting, signed-urls]
 ---
 
-## 1. Rate Limiting (Throttling)
+Rate limiting và signed URL giải quyết hai vấn đề khác nhau: quota giới hạn tốc độ/khối lượng thao tác; chữ ký phát hiện URL bị sửa và có thể ràng buộc tài nguyên/thời hạn. Chữ ký hợp lệ không tự chứng minh người dùng còn được quyền truy cập, và rate limit không thay authorization.
 
-- **Cơ chế:** Đếm số request dựa trên IP hoặc User ID.
-- **Tối ưu:** Dùng `Redis` driver để lưu counter. Không dùng `Database` hay `File` vì I/O quá chậm.
-- **Kinh nghiệm:** Luôn cấu hình fallback (ví dụ: dùng `Redis` nhưng nếu Redis chết, có thể cấu hình `RateLimiter::for` để fallback về in-memory).
+## Thiết kế quota
 
-## 2. Signed URLs (Bảo mật tạm thời)
+Chọn key theo threat model: user/account cho quota nghiệp vụ, IP cho abuse trước authentication, tenant/API key cho giới hạn hợp đồng. Có thể phối hợp nhiều limiter. IP chịu NAT/proxy và chỉ đáng tin khi reverse proxy được cấu hình trusted đúng; không lấy header do client tự gửi làm danh tính đáng tin.
 
-- **Nguyên lý:** Đính kèm một chữ ký số (`signature`) vào URL. Nếu hacker đổi 1 ký tự, chữ ký sẽ không khớp -> Request bị từ chối.
-- **Ứng dụng:** Link download file tạm thời, Link xác thực email, Link reset password.
+Limiter phân tán cần shared atomic store hoặc primitive tương đương để nhiều app instance cùng thấy quota. In-memory/file limiter trên từng node tạo nhiều quota riêng và có thể bị reset khi restart. Redis là lựa chọn thường gặp, nhưng consistency, eviction, outage và atomicity phụ thuộc cách triển khai. Không có fallback in-memory “trong suốt”: fallback có thể mở rộng quota tổng theo số node hoặc tạo bất đồng nhất; chọn fail-open/fail-closed theo mức độ nhạy cảm và có observability.
 
-## 3. Phỏng vấn
+Trả `429 Too Many Requests`, cân nhắc `Retry-After` và giới hạn cả burst lẫn sustained rate. Đo false positive, key cardinality và chi phí Redis; rate limit login/payment/export nên khác nhau theo rủi ro và khả năng downstream.
 
-**Q: Sự khác biệt giữa Throttling dựa trên IP và User ID?**
-**A:** IP dễ bị "giả mạo" hoặc chung IP (NAT). User ID an toàn hơn nhưng đòi hỏi User phải login. System tốt nhất là kết hợp cả hai.
+## Signed URL
 
-**Q: Làm sao để kiểm tra URL có hợp lệ không trước khi nó hết hạn?**
-**A:** Dùng `URL::hasValidSignature($request)` trong middleware. Laravel tự động băm lại URL và so sánh với hash được cung cấp.
+Chữ ký bảo vệ tính toàn vẹn của các tham số được ký; thời hạn hết hạn giới hạn cửa sổ sử dụng nhưng không thu hồi URL tức thời. Ai có URL có thể dùng nó trong phạm vi quyền được cấp, nên tránh ghi URL vào log/referrer, đặt TTL ngắn, giới hạn method/resource và yêu cầu authorization bổ sung nếu nội dung cần danh tính.
+
+Laravel signed route có thể kiểm tra signature và expiration bằng middleware/URL validation theo API framework. Khi tạo URL, canonicalization phải nhất quán; query parameter được thêm sau khi ký có thể làm chữ ký không hợp lệ, trừ các parameter được cho phép bỏ qua một cách tường minh. Token reset password/email verification còn cần ràng buộc user, mục đích, nonce hoặc trạng thái tiêu thụ một lần ở tầng domain; signed URL thuần không tự đảm bảo one-time use.
+
+Với file trên object storage, presigned URL thường được xác thực bởi storage provider và chịu policy/TTL riêng. Không giả định thu hồi tức thời nếu URL đã phát; có thể dùng proxy authorization hoặc revoke credential/policy tùy hệ thống. Kiểm tra expiration, clock skew, method, resource và quyền ở cả luồng thành công lẫn bị sửa URL.

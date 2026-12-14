@@ -1,39 +1,53 @@
 ---
-title: "PHP Traits: Giải quyết xung đột và tư duy Composition"
-excerpt: Cách xử lý xung đột tên phương thức khi dùng nhiều Traits và tại sao Traits là chìa khóa để thay thế đa kế thừa (Multiple Inheritance).
+title: "PHP Traits: Precedence, alias và giới hạn của horizontal reuse"
+excerpt: "Giải quyết method collision đúng semantics, hiểu thứ tự class/trait/parent và nhận diện khi composition hoặc delegation rõ hơn."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-traits-conflict-resolution.webp
 tags: [php, oop, traits, composition, clean-code]
 ---
 
-## 1. Bản chất Trait
+Trait chèn method/property vào class khi class khai báo `use TraitName`. Nó không tạo object riêng, không tạo subtype và không thay thế interface contract. Một class có thể dùng nhiều trait; member collision cần quy tắc precedence/alias rõ.
 
-PHP không hỗ trợ đa kế thừa để tránh "Diamond Problem". Trait là giải pháp "Composition" cho phép bạn "cắm" logic vào class mà không làm ảnh hưởng đến cấu trúc kế thừa cha-con.
-
-## 2. Giải quyết xung đột
-
-Nếu 2 Trait cùng có phương thức `run()`:
+## Resolve method collision
 
 ```php
-class User {
-    use TraitA, TraitB {
-        TraitA::run insteadof TraitB; // Chọn TraitA
-        TraitB::run as runB; // Rename TraitB
+trait JsonLogger
+{
+    public function log(string $message): void { /* JSON output */ }
+}
+
+trait FileLogger
+{
+    public function log(string $message): void { /* file output */ }
+}
+
+final class ImportJob
+{
+    use JsonLogger, FileLogger {
+        JsonLogger::log insteadof FileLogger;
+        FileLogger::log as logToFile;
+        JsonLogger::log as protected logStructured;
     }
 }
 ```
 
-## 3. Mẹo phỏng vấn
+`insteadof` chọn implementation cung cấp tên method gốc và loại method cạnh tranh khỏi composition đó. `as` tạo alias hoặc đổi visibility; alias không xóa method gốc của trait đã chọn. Hai trait có cùng method name mà không có adaptation sẽ gây fatal error khi class được khai báo.
 
-**Q: Trait khác Interface thế nào?**
-**A:** Interface định nghĩa HỢP ĐỒNG (cần implement hàm nào), Trait định nghĩa LOGIC (code thực tế để tái sử dụng).
+## Precedence và compatibility
 
-**Q: Tại sao Trait được gọi là "Horizontal Reuse"?**
-**A:** Vì bạn đang thêm tính năng theo chiều ngang vào các class độc lập, thay vì phải đặt tính năng đó vào lớp cha (chiều dọc kế thừa).
+Class method override method trait cùng tên; method trait thường override inherited method từ parent. Khi parent/trait/class cùng khai báo một method, test call site và đọc precedence thực tế thay vì suy luận “parent luôn thắng”. Trait có thể dùng trait khác, nên conflict có thể hình thành theo nhiều tầng.
 
-## Thực hành và giới hạn
+Trait có thể khai báo abstract method requirement để yêu cầu class consumer cung cấp collaborator; static/property cũng làm coupling rộng hơn. Traits cùng khai báo property name cần tương thích theo quy tắc PHP version (visibility/type/default); thiết kế dựa vào property nội bộ của consumer dễ vỡ hơn contract method.
 
-Xung đột trait được giải quyết bằng `insteadof` để loại một method và `as` để đặt alias. Đây là công cụ xử lý một va chạm cụ thể, không phải lý do để ghép nhiều trait lớn vào một class.
+## Dùng trait khi nào
 
-Nếu class phải override nhiều method trait hoặc alias liên tục, đó là tín hiệu cần composition. Test nên gọi cả method gốc, method alias và kiểm tra precedence khi trait thay đổi.
+Trait hợp cho behavior stateless/nhỏ được reuse bởi các class không có quan hệ subtype nhưng có cùng semantic contract. Nếu behavior cần dependency, thường truyền dependency qua constructor/property contract của class consumer hoặc chuyển sang collaborator object. Trait có `protected` hooks/mutable state khiến API thật bị ẩn trong class composition.
+
+Interface mô tả contract, trait có thể cung cấp implementation một phần; có thể dùng cả hai, nhưng trait không tự chứng minh mọi class consumer tuân đúng invariant. Nếu hai implementations khác nhau theo policy, Strategy/composition thường rõ hơn; nếu cần chia sẻ state và lifecycle có quan hệ “is-a”, abstract base class có thể phù hợp. Xem [Traits vs Abstract Classes](/blogs/php/php-traits-vs-abstract) để chọn cơ chế reuse.
+
+## Khi cần rời trait
+
+Nhiều alias, precedence rules, trait properties trùng, hoặc class override các hook để vô hiệu behavior là dấu hiệu composition khó hiểu. Tách `Logger`/`Clock`/`Policy` thành collaborator làm dependency hiện ra, có thể inject fake và thay behavior độc lập.
+
+Khi refactor, test class consumer trước/sau cho method public, side effect và visibility. Một class có thể không compile vì trait conflict chỉ khi autoload xảy ra, nên CI cần load class/test consumer thay vì chỉ lint file trait.

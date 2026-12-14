@@ -1,67 +1,50 @@
 ---
-title: "Singleton Pattern: Khi nào là cứu cánh, khi nào là 'Anti-pattern'?"
-excerpt: Tìm hiểu về Singleton Pattern trong PHP, cách Laravel Service Container quản lý Singleton và những sai lầm phổ biến dẫn đến khó khăn khi viết Unit Test.
+title: "Singleton trong Laravel: Lifetime của container và rủi ro state"
+excerpt: "Phân biệt singleton pattern toàn cục với container binding, hiểu lifetime trong FPM/Octane/worker và chọn stateless/shared service an toàn."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-singleton-pattern-in-laravel.webp
 tags: [design-patterns, php, laravel, architecture, clean-code]
 ---
 
-**Singleton Pattern** là một trong những pattern đơn giản nhất nhưng cũng gây tranh cãi nhất. Mục tiêu của nó là đảm bảo một class chỉ có duy nhất một instance trong suốt vòng đời của ứng dụng và cung cấp một điểm truy cập toàn cục cho nó.
+“Singleton” có thể nói về global static accessor hoặc binding lifetime trong DI container; hai khái niệm không giống nhau. Laravel `$app->singleton(Foo::class, factory)` cache một instance trong application container. Phạm vi tồn tại thực tế phụ thuộc container/process lifecycle: request-based runtime thường tạo application lifecycle theo request, persistent worker có thể phục vụ nhiều request/job bằng process lâu sống.
 
-## 1. Implement Singleton thuần túy trong PHP
+## Binding lifetime trong container
 
-Để tạo một Singleton "chính hiệu", bạn cần:
+- `bind`: resolve có thể tạo instance mới theo binding contract.
+- `singleton`: tái sử dụng instance đã resolve trong vòng đời container.
+- `scoped`: tái sử dụng trong một lifecycle scope rồi được flush khi scope kết thúc theo runtime tích hợp.
 
-1. Một biến `static` để giữ instance.
-2. Constructor phải là `private` (ngăn dùng `new`).
-3. Hàm `__clone` và `__wakeup` phải là `private` (ngăn nhân bản/deserialization).
-
-```php
-class DatabaseConnection {
-    private static $instance = null;
-    private function __construct() {} // Private constructor
-
-    public static function getInstance() {
-        if (self::$instance === null) {
-            self::$instance = new self();
-        }
-        return self::$instance;
-    }
-}
-```
-
-## 2. Cách Laravel làm Singleton "Sang" hơn
-
-Trong Laravel, bạn hiếm khi phải viết code như trên. Thay vào đó, bạn sử dụng **Service Container**.
+Exact reset point phụ thuộc framework/runtime version và cách khởi chạy. Container singleton không đồng nghĩa singleton toàn server hay một instance dùng chung giữa nhiều process; worker process khác nhau thường có container/state riêng.
 
 ```php
-// Trong AppServiceProvider
-$this->app->singleton(ApiService::class, function ($app) {
-    return new ApiService(config('services.api.key'));
+// Provider: chỉ giữ dependency cấu hình bất biến, không giữ actor/request state.
+$this->app->singleton(ExchangeRateClient::class, function ($app) {
+    return new ExchangeRateClient($app['config']->get('services.fx.endpoint'));
 });
+
+// Dữ liệu của request truyền qua method thay vì ghi vào property của client.
+$client->quote($currencyPair, $asOf);
 ```
 
-Lợi ích: Class `ApiService` của bạn vẫn là một class bình thường, dễ test, nhưng Laravel sẽ đảm bảo chỉ khởi tạo nó một lần duy nhất.
+Singleton hợp với service stateless/thread-safe theo execution model, expensive immutable configuration hoặc client quản lý connection đúng lifecycle. Đừng tự viết `DatabaseConnection::getInstance()` để thay DB manager/pool của framework.
 
-## 3. Tại sao Singleton bị coi là Anti-pattern?
+## Hidden global state và test pollution
 
-- **Khó Unit Test:** Vì nó giữ trạng thái toàn cục, các test case có thể ảnh hưởng lẫn nhau nếu không được reset kỹ.
-- **Hidden Dependencies:** Khi bạn dùng `DatabaseConnection::getInstance()` ở khắp nơi, bạn đang che giấu sự phụ thuộc của class đó, làm code khó bảo trì.
+Static `getInstance()` giấu dependency, làm caller khó thay fake và khiến test order ảnh hưởng nhau nếu instance giữ mutable state. Constructor injection cho phép nhìn thấy dependency và kiểm scope rõ. Nếu singleton buộc phải reset cho test, đó là tín hiệu kiểm tra ownership/lifetime thay vì thêm reset global tùy tiện.
 
-## 4.Câu hỏi nhanh
+## Persistent worker: state leak và memory growth
 
-**Câu hỏi:** Trong môi trường **Laravel Octane** (Swoole/RoadRunner), việc sử dụng Singleton cần lưu ý điều gì đặc biệt?
+Octane/worker có thể tái sử dụng application object qua request/job. Nếu singleton lưu `currentUser`, request, tenant, mutable headers hoặc request-specific cache vào property, request kế tiếp có thể đọc state cũ. Một static collection tăng theo mỗi request còn giữ memory tới khi process recycle.
 
-**Trả lời:**
-Trong Octane, ứng dụng không bị "chết" sau mỗi request mà worker sẽ sống liên tục.
+Thiết kế ưu tiên stateless: truyền principal/tenant vào operation, dùng scoped binding khi dependency thực sự gắn với lifecycle, và giới hạn cache bằng TTL/size. Nếu service cần reset hook, dùng lifecycle hook được tài liệu hóa cho phiên bản runtime đang chạy và kiểm hai request liên tiếp trên cùng worker với actor khác nhau. Không mặc định `terminating` hoặc một danh sách `flush` tự reset mọi custom object.
 
-- **Rủi ro:** Nếu bạn lưu dữ liệu của User A vào một thuộc tính của Singleton Service, User B vào sau có thể nhìn thấy dữ liệu đó (**State Leak**).
-- **Giải pháp:** Phải cực kỳ cẩn thận với các thuộc tính class trong Singleton. Luôn reset trạng thái trong phương thức `boot` của Service Provider hoặc sử dụng cơ chế `flush` của Octane.
+## Cách chọn
 
-**Câu hỏi mẹo:** Phân biệt Singleton và Static Class?
-**Trả lời:** Singleton là một **Object** thực sự (có thể kế thừa, implement interface, truyền vào hàm như một tham số), còn Static Class chỉ là một tập hợp các hàm và biến. Singleton linh hoạt hơn rất nhiều cho việc mở rộng và testing.
+1. Có cần chia sẻ instance không, hay chỉ muốn chia sẻ interface? Dùng DI binding cho instance lifecycle; không nhất thiết static singleton.
+2. Instance có mutable state theo request/job không? Nếu có, chọn scoped/transient hoặc tách state khỏi service.
+3. Instance giữ connection/socket/resource không? Xác định owner, shutdown/reconnect behavior và process model.
+4. Có cache không? Đặt capacity/eviction, tenant key và invalidation policy.
+5. Test được hai lifecycle nối tiếp và nhiều test độc lập không?
 
-## 5. Kết luận
-
-Singleton vẫn rất hữu ích cho các tài nguyên dùng chung như DB Connection, Logger, Config. Tuy nhiên, hãy để Framework (Container) quản lý thay vì tự viết logic Singleton cứng nhắc.
+Singleton là lựa chọn lifetime, không phải mặc định cho mọi service “dùng chung”. Chọn binding hẹp nhất đủ dùng và đo chi phí tạo instance trước khi tối ưu.

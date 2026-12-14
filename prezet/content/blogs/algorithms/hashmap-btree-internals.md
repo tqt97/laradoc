@@ -1,6 +1,6 @@
 ---
 title: "HashMaps & B-Tree: Kiến trúc dữ liệu tối ưu I/O"
-excerpt: Giải mã bản chất O(1) của Hash Map và O(log n) của B-Tree. Tại sao chúng là nền tảng của mọi Database hiện đại?
+excerpt: "Giải mã bản chất O(1) của Hash Map và O(log n) của B-Tree. Tại sao chúng là nền tảng của mọi Database hiện đại?"
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-hashmap-btree-internals.webp

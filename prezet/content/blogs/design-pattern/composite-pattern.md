@@ -1,6 +1,6 @@
 ---
 title: "Composite Pattern: Xử lý cấu trúc cây"
-excerpt: Composite Pattern giúp nhóm các đối tượng vào cấu trúc cây để xử lý chúng như một đối tượng đơn lẻ.
+excerpt: "Composite Pattern giúp nhóm các đối tượng vào cấu trúc cây để xử lý chúng như một đối tượng đơn lẻ."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-composite-pattern.webp

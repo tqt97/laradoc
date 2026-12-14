@@ -1,6 +1,6 @@
 ---
 title: "Thuật toán cho Web Developer: Khi nào cần O(1) thay vì O(n)?"
-excerpt: Khám phá cách các thuật toán kinh điển như Sorting, HashMap và Caching được ứng dụng thực tế để giải quyết các vấn đề về hiệu năng trong phát triển Web hiện đại.
+excerpt: "Khám phá cách các thuật toán kinh điển như Sorting, HashMap và Caching được ứng dụng thực tế để giải quyết các vấn đề về hiệu năng trong phát triển Web hiện đại."
 date: 2025-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-thuat-toan-cho-web-dev.webp

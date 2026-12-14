@@ -1,6 +1,6 @@
 ---
 title: "Value vs Reference: Bí mật Copy-On-Write"
-excerpt: Hiểu cách PHP tối ưu bộ nhớ bằng cách 'chia sẻ' dữ liệu và khi nào thì việc copy thực sự xảy ra.
+excerpt: "Hiểu cách PHP tối ưu bộ nhớ bằng cách 'chia sẻ' dữ liệu và khi nào thì việc copy thực sự xảy ra."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-value-vs-reference-cow.webp

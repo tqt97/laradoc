@@ -1,6 +1,6 @@
 ---
 title: "Laravel Container Hooks: Callback nào chạy khi resolve service?"
-excerpt: Dùng trace để phân biệt beforeResolving, resolving và afterResolving, rồi chọn factory, hook hoặc decorator theo mục đích.
+excerpt: "Dùng trace để phân biệt beforeResolving, resolving và afterResolving, rồi chọn factory, hook hoặc decorator theo mục đích."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-container-resolving-hooks.webp

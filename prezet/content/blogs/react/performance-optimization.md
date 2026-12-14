@@ -1,6 +1,6 @@
 ---
 title: "React Performance: Tối ưu Render với memo và useMemo"
-excerpt: Khi nào nên 'ghi nhớ' (memoize) để tránh re-render lãng phí và khi nào nó lại trở thành gánh nặng?
+excerpt: "Khi nào nên 'ghi nhớ' (memoize) để tránh re-render lãng phí và khi nào nó lại trở thành gánh nặng?"
 date: 2026-04-18
 category: React
 image: /prezet/img/ogimages/blogs-react-performance-optimization.webp

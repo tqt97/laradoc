@@ -1,6 +1,6 @@
 ---
 title: "Sliding Window: Tối ưu bài toán mảng con"
-excerpt: Kỹ thuật cửa sổ trượt (Sliding Window) - cách giải quyết các bài toán mảng con (subarray) trong thời gian O(n).
+excerpt: "Kỹ thuật cửa sổ trượt (Sliding Window) - cách giải quyết các bài toán mảng con (subarray) trong thời gian O(n)."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-sliding-window-pattern.webp

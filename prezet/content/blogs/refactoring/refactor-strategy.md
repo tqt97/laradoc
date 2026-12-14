@@ -1,6 +1,6 @@
 ---
 title: "Refactoring: Chiến lược 'Baby Steps' an toàn"
-excerpt: Làm sao để refactor những class 'God Object' ngàn dòng mà không gây sập hệ thống? Quy trình từng bước một.
+excerpt: "Làm sao để refactor những class 'God Object' ngàn dòng mà không gây sập hệ thống? Quy trình từng bước một."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-refactor-strategy.webp

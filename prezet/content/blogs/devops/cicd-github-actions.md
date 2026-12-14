@@ -1,6 +1,6 @@
 ---
 title: "CI/CD cho Laravel với Github Actions: Tự động hóa quy trình Deploy"
-excerpt: Hướng dẫn xây dựng Pipeline CI/CD chuyên nghiệp cho ứng dụng Laravel bằng Github Actions, từ bước chạy Unit Test đến tự động Deploy lên Server qua SSH.
+excerpt: "Hướng dẫn xây dựng Pipeline CI/CD chuyên nghiệp cho ứng dụng Laravel bằng Github Actions, từ bước chạy Unit Test đến tự động Deploy lên Server qua SSH."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-cicd-github-actions.webp

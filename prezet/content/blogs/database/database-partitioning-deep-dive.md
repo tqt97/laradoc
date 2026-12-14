@@ -1,6 +1,6 @@
 ---
 title: "Database Partitioning: Chia để trị dữ liệu lớn"
-excerpt: Phân tích kỹ thuật Partitioning (Range, List, Hash) giúp tối ưu I/O và query performance trên các bảng dữ liệu hàng trăm triệu record.
+excerpt: "Phân tích kỹ thuật Partitioning (Range, List, Hash) giúp tối ưu I/O và query performance trên các bảng dữ liệu hàng trăm triệu record."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-database-partitioning-deep-dive.webp

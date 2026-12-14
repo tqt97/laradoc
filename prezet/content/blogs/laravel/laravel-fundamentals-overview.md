@@ -1,6 +1,6 @@
 ---
 title: "Laravel Fundamentals: Viết endpoint tạo ghi chú đầu tiên"
-excerpt: Theo một POST /notes từ route qua Form Request, Eloquent và JSON, rồi kiểm trường hợp dữ liệu sai không được ghi.
+excerpt: "Theo một POST /notes từ route qua Form Request, Eloquent và JSON, rồi kiểm trường hợp dữ liệu sai không được ghi."
 date: 2026-03-12
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-fundamentals-overview.webp

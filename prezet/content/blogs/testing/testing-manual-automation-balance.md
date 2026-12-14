@@ -1,6 +1,6 @@
 ---
 title: "Manual vs Automation Testing: Chiến lược cân bằng"
-excerpt: Khi nào nên test thủ công, khi nào tự động hóa? Kiến trúc test bền vững cho dự án lớn.
+excerpt: "Khi nào nên test thủ công, khi nào tự động hóa? Kiến trúc test bền vững cho dự án lớn."
 date: 2026-04-18
 category: Testing
 image: /prezet/img/ogimages/blogs-testing-testing-manual-automation-balance.webp

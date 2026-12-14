@@ -1,6 +1,6 @@
 ---
 title: "Laravel Auth: Giải mã Guards và Providers"
-excerpt: Hiểu cách Laravel xác thực user qua Guards và cách nó truy vấn dữ liệu user qua User Providers.
+excerpt: "Hiểu cách Laravel xác thực user qua Guards và cách nó truy vấn dữ liệu user qua User Providers."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-auth-guards-providers.webp

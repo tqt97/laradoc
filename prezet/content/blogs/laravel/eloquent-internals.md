@@ -1,6 +1,6 @@
 ---
 title: "Eloquent Internals: Từ lời gọi Builder đến SQL và Model Events"
-excerpt: Lần theo where, save và update để biết truy vấn nào chạy, event nào phát và khi nào observer sẽ bị bỏ qua.
+excerpt: "Lần theo where, save và update để biết truy vấn nào chạy, event nào phát và khi nào observer sẽ bị bỏ qua."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-eloquent-internals.webp

@@ -1,6 +1,6 @@
 ---
 title: "JS Prototype: Bản chất của Kế thừa (Inheritance)"
-excerpt: Giải mã Prototype Chain, cơ chế __proto__ và tại sao class trong JS chỉ là 'cú pháp đẹp' (syntactic sugar).
+excerpt: "Giải mã Prototype Chain, cơ chế __proto__ và tại sao class trong JS chỉ là 'cú pháp đẹp' (syntactic sugar)."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-prototype-inheritance.webp

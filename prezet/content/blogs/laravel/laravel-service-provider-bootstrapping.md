@@ -1,6 +1,6 @@
 ---
 title: "Laravel Service Provider: Register, boot và chi phí khởi động"
-excerpt: Tách đăng ký binding, gắn tích hợp và kết nối dịch vụ bằng trace HTTP, console và lần resolve đầu tiên.
+excerpt: "Tách đăng ký binding, gắn tích hợp và kết nối dịch vụ bằng trace HTTP, console và lần resolve đầu tiên."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-laravel-service-provider-bootstrapping.webp

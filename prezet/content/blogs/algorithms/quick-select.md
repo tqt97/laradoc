@@ -1,6 +1,6 @@
 ---
 title: "QuickSelect: Tìm phần tử K-th trong O(n)"
-excerpt: Tìm phần tử lớn thứ K mà không cần sort toàn bộ mảng. Thuật toán tối ưu dựa trên tư duy của QuickSort.
+excerpt: "Tìm phần tử lớn thứ K mà không cần sort toàn bộ mảng. Thuật toán tối ưu dựa trên tư duy của QuickSort."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-quick-select.webp

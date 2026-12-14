@@ -1,25 +1,47 @@
 ---
-title: "Database Deadlock: Khi hệ thống tự 'khóa' nhau"
-excerpt: Phân tích nguyên nhân, cách phát hiện và chiến lược phòng thủ Deadlock trong các giao dịch Eloquent.
+title: "Database deadlock: đọc chu trình khóa và thiết kế retry an toàn"
+excerpt: "Phân biệt deadlock với lock timeout, giảm chu trình bằng thứ tự truy cập và chỉ retry đơn vị công việc idempotent."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-database-deadlock-handling.webp
-tags: [database, sql, deadlock, performance, laravel]
+tags: [database, transactions, deadlock, mysql, laravel]
 ---
 
-## 1. Bài toán
-Hai giao dịch A và B cùng cập nhật 2 dòng dữ liệu (ví dụ: chuyển tiền từ tài khoản X sang Y và ngược lại). Giao dịch A khóa X chờ Y, giao dịch B khóa Y chờ X. Hệ thống treo!
+Deadlock xảy ra khi các transaction tạo thành chu trình chờ khóa. Ví dụ T1 giữ row X và chờ Y, trong khi T2 giữ Y và chờ X. Database phát hiện chu trình, chọn một transaction làm victim và rollback để giải phóng hệ thống; request bị chọn thường nhận lỗi, không phải “database treo vĩnh viễn”. Lock wait timeout là một tình huống khác: một transaction chờ quá thời hạn mà chưa nhất thiết có chu trình.
 
-## 2. Nguyên lý
-Deadlock xảy ra do sự tranh chấp khóa (Locking) theo chu kỳ.
-- **Tại sao hay gặp ở Laravel:** Dùng `DB::transaction()` với quá nhiều logic bên trong, hoặc cập nhật quá nhiều bảng cùng lúc.
+## Chẩn đoán từ transaction thực tế
 
-## 3. Kinh nghiệm thực chiến
-- **Thứ tự (Ordering):** Luôn cập nhật theo một thứ tự cố định (ví dụ: luôn cập nhật ID nhỏ trước ID lớn).
-- **Transaction nhỏ:** Đừng bao giờ gọi API hoặc xử lý logic tốn thời gian (gửi mail, resize ảnh) trong `DB::transaction`. Chỉ giữ SQL thuần ở đó.
-- **Locking:** Dùng `lockForUpdate()` một cách thận trọng.
+Trong InnoDB, kiểm tra deadlock report (`SHOW ENGINE INNODB STATUS`) và deadlock log nếu được bật; đọc transaction, index, record/gap lock và câu SQL liên quan. Không suy ra chỉ từ tên bảng: câu `UPDATE` có thể khóa index record, foreign key hoặc nhiều row theo execution plan. Chỉ mục và isolation level ảnh hưởng tập khóa; xem explain và schema của workload cụ thể.
 
-## 4. Mẹo phỏng vấn
-**Q: Làm sao để debug deadlock khi hệ thống đang chạy?**
-**A:** Dùng lệnh `SHOW ENGINE INNODB STATUS;`. Nó sẽ hiển thị "LATEST DETECTED DEADLOCK" giúp bạn biết chính xác hai câu SQL nào đang "đá" nhau.
-**Mẹo đánh đố:** Luôn thử lại (Retry) transaction trong Laravel bằng `DB::transaction(callback, 3)`. Số 3 nghĩa là Laravel sẽ tự retry 3 lần nếu gặp deadlock.
+Deadlock thường tăng khi transaction giữ khóa lâu, truy cập nhiều row/bảng theo thứ tự khác nhau, hoặc query thiếu index khiến phạm vi scan/lock rộng. API call, gửi mail và xử lý CPU bên trong transaction kéo dài thời gian giữ lock; chuyển side effect ra sau commit hoặc dùng outbox nếu cần bảo đảm phát sự kiện bền vững.
+
+## Giảm xác suất tạo chu trình
+
+1. Mọi code path cập nhật cùng nhóm tài nguyên theo cùng thứ tự ổn định, chẳng hạn sort account ID rồi khóa/cập nhật lần lượt.
+2. Giữ transaction ngắn; đọc/validate ngoài transaction khi không làm sai invariant, nhưng kiểm tra lại điều kiện phụ thuộc concurrency bên trong transaction.
+3. Dùng index phù hợp và khóa đúng tập row; `SELECT ... FOR UPDATE` chỉ có ý nghĩa trong transaction và phạm vi khóa phụ thuộc database/isolation/query plan.
+4. Tránh để hai luồng thực hiện các thao tác nhiều bảng theo thứ tự đảo ngược.
+
+Thứ tự khóa nhất quán giảm một lớp chu trình phổ biến nhưng không chứng minh không deadlock: trigger, foreign key, gap lock và các code path khác vẫn có thể thêm cạnh vào wait-for graph.
+
+## Retry có điều kiện
+
+Retry chỉ lỗi deadlock có thể retry, giới hạn số lần và dùng backoff/jitter khi contention cao. Retry toàn bộ transaction, không chạy tiếp từ giữa chừng. Callback phải an toàn khi thực thi lại: không gửi email, gọi API thanh toán hay tạo side effect ngoài DB trực tiếp trong đó. Các thao tác đó cần idempotency key hoặc transactional outbox. Laravel cho phép truyền số lần thử vào `DB::transaction`, nhưng chỉ dùng khi callback đáp ứng điều kiện idempotency; driver/phiên bản quyết định phân loại exception nào được framework retry.
+
+```php
+DB::transaction(function () use ($fromId, $toId, $amount) {
+    $ids = [$fromId, $toId];
+    sort($ids);
+
+    $accounts = Account::query()
+        ->whereIn('id', $ids)
+        ->orderBy('id')
+        ->lockForUpdate()
+        ->get()
+        ->keyBy('id');
+
+    // Validate balance và cập nhật cả hai row trong cùng transaction.
+}, attempts: 3);
+```
+
+Ví dụ minh họa thứ tự khóa; code chuyển tiền thật còn phải validate amount/currency, đảm bảo cả hai account tồn tại, kiểm tra số dư dưới lock và ghi ledger idempotent. Không coi “retry 3 lần” là giải pháp thay cho invariant hoặc telemetry. Theo dõi deadlock rate, transaction duration, query/index và fingerprint lỗi để biết liệu mitigation có hiệu quả.

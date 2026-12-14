@@ -1,6 +1,6 @@
 ---
 title: "Refactor bằng Event: Xóa bỏ sự phụ thuộc chéo"
-excerpt: Kỹ thuật biến các logic 'dính chặt' thành các sự kiện rời rạc để tăng tính linh hoạt.
+excerpt: "Kỹ thuật biến các logic 'dính chặt' thành các sự kiện rời rạc để tăng tính linh hoạt."
 date: 2026-04-18
 category: Refactoring
 image: /prezet/img/ogimages/blogs-refactoring-event-driven-decoupling.webp
