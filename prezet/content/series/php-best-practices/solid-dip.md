@@ -3,7 +3,7 @@ title: Dependency Inversion Principle – Viết code linh hoạt, dễ test
 excerpt: "Tìm hiểu nguyên lý DIP trong SOLID: phụ thuộc abstraction thay vì implementation, giúp code dễ test, dễ mở rộng và maintain."
 category: PHP Best Practices
 date: 2025-09-28
-order: 16
+order: 21
 image: /prezet/img/ogimages/series-php-best-practices-solid-dip.webp
 ---
 

@@ -3,7 +3,7 @@ title: Open/Closed Principle – Mở rộng hệ thống mà không sửa code 
 excerpt: "Hiểu rõ OCP trong SOLID: thiết kế hệ thống cho phép mở rộng bằng cách thêm code mới thay vì sửa code cũ, giảm bug và tăng maintainability."
 category: PHP Best Practices
 date: 2025-09-30
-order: 19
+order: 18
 image: /prezet/img/ogimages/series-php-best-practices-solid-ocp.webp
 ---
 
