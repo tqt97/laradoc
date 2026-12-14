@@ -3,7 +3,7 @@ title: SOLID - Single Responsibility Principle - SRP Function Level Nâng Cao �
 excerpt: "Hướng dẫn chuyên sâu SRP ở cấp độ function: cách chia nhỏ đúng cách, tránh over-engineering, orchestration pattern, error handling, performance trade-off, câu hỏi phỏng vấn."
 tags: [SOLID, SRP, function-design, clean-code]
 date: 2025-10-22
-order: 22
+order: 16
 image: /prezet/img/ogimages/series-clean-code-principles-solid-srp-function.webp
 ---
 
@@ -27,7 +27,7 @@ function add() {}
 
 👉 Mất context, khó đọc
 
-#### Function dài nhưng vẫn “1 responsibility”?
+#### Function dài nhưng có thể vẫn một contract?
 
 ```js
 function handleOrder() {
@@ -35,7 +35,7 @@ function handleOrder() {
 }
 ```
 
-👉 Vẫn vi phạm SRP vì nhiều axis of change
+👉 Độ dài và nhiều nhánh báo cognitive/path complexity; cần xem function có nhiều responsibility hay chỉ một flow dài cần refactor.
 
 ## 2. Nguyên tắc cốt lõi
 
@@ -144,7 +144,7 @@ function calculateTax(amount: number): number {
 
 ## 8. Anti-pattern nâng cao
 
-#### Hidden side-effect
+#### Side effect bị che giấu
 
 ```js
 function calculateTotal() {
@@ -152,7 +152,7 @@ function calculateTotal() {
 }
 ```
 
-👉 vi phạm SRP
+👉 Tên hàm không còn mô tả contract; caller khó dự đoán mutation. Đây là vấn đề semantics/testability, chưa đủ để kết luận vi phạm SRP nếu không xét lý do thay đổi.
 
 #### Temporal coupling
 
@@ -223,7 +223,7 @@ SRP là foundation của clean code
 calculateShipping()
 ```
 
-#### 2. Function < 20–30 lines (rule of thumb)
+#### 2. Dùng độ dài như tín hiệu review, không phải ngưỡng bắt buộc
 
 #### 3. Tách pure logic ra trước
 
@@ -249,6 +249,14 @@ SRP ở function level là nền tảng của:
 * khó test
 * hay bị sửa nhiều chỗ
 
-👉 bạn đang **vi phạm SRP**
+👉 đây là tín hiệu review cohesion, contract và side effect; không tự nó chứng minh vi phạm SRP
 
 > Small functions are not the goal. Clear responsibility is.
+
+## Function cohesion không có ngưỡng dòng phổ quát
+
+Function dài không tự động làm nhiều việc; một parser/serializer có thể có một contract nhưng cần nhiều bước. Function ngắn cũng có thể khó hiểu nếu tên generic và caller phải nhảy qua nhiều lớp wrapper. “Không dùng chữ and”, 20–30 dòng và một side effect là heuristic review, không phải luật.
+
+Một abstraction level hữu ích giúp caller đọc orchestration mà không biết chi tiết; helper nên gom logic có tên/domain meaning, không tách từng phép cộng. Với async/side effect, document retryability và thứ tự. Rollback compensation trong ví dụ cũ không tương đương transaction nếu gọi payment/API bên ngoài; cần idempotency/compensation hoặc outbox/saga tùy boundary.
+
+Đánh giá function bằng cohesion, cyclomatic/path complexity, số outcome, side effects và mức dễ viết test theo behavior. Refactor từng bước kèm characterization test để không đổi semantics.

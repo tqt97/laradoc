@@ -3,7 +3,7 @@ title: SOLID - Liskov Substitution (Contracts) Deep Dive
 excerpt: SOLID - Liskov Substitution (Contracts) Deep Dive
 tags: [SOLID, LSP, liskov-substitution, contracts, invariants, design-by-contract]
 date: 2025-10-15
-order: 17
+order: 19
 image: /prezet/img/ogimages/series-clean-code-principles-solid-lsp-contracts.webp
 ---
 
@@ -208,8 +208,8 @@ class SlowCache implements Cache {
 
 #### 9. Rule về Exception
 
-* Không throw exception rộng hơn
-* Có thể throw exception cụ thể hơn
+* Giữ exception/error semantics mà caller dựa vào
+* PHP không khai báo checked exception; document và contract-test outcome
 
 #### 10. Ví dụ Laravel thực chiến
 
@@ -280,3 +280,11 @@ function testGateway(gateway: PaymentGateway) {
 #### 15. One-line
 
 👉 “Thay class mà không cần nghĩ → đó là LSP đúng.”
+
+## Type compatibility không chứng minh behavioral substitutability
+
+PHP có covariance/contravariance cho một số chữ ký, nhưng LSP còn bao gồm precondition, postcondition, invariant, ordering, side effect, exception semantics và performance expectation có ý nghĩa. Return type tương thích mà trả stale data, ném lỗi mới trong đường đi thường lệ hoặc bỏ qua audit vẫn có thể phá caller.
+
+Không phải subclass không được thêm validation. Nó có thể kiểm tra invariant riêng sau khi chấp nhận toàn bộ input mà base contract cho phép; vấn đề là siết precondition của contract chung. Exceptions trong PHP không checked ở signature, nên document domain error và contract tests càng quan trọng.
+
+Tách contract test cho behavior chung khỏi integration test provider cụ thể. Fake phải giữ semantics mà caller dựa vào; mock chỉ kiểm tra interaction không chứng minh adapter thay thế được. Bài này tập trung toàn bộ behavioral contract; bài Preconditions đi sâu vào implication/variance và các tình huống biên.

@@ -2,7 +2,7 @@
 title: SOLID - Interface Segregation (Small Cohesive Interfaces) từ cơ bản đến Architect + áp dụng Laravel
 excerpt: "Phân tích chuyên sâu ISP theo hướng small cohesive interfaces: cách thiết kế interface đúng, phân tách theo domain, áp dụng trong PHP/Laravel, anti-pattern và kiến trúc thực tế."
 date: 2025-10-15
-order: 16
+order: 22
 image: /prezet/img/ogimages/series-clean-code-principles-solid-isp-interfaces.webp
 ---
 
@@ -172,7 +172,7 @@ interface CommandService {}
 
 ## 11. Best Practices
 
-* Keep interface < 5 methods (rule of thumb)
+* Đánh giá cohesion theo capability; số method chỉ là tín hiệu để review, không phải ngưỡng cứng.
 * Name theo behavior
 * Không expose detail
 
@@ -239,3 +239,11 @@ ISP (small interfaces) giúp:
 👉 Junior: chia nhỏ
 👉 Senior: chia đúng
 👉 Architect: chia theo domain boundary
+
+## Không có giới hạn số method phổ quát
+
+“Dưới 5 method” chỉ có thể là prompt review, không phải rule. Hãy nhóm method theo một capability/protocol mà implementation có thể thực hiện cùng semantics. `Readable` và `Writable` tách hợp lý nếu consumer chỉ cần đọc; nếu invariant yêu cầu đọc-ghi nguyên tử như một unit, tách interface có thể làm mất capability cần thiết.
+
+Một interface không có method (marker) chỉ hữu ích khi framework/static tooling dùng marker đó như contract. Nếu runtime phải kiểm tra marker rồi cast sang concrete class, abstraction đang thất bại. Intersection/composition của interface giúp client yêu cầu nhiều capability mà không buộc mọi implementation hỗ trợ tất cả.
+
+Test implementations theo contract, nhất là semantics của pagination, nullability và exception. Interface nhỏ không bảo đảm thay thế được; LSP vẫn cần giữ behavior.

@@ -3,7 +3,7 @@ title: SOLID - Liskov Substitution (Preconditions & Postconditions Advanced) Dee
 excerpt: Hướng dẫn chuyên sâu về Liskov Substitution Principle (LSP), cách xử lý preconditions và postconditions đúng chuẩn
 tags: [SOLID, LSP, preconditions, postconditions, design-by-contract]
 date: 2025-10-15
-order: 18
+order: 20
 image: /prezet/img/ogimages/series-clean-code-principles-solid-lsp-preconditions.webp
 ---
 
@@ -229,7 +229,7 @@ Client assume guarantee → nếu mất guarantee → crash dây chuyền
 
 * Code review contract
 * Interface rõ ràng
-* Typed return (no null)
+* Typed return phản ánh đúng absence/error contract
 * Domain exception chuẩn hóa
 
 ###### Q4: LSP liên quan gì đến API design?
@@ -264,7 +264,7 @@ Có nếu contract không cho phép null
 
 #### 9. Advanced Tips (Staff level)
 
-###### Tip 1: Never return null
+###### Tip 1: Khai báo rõ khi nào kết quả có thể absence
 
 → dùng:
 
@@ -329,3 +329,11 @@ Nếu tuân thủ:
 👉 Rule cuối cùng:
 
 > Nếu thay implementation mà phải sửa client → bạn đã vi phạm LSP
+
+## Phân biệt precondition, validation và business rejection
+
+Precondition là điều kiện caller phải đáp ứng theo contract; subtype không được yêu cầu thêm điều kiện ẩn. Validation input ở boundary có thể từ chối dữ liệu malformed trước khi gọi domain method. Business operation hợp lệ nhưng không được phép ở trạng thái hiện tại (ví dụ account không đủ hạn mức) là domain result/rejection, không tự động là LSP violation.
+
+“Never return null” không phải luật phổ quát. Nếu base contract cho phép `?T`, subtype có thể bảo toàn semantics; nếu absence là kết quả thường lệ, explicit nullable/result type có thể rõ hơn exception. Trọng tâm là caller biết và xử lý đầy đủ các outcome được cam kết.
+
+PHP interface không thể khai báo toàn bộ postcondition. Ghi contract bằng docblock/domain docs, static analysis generics khi phù hợp và executable contract tests. Tránh dịch công thức variance thành “không validate trong subclass”; hãy xác định tập input được base cho phép và outcome phải được bảo toàn.

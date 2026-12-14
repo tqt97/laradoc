@@ -2,7 +2,7 @@
 title: SOLID - Dependency Injection (DI) từ cơ bản đến Architect + áp dụng Laravel
 excerpt: "Phân tích chuyên sâu Dependency Injection (DI): bản chất, các kiểu injection, container, lifecycle, anti-pattern, áp dụng thực chiến trong PHP/Laravel và kiến trúc lớn."
 date: 2025-10-13
-order: 14
+order: 24
 image: /prezet/img/ogimages/series-clean-code-principles-solid-dip-injection.webp
 ---
 
@@ -331,3 +331,11 @@ DI là nền tảng để:
 👉 Junior: biết dùng DI
 👉 Senior: hiểu lifecycle + container
 👉 Architect: thiết kế object graph + boundary
+
+## DI là wiring technique; container không tự làm code loosely coupled
+
+Constructor injection khiến dependency bắt buộc nhìn thấy và object có thể dựng trong test. Container tự resolve ở composition root; gọi `app()` bên trong use case là service-locator lookup, không phải constructor injection. Không cần container cho mọi object: value object và pure function thường tạo trực tiếp rõ ràng hơn.
+
+Chọn lifetime theo dữ liệu và process. Laravel singleton trong queue worker có thể tồn tại qua nhiều job; mutable request/tenant/user state không được giữ ở singleton. `scoped` semantics phụ thuộc framework lifecycle và worker integration, nên kiểm tra phiên bản/config. Database connection lifecycle do framework quản lý; không tự bind raw connection singleton theo ví dụ khái niệm nếu không hiểu reconnect/transaction behavior.
+
+Mock không phải mục tiêu tự thân của DI. Fake collaborator chỉ hữu ích nếu contract có semantics; integration test vẫn cần cho database, filesystem, broker và HTTP client. Constructor quá lớn là tín hiệu xem lại responsibility/cohesion, không nên gói dependency vào một `Context` tổng quát chỉ để giảm số tham số.

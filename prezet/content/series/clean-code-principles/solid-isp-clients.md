@@ -2,7 +2,7 @@
 title: SOLID - Interface Segregation Principle (ISP) từ góc nhìn Client + áp dụng PHP/Laravel chuyên sâu
 excerpt: "Phân tích chuyên sâu Interface Segregation Principle (ISP): thiết kế interface theo client, tránh fat interface, áp dụng thực chiến trong PHP/Laravel, kiến trúc hệ thống và anti-pattern."
 date: 2025-10-13
-order: 15
+order: 21
 image: /prezet/img/ogimages/series-clean-code-principles-solid-isp-clients.webp
 ---
 
@@ -14,7 +14,7 @@ ISP không chỉ là "chia nhỏ interface" — mà là **thiết kế interface
 
 ## 1. Bản chất của ISP (hiểu đúng từ gốc)
 
-#### 1.1 Interface là contract cho AI?
+#### 1.1 Interface là contract cho client.
 
 Sai.
 
@@ -232,3 +232,11 @@ ISP giúp:
 👉 Junior: chia interface
 👉 Senior: design theo client
 👉 Architect: kiểm soát boundary system
+
+## Interface thuộc về nhu cầu của consumer
+
+ISP nhìn từ client: một client không nên bị buộc phụ thuộc method nó không dùng. Tách interface theo role/capability giúp consumer chỉ thấy thao tác cần thiết; nhưng không tạo interface riêng cho từng class/client nếu chúng cùng một contract ổn định. Granularity nên theo nhóm client và lý do thay đổi.
+
+Trong PHP, một interface 2 method có thể vẫn fat nếu method buộc consumer hiểu lifecycle khác nhau; interface 8 method vẫn cohesive nếu tất cả cùng một protocol. Dùng compiler/static analysis và contract tests để xem thay đổi signature ảnh hưởng consumer nào. Đừng mock method không dùng bằng `throw new LogicException()`; đó là dấu hiệu contract không phù hợp.
+
+Bài này tập trung quyền sở hữu interface và tác động lên consumer. Bài ISP Interfaces tập trung cohesion/capability và nguy cơ over-splitting; đọc cùng nhau để tránh kết luận “càng nhỏ càng tốt”.

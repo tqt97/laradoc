@@ -3,7 +3,7 @@ title: SOLID - Open/Closed Principle - Nguyên Lý Open/Closed (OCP) Nâng Cao �
 excerpt: "Tìm hiểu chuyên sâu Open/Closed Principle (OCP): cách thiết kế hệ thống mở rộng không sửa code, plugin architecture, strategy pattern, anti-pattern, câu hỏi phỏng vấn senior/staff."
 tags: [SOLID, LSP, liskov-substitution, contracts, invariants, design-by-contract]
 date: 2025-10-20
-order: 20
+order: 18
 image: /prezet/img/ogimages/series-clean-code-principles-solid-ocp-extension.webp
 ---
 
@@ -225,7 +225,7 @@ Làm sao enforce OCP trong team?
 
 * Code review
 * Architecture guideline
-* Ban switch-case trong domain core
+* Dùng conditional nếu đó là biểu đạt rõ cho policy hữu hạn; chỉ tạo extension point khi có trục biến đổi thực tế.
 
 #### Q4
 
@@ -285,3 +285,11 @@ OCP ở level cao không còn là pattern nhỏ nữa mà là:
 => Bạn đang **vi phạm OCP**
 
 > “Good systems don’t resist change. They absorb it.”
+
+## Plugin architecture mở rộng cả attack surface và compatibility contract
+
+Plugin được load động cần allowlist/signature/trust policy, version compatibility, permission scope, resource limits và cách cô lập lỗi. Không `include` file hoặc instantiate class từ input/database mà không có kiểm soát. Extension point phải định nghĩa lifecycle, ordering, duplicate registration, failure policy và cách migrate payload/config.
+
+Feature flag không tương đương plugin: flag điều khiển rollout của code đã deploy; plugin cho phép thêm implementation/behavior qua contract. Cả hai cần owner, observability và cleanup. Hệ thống plugin bền vững thường phải hỗ trợ backward compatibility và deprecation; chi phí này chỉ hợp lý khi extension là yêu cầu sản phẩm.
+
+OCP không yêu cầu không sửa core: thay đổi contract hoặc invariant mới có thể bắt buộc migration. Thiết kế phải có versioning/contract tests cho extension cũ và một đường tắt hợp lý để gỡ plugin lỗi.

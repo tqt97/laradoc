@@ -3,7 +3,7 @@ title: SOLID - Single Responsibility Principle - SRP Nâng Cao – Single Respon
 excerpt: "Hướng dẫn chuyên sâu SRP (Single Responsibility Principle): cách xác định responsibility đúng, tránh over-engineering, áp dụng trong kiến trúc Laravel, câu hỏi phỏng vấn kèm đáp án."
 tags: [SOLID, SRP, single-responsibility, architecture]
 date: 2025-10-20
-order: 21
+order: 15
 image: /prezet/img/ogimages/series-clean-code-principles-solid-srp-class.webp
 ---
 
@@ -236,7 +236,7 @@ Có → dẫn tới fragmentation
 
 > “Class này thay đổi vì lý do gì?”
 
-#### 2. Nếu >1 lý do → tách
+#### 2. Nếu nhiều actor/policy độc lập buộc class đổi → xem xét tách; không đếm cơ học số lý do
 
 #### 3. Nhóm theo domain, không theo technical
 
@@ -264,3 +264,11 @@ SRP không phải là “chia nhỏ code”
 * Foundation của clean architecture
 
 > “If a class changes for more than one reason, it's doing too much.”
+
+## Xác định responsibility bằng owner và change scenario
+
+“Reason to change” không nên được đếm theo mọi loại file chạm tới class. Một class có thể phối hợp validation, persistence call và event dispatch trong một use case mà vẫn có cohesion nếu cùng phục vụ một policy/use case; ngược lại class 40 dòng có thể gom hai actor khác nhau. Hỏi ai yêu cầu thay đổi, quyết định nào đổi, và phần nào phải giữ invariant.
+
+Phân tách controller, service, repository theo technical layer không tự động đạt SRP. `OrderService` có thể hợp lý nếu điều phối use case; `DiscountCalculator`, `OrderWriter`, `EmailSender` riêng chỉ nên tồn tại khi chúng có contract/owner hoặc biến động riêng. Microservice không phải “SRP cấp hệ thống” mặc định; nó thêm network, deployment và data ownership costs.
+
+Dùng lịch sử PR, dependency graph và test setup làm evidence. Nếu các phần luôn sửa cùng nhau, việc tách có thể tăng coordination thay vì giảm nó.

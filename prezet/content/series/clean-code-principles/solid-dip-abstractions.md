@@ -3,7 +3,7 @@ title: SOLID - Dependency Inversion Principle (DIP) từ cơ bản đến Archit
 excerpt: "Phân tích chuyên sâu Dependency Inversion Principle (DIP): bản chất, kiến trúc, cách áp dụng đúng trong PHP/Laravel, anti-pattern, trade-off và case study production."
 tags: [solid-dip-abstractions]
 date: 2025-10-13
-order: 13
+order: 23
 image: /prezet/img/ogimages/series-clean-code-principles-solid-dip-abstractions.webp
 ---
 
@@ -268,3 +268,11 @@ DIP là nền tảng của architecture hiện đại.
 
 👉 Senior biết dùng
 👉 Architect biết dùng đúng chỗ
+
+## Abstraction thuộc về policy sử dụng nó
+
+DIP không yêu cầu mọi concrete class có interface. Port nên biểu đạt điều mà high-level policy cần, không mirror SDK/vendor API. Ví dụ `PaymentAuthorizer::authorize(Money, OrderId)` hữu ích hơn interface bao toàn bộ method của Stripe nếu use case chỉ cần authorize. Adapter dịch semantics/exception và giữ detail ngoài domain.
+
+Dependency direction là source-code/design dependency, không phải thứ tự runtime call. Use case có thể gọi adapter qua interface trong runtime; source code adapter vẫn phụ thuộc contract do inner policy sở hữu. Nếu abstraction chỉ có một implementation, vẫn có thể cần khi boundary external/volatile; nếu không có biến động hay isolation need, concrete dependency có thể đơn giản hơn.
+
+Kiểm tra DIP bằng change scenario: thay vendor có làm policy đổi không, implementation có thể thay mà giữ behavior contract không, và interface có mang type/exception của framework ra ngoài không? Container binding chỉ wiring; nó không chứng minh inversion đúng.
