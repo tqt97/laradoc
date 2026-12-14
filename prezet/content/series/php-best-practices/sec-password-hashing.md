@@ -183,3 +183,47 @@ Nếu sai → toàn bộ user bị compromise
 * password_verify
 * Argon2id
 * Rehash khi cần
+
+## Chọn thuật toán và cost theo threat model
+
+`PASSWORD_DEFAULT` là lựa chọn tương thích để PHP có thể đổi thuật toán mặc định theo thời gian; `PASSWORD_ARGON2ID` là lựa chọn tường minh khi runtime được build với hỗ trợ Argon2. Không giả định mọi môi trường production đều có cùng thuật toán hoặc extension. Kiểm tra khả năng runtime lúc deploy và lưu hash theo định dạng tự mô tả mà `password_verify()` hiểu được.
+
+Cost không nên chép từ blog. Benchmark trên loại máy production dưới tải login dự kiến, chọn memory/time cost tạo độ trễ chấp nhận được nhưng vẫn giới hạn được CPU và RAM khi attacker gửi nhiều yêu cầu. Argon2id tiêu thụ bộ nhớ cho mỗi phép hash; cấu hình quá cao có thể biến endpoint login thành vector DoS. Rate limit, giới hạn concurrency và giám sát latency là một phần của thiết kế.
+
+```php
+$options = [
+    'memory_cost' => 19 * 1024, // ví dụ cần benchmark trên runtime mục tiêu
+    'time_cost' => 2,
+    'threads' => 1,
+];
+
+$hash = password_hash($password, PASSWORD_ARGON2ID, $options);
+if ($hash === false) {
+    throw new RuntimeException('Password hashing failed');
+}
+```
+
+Các con số trên chỉ minh họa cấu hình truyền vào API, không phải profile production được khuyến nghị. Khi dùng `PASSWORD_DEFAULT`, có thể truyền options phù hợp thuật toán hiện hành nhưng cần đánh giá lại khi PHP đổi mặc định.
+
+## Quy trình verify và nâng cấp hash
+
+Xác thực bằng `password_verify()`; không tự tách salt/cost từ chuỗi hash và không so sánh bằng `==`. Sau lần đăng nhập hợp lệ, kiểm tra `password_needs_rehash()` với policy hiện tại rồi ghi hash mới. Bản cập nhật cần có semantics cạnh tranh: chỉ thay hash cũ nếu credential chưa bị đổi đồng thời (optimistic condition trên giá trị hash cũ), tránh ghi đè thao tác đổi mật khẩu mới hơn.
+
+```php
+if (!password_verify($submittedPassword, $storedHash)) {
+    return false;
+}
+
+if (password_needs_rehash($storedHash, PASSWORD_ARGON2ID, $options)) {
+    $newHash = password_hash($submittedPassword, PASSWORD_ARGON2ID, $options);
+    // UPDATE users SET password_hash = :new WHERE id = :id AND password_hash = :old
+}
+```
+
+## Bcrypt và giới hạn đầu vào
+
+Bcrypt chỉ xét tối đa 72 byte đầu vào. Byte không phải ký tự: chuỗi Unicode có thể chiếm nhiều byte. Không cắt mật khẩu âm thầm vì hai mật khẩu khác nhau có thể trở thành cùng prefix. Nếu cần tương thích bcrypt, đặt giới hạn byte rõ ràng khi đăng ký và migration; đừng tự pre-hash tùy tiện nếu chưa thiết kế encoding/domain separation và migration an toàn.
+
+## Phần còn lại của hệ thống xác thực
+
+Password hashing không chống credential stuffing, phishing, session theft hay abuse endpoint. Cần rate limiting theo nhiều tín hiệu, thông báo lỗi không tiết lộ tài khoản tồn tại, MFA cho rủi ro cao, reset token ngẫu nhiên một lần có expiry, thu hồi session sau đổi mật khẩu và không log password/token. `session_regenerate_id(true)` chỉ phù hợp trong flow session PHP được thiết kế đúng; regenerate không tự sửa toàn bộ race condition giữa các request đang chạy.

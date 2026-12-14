@@ -201,12 +201,49 @@ Raw query vẫn nguy hiểm
 
 ## Kết luận
 
-👉 Prepared statement là cách duy nhất để chống SQL Injection đúng chuẩn
+👉 Parameter binding là biện pháp cốt lõi để value không bị hiểu thành SQL syntax
 
-👉 Nếu không dùng → hệ thống có thể bị hack ngay lập tức
+Identifier và từ khóa động cần whitelist; authorization và giới hạn truy vấn phải được xử lý riêng
 
 👉 Luôn:
 
 * Prepare
 * Bind
 * Whitelist
+
+## Ranh giới bảo vệ của bind parameter
+
+Parameter đại diện cho **value**, không đại diện cho cú pháp SQL. Không thể bind tên bảng, tên cột, từ khóa `ASC/DESC` hay một danh sách placeholder bất kỳ bằng một parameter. Những phần cấu trúc đến từ input phải được ánh xạ qua whitelist do ứng dụng kiểm soát:
+
+```php
+$sortColumns = [
+    'created' => 'created_at',
+    'email' => 'email',
+];
+$sortColumn = $sortColumns[$requestedSort] ?? 'created_at';
+$direction = $requestedDirection === 'asc' ? 'ASC' : 'DESC';
+
+$sql = "SELECT id, email FROM users ORDER BY {$sortColumn} {$direction}";
+```
+
+Whitelist phải map key bên ngoài sang identifier nội bộ; đừng chỉ kiểm tra chuỗi có trong một danh sách rồi quên kiểm soát direction. Với `IN (...)`, tạo một placeholder cho từng giá trị hoặc dùng API query builder phù hợp.
+
+## PDO: cấu hình, type và khả năng tương thích
+
+Bật exception mode để lỗi SQL không bị bỏ qua như kết quả rỗng; chỉ chọn emulated hay native prepares sau khi kiểm tra driver, tính năng SQL và behavior cần thiết. `PDO::ATTR_EMULATE_PREPARES => false` là lựa chọn hữu ích với nhiều cấu hình MySQL nhưng không phải định luật an toàn cho mọi driver. Native prepare không thay thế bind đúng cách; emulation cũng không tự động đồng nghĩa injection khi dùng API đúng. Kiểm thử trên chính database/driver production.
+
+```php
+$pdo = new PDO($dsn, $user, $password, [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    // Quyết định ATTR_EMULATE_PREPARES theo driver và integration tests.
+]);
+```
+
+Bind type khi semantics quan trọng, nhất là integer `LIMIT`, boolean và giá trị null. Tránh đưa raw exception/query có dữ liệu nhạy cảm vào response hoặc log không kiểm soát.
+
+## Parameterization không giải quyết mọi rủi ro truy vấn
+
+Prepared statement chặn việc value bị diễn giải thành SQL syntax, nhưng không đảm bảo authorization, tenant isolation, chống mass assignment, an toàn logic nghiệp vụ hay giới hạn tài nguyên. Một câu query đã parameterize vẫn có thể trả dữ liệu tenant khác nếu thiếu predicate quyền truy cập. Parameter cũng không làm `LIKE` literal: `%` và `_` vẫn là wildcard theo ngữ nghĩa LIKE; escape wildcard nếu nghiệp vụ yêu cầu tìm kiếm chính xác.
+
+`PDO::prepare()` không biến mọi query thành prepared statement nếu caller vẫn nối input vào chuỗi SQL trước đó. Quy tắc review là xác định từng đoạn SQL: value phải bind; identifier/keyword phải chọn từ mapping tĩnh; quyền truy cập phải được kiểm tra riêng.

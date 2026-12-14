@@ -234,3 +234,33 @@ Nếu làm sai → mất server
 * Random filename
 * Store private
 * Serve qua controller
+
+## Thiết kế pipeline upload an toàn
+
+Xem upload là một pipeline có trạng thái: nhận tạm → kiểm tra giới hạn → xác thực nội dung → quét/biến đổi → lưu vùng quarantine/private → publish metadata. Không công khai file trước khi bước xử lý hoàn tất. `$_FILES['size']` và MIME do client gửi không phải nguồn tin cậy; kiểm tra `UPLOAD_ERR_*`, kích thước thật của temporary file và giới hạn ở reverse proxy, PHP (`upload_max_filesize`, `post_max_size`) lẫn application.
+
+```php
+if (!isset($_FILES['document']) || !is_array($_FILES['document'])) {
+    throw new UploadException('Missing upload');
+}
+$file = $_FILES['document'];
+if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+    throw new UploadException('Invalid upload state');
+}
+$actualSize = filesize($file['tmp_name']);
+if ($actualSize === false || $actualSize > 5 * 1024 * 1024) {
+    throw new UploadException('File exceeds limit');
+}
+```
+
+MIME từ `finfo` là tín hiệu, không phải bằng chứng nội dung vô hại. Với ảnh, decode bằng thư viện phù hợp rồi re-encode sang định dạng cho phép; đặt giới hạn dimension/pixel để chống decompression bomb. Với PDF/Office, cân nhắc malware scanning, CDR hoặc chính sách tải xuống attachment tùy threat model. Giới hạn thời gian xử lý và concurrency để tránh DoS.
+
+## Đường dẫn và phục vụ file
+
+Tạo tên lưu trữ bằng CSPRNG, extension do server suy ra từ loại đã chấp nhận, và lưu bằng API move an toàn vào thư mục do ứng dụng cấu hình. Đừng ghép tên client vào filesystem path. Phân quyền truy cập trước khi trả file; dùng `Content-Disposition: attachment` khi phù hợp, `X-Content-Type-Options: nosniff`, MIME server xác định và domain riêng không gửi cookie ứng dụng cho nội dung không tin cậy. Signed URL phải ngắn hạn và giới hạn đúng object.
+
+Lưu ngoài web root giảm rủi ro nhưng không đủ nếu một web server khác hoặc storage bucket public vẫn phục vụ trực tiếp. Quy tắc web server `deny all` trong ví dụ cũ còn tùy cấu hình location và không thay cho kiểm thử thực tế. Hãy xác minh file không thể thực thi, đoán URL, vượt tenant/authorization hoặc bị overwrite.
+
+## Trạng thái, retry và xóa
+
+Upload thường bất đồng bộ. Gắn trạng thái `pending_scan`, `ready`, `rejected`; chỉ cấp quyền download ở `ready`. Dùng idempotency key hoặc checksum có policy phù hợp để retry không tạo bản ghi/file mồ côi. Khi DB commit thất bại sau khi file đã lưu, có cơ chế cleanup/reconciliation. Log metadata cần thiết (actor, object id, kết quả scan, kích thước) nhưng không log nội dung file hoặc signed URL dài hạn.
