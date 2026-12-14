@@ -1,11 +1,11 @@
 ---
-title: Repository Pattern vs Service Layer trong Laravel – Dùng đúng hay over-engineering?
-excerpt: Phân biệt Repository Pattern và Service Layer trong Laravel, khi nào nên dùng, khi nào không và các anti-pattern thường gặp trong thực tế.
-date: 2026-04-19
+title: "Repository, Use Case và Service trong Laravel: Chọn đúng abstraction"
+excerpt: "Phân biệt data access với application orchestration; chọn Eloquent, query object, repository hoặc action theo nhu cầu và chi phí thực."
+date: 2026-03-09
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-repository-pattern-service-layer.webp
 tags: [laravel, repository pattern, service layer, architecture]
-order: 4
+order: 12
 ---
 
 Sau khi hiểu Service Container, nhiều developer bắt đầu:
@@ -50,11 +50,9 @@ class UserRepository implements UserRepositoryInterface
 }
 ```
 
-## Service Layer là gì?
+## Application service / use case là gì?
 
-Service Layer là nơi chứa:
-
-> Business Logic của hệ thống
+Application service/use case điều phối một hành động; domain object giữ invariant. Không gom mọi nghiệp vụ vào một class `Service` chung.
 
 Ví dụ:
 
@@ -73,12 +71,12 @@ class UserService
 
 Đây là nơi orchestration logic.
 
-## So sánh Repository vs Service
+## Repository không đồng nghĩa một lớp bọc mỗi Eloquent model
 
 | Tiêu chí     | Repository  | Service        |
 | ------------ | ----------- | -------------- |
 | Mục đích     | Data access | Business logic |
-| Làm việc với | Database    | Domain         |
+| Làm việc với | Query/data source | Application flow/domain |
 | Nên chứa gì  | Query       | Logic          |
 
 Rule đơn giản:
@@ -143,23 +141,53 @@ Làm code khó đọc hơn.
 
 ## Real Case Production
 
-**Case: Đăng ký user**
+**Case: Đặt hàng**
 
 ```php
-class UserService
+class PlaceOrder
 {
-    public function register($data)
+    public function handle(PlaceOrderData $data): Order
     {
-        DB::transaction(function () use ($data) {
-            $user = User::create($data);
-
-            Mail::to($user)->send(new WelcomeMail());
+        $order = DB::transaction(function () use ($data) {
+            $order = Order::createFrom($data);
+            // Lưu order lines và kiểm tra invariant trong cùng transaction.
+            return $order;
         });
+
+        // Email/network không rollback cùng DB; dispatch sau commit.
+        SendOrderConfirmation::dispatch($order->id)->afterCommit();
+
+        return $order;
     }
 }
 ```
 
-Đây là service đúng nghĩa.
+Đây là một use case có orchestration và transaction boundary. Với nhu cầu publish event bền vững qua crash, dùng outbox thay vì giả định `afterCommit()` tạo distributed transaction.
+
+## Khi Repository có giá trị
+
+* Có query/aggregate data access phức tạp cần tên theo ngôn ngữ domain.
+* Một port cần tách chính sách domain khỏi persistence adapter.
+* Nhiều adapter thực sự cần thay thế hoặc được dùng tại boundary riêng.
+
+Không tạo interface chỉ để mock Eloquent trong mọi unit test. Integration test trên DB thường phát hiện tốt hơn vấn đề query, cast, transaction và constraint.
+
+## Action, service hay model method?
+
+Chọn tên theo use case và cohesion, không theo số method mỗi class. Một action class có thể làm entry point gọn cho một command/use case; application service có thể nhóm các thao tác liên quan. Invariant gắn chặt với entity/value object có thể nằm ở domain model; orchestration nhiều dependency không nên bị nhét vào Eloquent model chỉ vì convenience.
+
+## Transaction không thuộc Repository một cách máy móc
+
+Transaction thường do use case điều khiển vì nó xác định thao tác nào phải cùng thành công/thất bại. Nếu repository tự commit từng lời gọi, nhiều repository không thể phối hợp atomic. Tách external side effect khỏi transaction; dùng after-commit hoặc outbox tùy độ tin cậy cần thiết.
+
+## Bài tập ôn tập
+
+Với use case chuyển tiền giữa hai ví, chỉ ra invariant, transaction boundary, nơi khóa row và nơi phát thông báo. Vẽ dependency graph cho phương án Eloquent trực tiếp và phương án repository; tính chi phí mỗi lớp và giải thích lựa chọn.
+
+## Tài liệu tham khảo
+
+* [Service Container – Laravel 13](https://laravel.com/docs/13.x/container)
+* [Database Transactions – Laravel 13](https://laravel.com/docs/13.x/database#database-transactions)
 
 ## Best Practice (Senior Level)
 
@@ -183,23 +211,23 @@ Senior:
 
 ### 1. Repository Pattern dùng để làm gì?
 
-Tách logic truy vấn dữ liệu khỏi business logic
+Repository hữu ích khi domain cần collection/persistence contract độc lập hoặc che query phức tạp có consumer thực; nó không tự tách transaction/domain logic. Với Eloquent CRUD, query object/action thường ít ceremony hơn một repository CRUD một-một.
 
 ### 2. Service Layer khác gì Repository?
 
-Service xử lý business logic, Repository xử lý data
+Use case/application service điều phối actor, transaction, domain rule và port; repository là một adapter/port persistence khi abstraction có giá trị. Đừng để service chỉ forward 1 dòng hoặc repository bắt đầu sở hữu workflow.
 
 ### 3. Có nên dùng Repository cho mọi model không?
 
-Không, chỉ dùng khi cần abstraction hoặc query phức tạp
+Không theo mặc định. Cần bằng chứng như nhiều storage adapter, query có semantics domain, hoặc test seam không thể đạt gọn qua Eloquent; tính cả mapping và bảo trì interface.
 
 ### 4. Khi nào nên dùng Service Layer?
 
-Khi có nhiều bước xử lý hoặc business logic phức tạp
+Khi workflow có invariant, phối hợp nhiều dependency/transaction hoặc cần entrypoint dùng chung từ HTTP, queue và CLI. Nếu chỉ định dạng response, giữ trong adapter.
 
 ### 5. Laravel có cần Repository không?
 
-Không bắt buộc, vì Eloquent đã rất mạnh
+Không bắt buộc. Eloquent query/model trực tiếp hoàn toàn hợp lý cho CRUD; thêm abstraction chỉ khi nó biểu đạt boundary, không vì Laravel được cho là phải có repository.
 
 ## Kết luận
 

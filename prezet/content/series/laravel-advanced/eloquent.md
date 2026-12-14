@@ -1,11 +1,11 @@
 ---
-title: Eloquent Performance Deep Dive – N+1, Memory, Query Optimization
+title: "Eloquent Performance Deep Dive – N+1, Memory, Query Optimization"
 excerpt: "Phân tích sâu hiệu năng Eloquent trong Laravel: N+1, eager loading, memory usage, chunk, cursor và các trade-off trong production."
-date: 2026-04-19
+date: 2026-11-16
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-eloquent.webp
 tags: [laravel, eloquent, performance, optimization, database]
-order: 2
+order: 5
 ---
 
 Trong production, 80% vấn đề performance đến từ:
@@ -701,3 +701,37 @@ Hiểu đúng giúp bạn:
 * Tăng performance
 * Giảm chi phí
 * Scale hệ thống
+
+## 18. Relationship loading và serialization
+
+Chọn eager load theo contract response, không bật toàn bộ relation mặc định. `withCount`, `withExists`, aggregate subquery thường rẻ hơn hydrating toàn bộ child khi chỉ cần số liệu. Chú ý accessor/resource có thể truy cập relation ẩn và tạo N+1; bật lazy-loading prevention trong local/test để phát hiện. Chỉ chọn cột relation nếu giữ khóa liên kết (`id`, foreign key) cần cho Eloquent match. Với polymorphic relation, giới hạn loại bằng `morphWith`/`loadMorph` khi phù hợp; index cặp `*_type, *_id`.
+
+## 19. Batch, cursor và consistency
+
+`chunk()` offset có thể bỏ sót/trùng bản ghi khi tập dữ liệu thay đổi trong lúc chạy; dùng `chunkById()` cho xử lý tăng dần theo khóa. `lazyById()` tạo lazy collection theo batch. `cursor()` giữ ít model trong bộ nhớ nhưng driver PDO có thể buffer kết quả và không phù hợp eager load; benchmark với DB driver/dataset thật. Với export rất lớn, stream response có thể giữ connection lâu và cần backpressure.
+
+```php
+User::query()->where('active', true)->chunkById(500, function ($users) {
+    foreach ($users as $user) {
+        // xử lý idempotent hoặc ghi checkpoint
+    }
+});
+```
+
+Tác vụ batch cần checkpoint/resume, giới hạn retry và chiến lược bản ghi lỗi; transaction một triệu dòng thường gây lock dài. Laravel 13 khôi phục eager-loaded relations của Eloquent model collections khi serialize/restore trong queued jobs. Model queue thường được tải lại từ DB; constraint relation đã dùng trước dispatch không nhất thiết được giữ nguyên. Truyền ID/DTO thay vì graph lớn, rồi truy vấn lại với tenant/authorization và constraint tường minh.
+
+## 20. Atomic write và model events
+
+`updateOrCreate` không phải khóa chống race; unique index là nguồn bảo vệ. `upsert` là lệnh DB atomic nhưng SQL và semantics khác engine. Bulk `update`, `delete` và query builder không hydrate từng model, vì vậy không phát đầy đủ model events như thao tác instance. Nếu nghiệp vụ phụ thuộc observer, chọn rõ đường ghi hoặc phát domain event/outbox tường minh. Mass assignment `$fillable` bảo vệ assignment boundary, không thay validation/authorization.
+
+## 21. Đo đúng
+
+Tách query count, execution time, hydration CPU, memory và serialization. `DB::listen` hữu ích local nhưng đừng log bindings/PII ở production. Ghi query fingerprint và tổng thời gian; lấy `EXPLAIN` ở database. So sánh cùng dataset, warm/cold cache và concurrency; các benchmark minh họa trong bài không phải số liệu cam kết. Bài tập: endpoint top customers—so sánh `withCount`, aggregate query và precomputed projection, ghi điều kiện chọn giải pháp.
+
+## 22. Eloquent 13: eager loading, model attributes và booting
+
+Laravel hỗ trợ `chaperone()` cho một số polymorphic parent/child loading pattern để hydrate parent lên children, giảm N+1 ngược khi duyệt relation. Có automatic relationship eager loading opt-in, nhưng đây không thay query contract: SQL thực tế có thể khó dự đoán hơn, nên đo và test query count trước khi bật rộng. `preventLazyLoading()` trong local/test giúp bắt relation bị truy cập ngầm; strict mode còn có thể phát hiện mass assignment silent discard và missing attributes.
+
+Laravel 13 bổ sung model attribute cho một số khai báo như hidden/visible; dùng allowlist serialization/Resource để bảo vệ response boundary, không dựa vào việc model tình cờ có `$hidden`. Upgrade guide cũng không cho tạo lại cùng model trong lúc model đang boot; tránh instantiation lồng trong `boot`/trait boot method, chuyển logic sang nơi phù hợp hơn.
+
+Tài liệu: [Eloquent Relationships](https://laravel.com/docs/13.x/eloquent-relationships), [Eloquent Serialization](https://laravel.com/docs/13.x/eloquent-serialization), [Upgrade Guide](https://laravel.com/docs/13.x/upgrade).

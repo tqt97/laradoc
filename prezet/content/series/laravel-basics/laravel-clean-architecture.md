@@ -1,21 +1,21 @@
 ---
-title: Clean Architecture trong Laravel – Tổ chức code cho hệ thống lớn
-excerpt: Tìm hiểu Clean Architecture trong Laravel, cách tổ chức layer, dependency rule và áp dụng vào hệ thống thực tế.
-date: 2026-04-19
+title: "Clean Architecture trong Laravel: Ranh giới phụ thuộc và trade-off"
+excerpt: "Tổ chức use case, domain và adapter trong Laravel mà không biến mọi CRUD thành nhiều lớp; xem dependency rule, transaction boundary và chi phí abstraction."
+date: 2026-05-12
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-clean-architecture.webp
 tags: [laravel, clean architecture, system design, architecture]
-order: 14
+order: 24
 ---
 
-Khi project Laravel lớn dần, bạn sẽ gặp vấn đề:
+Khi business rule thay đổi thường xuyên hoặc nhiều adapter cần phối hợp, ranh giới kiến trúc có thể giúp kiểm soát coupling. Dự án lớn không tự động cần Clean Architecture:
 
 * Controller quá to
 * Model chứa quá nhiều logic
 * Code khó test
 * Khó scale team
 
-Đây là lúc bạn cần **Clean Architecture**.
+Hãy bắt đầu từ thay đổi gây đau hiện tại; đừng thêm layer chỉ để trông “enterprise”.
 
 ## Clean Architecture là gì?
 
@@ -29,17 +29,16 @@ Mục tiêu:
 
 ## Các layer cơ bản
 
-### Controller (Interface Layer)
+### Controller / HTTP adapter (Interface Layer)
 
-* Nhận request
-* Trả response
+* Chuyển HTTP input sang input của use case và map kết quả thành response
 
-Không chứa business logic
+Không nên sở hữu domain invariant; phần điều phối nhỏ theo request có thể ở controller nếu chưa cần tách use case.
 
-### Service (Application Layer)
+### Use case (Application Layer)
 
-* Xử lý business logic
-* Orchestrate flow
+* Điều phối một hành động của hệ thống
+* Quản lý transaction và gọi các port cần thiết
 
 ### Domain (Core)
 
@@ -53,13 +52,15 @@ Quan trọng nhất
 * Database
 * External API
 
-## Flow chuẩn
+## Dependency rule và flow
 
 ```txt
-Controller → Service → Domain → Repository → DB
+HTTP adapter → Use case → Domain rule
+                         ↓ port
+                 Infrastructure adapter → DB / API
 ```
 
-Dependency chỉ đi một chiều.
+Mũi tên compile-time hướng vào chính sách ổn định hơn. Port có thể là interface mà application/domain sở hữu; adapter Eloquent phụ thuộc vào port. Đây là một cách tổ chức, không phải sơ đồ bắt buộc cho mọi Laravel app.
 
 ## Dependency Rule (cốt lõi)
 
@@ -74,13 +75,15 @@ Dependency chỉ đi một chiều.
 * Controller gọi Service
 * Service gọi Domain
 
-## So sánh với MVC truyền thống
+## MVC và Clean Architecture giải quyết việc khác nhau
 
-| MVC              | Clean Architecture |
-| ---------------- | ------------------ |
-| Model chứa logic | Tách Domain riêng  |
-| Controller lớn   | Controller mỏng    |
-| Khó test         | Dễ test            |
+| MVC | Clean Architecture |
+| --- | --- |
+| Tổ chức presentation thành Model/View/Controller | Quản lý dependency direction và policy boundary |
+| Có thể dùng Eloquent Model | Có thể dùng Eloquent làm adapter ngoài |
+| Không quy định toàn bộ domain layering | Thêm lớp/port để cô lập domain khi có lý do |
+
+Hai cách tổ chức có thể cùng tồn tại. Model giàu domain behavior không tự động là “fat model” xấu; câu hỏi là invariant thuộc về đâu và dependency có hướng phù hợp không.
 
 ## Ví dụ thực tế
 
@@ -102,19 +105,21 @@ class UserController
 ```php
 class UserController
 {
-    public function register(UserService $service)
+    public function register(StoreUserRequest $request, RegisterUser $useCase)
     {
-        $service->register(...);
+        $user = $useCase->handle($request->validated());
+
+        return response()->json(['id' => $user->id], 201);
     }
 }
 ```
 
 ```php
-class UserService
+class RegisterUser
 {
-    public function register($data)
+    public function handle(array $input): User
     {
-        // logic
+        // Orchestrate domain rule and persistence port.
     }
 }
 ```
@@ -124,11 +129,37 @@ class UserService
 ### Case: Order System
 
 * Controller: nhận request
-* Service: xử lý order
-* Domain: validate business rule
-* Repository: lưu DB
+* Controller/Form Request: parse input, authenticate và authorize request.
+* Use case `PlaceOrder`: xác minh quy tắc đặt hàng, phối hợp tồn kho/giá và điều khiển transaction.
+* Domain object: giữ invariant như số lượng dương và chuyển trạng thái hợp lệ.
+* Adapter Eloquent/payment: thực thi port lưu trữ hoặc gọi dịch vụ ngoài.
 
 Tách rõ ràng → dễ scale
+
+## Ranh giới transaction và side effect
+
+Transaction thường thuộc use case vì nó bao trùm nhiều thao tác lưu trữ cần commit/rollback cùng nhau. Không gửi email hay gọi payment provider bên trong transaction như thể chúng rollback cùng database. Commit trước rồi dispatch job/event; nếu cần đảm bảo DB write và event publish không bị mất khe hở, dùng transactional outbox.
+
+## Cách chọn mức kiến trúc
+
+1. Bắt đầu với route/controller, Form Request, Eloquent và một action/use case khi luồng có nhiều bước.
+2. Tạo port khi cần cô lập domain khỏi adapter, thay adapter thực sự, hoặc kiểm thử một ranh giới có giá trị.
+3. Giữ query đơn giản gần Eloquent; repository không nên chỉ đổi tên `Model::find()`.
+4. Tách module theo business capability và quyền sở hữu dữ liệu trước khi tách service deploy độc lập.
+5. Ghi chi phí mới: số abstraction, boilerplate, transaction xuyên module, debugging và onboarding.
+
+## Kiểm thử theo layer
+
+Test domain invariant bằng unit test nếu không cần framework. Test use case với adapter giả cho decision path quan trọng; thêm integration test với DB thật cho transaction, constraint và query behavior. Feature test xác minh HTTP boundary, validation và authorization. Không mock mọi lớp rồi chỉ kiểm tra các method đã được gọi.
+
+## Bài tập ôn tập
+
+Thiết kế use case hoàn tiền đơn hàng. Liệt kê invariant, transaction boundary, call ra provider, hành vi khi provider timeout nhưng thực tế đã nhận yêu cầu, và phương án retry/idempotency. Sau đó vẽ dependency graph và nêu lớp nào có thể bỏ nếu chỉ còn một CRUD đơn giản.
+
+## Tài liệu tham khảo
+
+* [Service Container – Laravel 13](https://laravel.com/docs/13.x/container)
+* [Database Transactions – Laravel 13](https://laravel.com/docs/13.x/database#database-transactions)
 
 ## Anti-pattern
 
@@ -171,35 +202,35 @@ Senior:
 <details open>
 <summary>1. Clean Architecture là gì?</summary>
 
-Là cách tổ chức code theo layer để tách biệt trách nhiệm
+Là cách đặt business policy ở trong và adapter/framework/database ở ngoài, với dependency source hướng vào. Mục tiêu là bảo vệ rule khỏi thay đổi hạ tầng; chi phí interface/mapping/test doubles chỉ đáng trả khi có boundary thực sự cần bảo vệ.
 
 </details>
 
 <details open>
 <summary>2. Dependency rule là gì?</summary>
 
-Layer ngoài phụ thuộc layer trong, không ngược lại
+Source code của inner policy không import concrete outer adapter. Runtime vẫn có thể inject adapter vào inner port qua composition root; dependency inversion không yêu cầu mọi class phải có interface.
 
 </details>
 
 <details open>
 <summary>3. Tại sao không nên dùng fat controller?</summary>
 
-Khó maintain, khó test
+Fat controller trộn HTTP parsing, authorization, transaction và domain rule khiến side effect khó thấy. Chuyển orchestration có invariant ra use case; giữ controller mỏng nhưng đừng tạo layer chỉ để đổi tên method.
 
 </details>
 
 <details open>
 <summary>4. Clean Architecture khác MVC thế nào?</summary>
 
-Tách domain và business logic rõ ràng hơn
+MVC tổ chức UI/request/model; Clean Architecture kiểm soát dependency và test boundary. Có thể dùng cả hai: controller/view ở outer layer, Eloquent adapter phía ngoài, use case/domain ở trong khi domain complexity biện minh.
 
 </details>
 
 <details open>
 <summary>5. Khi nào không nên dùng Clean Architecture?</summary>
 
-Khi project nhỏ, đơn giản
+Khi CRUD ổn định, một persistence adapter và rule đơn giản; layer thêm làm navigation/mapping khó hơn giá trị đổi adapter/testability. Bắt đầu đơn giản và thêm boundary khi pain đo được.
 
 </details>
 

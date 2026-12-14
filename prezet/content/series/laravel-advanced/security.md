@@ -1,9 +1,9 @@
 ---
-title: Security Deep Dive
+title: "Security Deep Dive"
 excerpt: "Hướng dẫn bảo mật Laravel ở cấp độ Staff/Architect: phân tích attack vector thực tế (CSRF, XSS, SQLi, SSRF, RCE), authentication/authorization nâng cao, token security, encryption, secure upload, và chiến lược defense-in-depth trong production."
 category: Laravel
-date: 2026-03-08
-order: 16
+date: 2026-11-04
+order: 14
 image: /prezet/img/ogimages/series-laravel-advanced-security.webp
 ---
 
@@ -264,7 +264,7 @@ CSRF (Cross-Site Request Forgery) là tấn công khi attacker khiến user đã
 
 * Laravel sinh CSRF token cho mỗi session
 * Token được gửi qua form / header
-* Middleware VerifyCsrfToken kiểm tra token
+* Middleware CSRF của framework kiểm tra token cho request browser có cookie session; tên class mặc định thay đổi ở Laravel 13.
 
 **Follow-up deep:**
 
@@ -352,8 +352,8 @@ $request->session()->regenerate();
 
 **Trả lời:**
 
-* JWT: internal API, microservice, stateless
-* OAuth2: third-party authorization, delegated access
+* OAuth2: delegated authorization/client access theo grant phù hợp
+* JWT: một định dạng token có thể được dùng trong OAuth2 hoặc hệ thống khác
 
 **Follow-up deep:**
 
@@ -386,7 +386,7 @@ Server bị ép gửi request đến internal system.
 **Follow-up:**
 
 * Chặn SSRF như thế nào?
-→ whitelist domain + block private IP range
+→ allowlist nếu có thể; nếu không, kiểm tra DNS/IP, redirect, protocol và egress policy.
 
 </details>
 
@@ -480,3 +480,27 @@ Gửi lại request cũ để duplicate action
 * Phải build nhiều layer defense
 
 Security không phải feature → là nền tảng
+
+## XVII. Laravel 13 và threat model
+
+Laravel 13 yêu cầu PHP 8.3 trở lên. Middleware CSRF mặc định được đặt tên `PreventRequestForgery`; kiểm tra middleware thực tế trong skeleton/upgrade path thay vì copy lớp `VerifyCsrfToken` từ bài cũ. CSRF bảo vệ browser gửi credential tự động bằng cookie; API bearer-token không tự miễn rủi ro nếu token bị đánh cắp/XSS. Laravel 13 bổ sung kiểm tra `Sec-Fetch-Site` trong bảo vệ request; đây là defense-in-depth, không thay CSRF token/origin policy.
+
+## XVIII. SSRF và URL fetcher
+
+Nếu tính năng fetch URL do user nhập, ưu tiên allowlist hostname/scheme. Nếu phải cho phép rộng: resolve DNS rồi chặn IPv4/IPv6 private, loopback, link-local, multicast và metadata ranges; kiểm tra lại sau redirect và mỗi lần resolve để giảm DNS rebinding. Chuẩn hóa IP/hostname, chặn userinfo/port bất thường, giới hạn redirect, response bytes, thời gian, protocol; egress firewall là lớp mạnh. Chặn chuỗi `localhost` hay một IP không đủ.
+
+## XIX. Upload và browser security
+
+Validation `mimes` dựa trên nội dung/MIME detection nhưng không chứng minh file an toàn. Giới hạn kích thước, kiểm tra loại thực, giải mã/re-encode ảnh, randomize tên, lưu private/outside webroot, antivirus/sandbox theo threat model và phát file qua authorized download. Không render SVG/HTML upload cùng origin tin cậy. CSP giảm impact XSS nhưng không thay output encoding; cookie browser dùng `Secure`, `HttpOnly`, `SameSite` phù hợp auth flow.
+
+## XX. Authorization là kiểm tra trên từng object
+
+Policy/Gate phải chạy cho từng resource, kể cả nested route/bulk action. Scope tenant trong query giảm nguy cơ IDOR; global scope tiện nhưng raw query, background job hoặc `withoutGlobalScopes()` có thể vượt qua. Xác thực actor/job context, tenant ownership và quyền trên trạng thái hiện tại. Deny-by-default, test hai tenant chéo nhau và kiểm tra cache key có tenant dimension.
+
+## XXI. Mật khẩu, secrets và crypto
+
+Dùng Laravel Hash cho password, Encrypter cho dữ liệu cần khôi phục; mã hóa không thay quyền truy cập. APP_KEY compromise ảnh hưởng encrypted payload/cookie; quy trình rotation phải tính dữ liệu cũ và worker. Không log access token, session, password reset URL hay payment data. Secrets manager, least privilege, rotation và audit truy cập là vòng đời; `.env` chỉ là phương tiện cấu hình deploy.
+
+## XXII. Security review checklist có thể tái lập
+
+Với mỗi endpoint ghi actor, object, tenant, input, side effect, rate limit và data classification. Kiểm thử CSRF/authz, mass assignment, SQL raw bindings, replay/duplicate webhook signature (raw body + timestamp + constant-time compare), upload, SSRF redirects/DNS, response error leakage và log redaction. Thực hiện dependency advisories/patching trong CI. Các câu hỏi phỏng vấn phía trên cần cập nhật: OAuth không đối lập JWT; JWT có thể revoke qua state/rotation policy; tenant global scope không thay authorization.

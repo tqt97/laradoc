@@ -1,11 +1,11 @@
 ---
-title: Queue & Job trong Laravel – Xử lý bất đồng bộ để scale hệ thống
-excerpt: Tìm hiểu Queue và Job trong Laravel, cách hoạt động, khi nào dùng và cách triển khai trong production để tăng khả năng chịu tải.
-date: 2026-04-19
+title: "Laravel Queue: Retry, Idempotency, Timeout và After-Commit"
+excerpt: "Hiểu queue lifecycle, duplicate delivery, retry/backoff, timeout, failed jobs và cách bảo vệ side effect khi database commit hoặc worker lỗi."
+date: 2026-05-29
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-queue-job.webp
 tags: [laravel, queue, job, async, scaling]
-order: 7
+order: 16
 ---
 
 Trong nhiều ứng dụng thực tế, bạn sẽ gặp các tác vụ như:
@@ -36,10 +36,10 @@ Job là một đơn vị công việc được đưa vào queue.
 Ví dụ:
 
 ```php
-SendWelcomeEmail::dispatch($user);
+SendWelcomeEmail::dispatch($user->id);
 ```
 
-Job sẽ được xử lý ở background.
+Khi connection là `sync`, job vẫn chạy ngay trong request; chỉ async connection cùng worker mới xử lý nền.
 
 ## Flow hoạt động
 
@@ -56,7 +56,18 @@ Laravel hỗ trợ:
 * redis
 * sqs
 
-Production nên dùng **Redis** hoặc **SQS**
+Chọn driver theo durability, throughput, ordering, visibility timeout, operational skill và cloud dependency. `sync` chạy trong request; database có thể đủ ở tải vừa/đơn giản; Redis/SQS có trade-off vận hành riêng. Không có driver tốt nhất cho mọi app.
+
+Laravel 13 cho phép định tuyến mặc định theo job class bằng `Queue::route()` tại service provider. Điều này gom connection/queue policy khỏi từng dispatch call, nhưng job có thể override route rõ ràng; kiểm tra queue naming và worker subscriptions để job không bị đưa vào queue không có worker.
+
+```php
+use Illuminate\Support\Facades\Queue;
+
+Queue::route([
+    ProcessPodcast::class => ['redis', 'podcasts'],
+    SendInvoice::class => 'mail', // queue name trên default connection
+]);
+```
 
 ## Tạo Job
 
@@ -67,23 +78,35 @@ php artisan make:job SendWelcomeEmail
 ```php
 class SendWelcomeEmail implements ShouldQueue
 {
-    public function handle()
+    public function __construct(public int $userId) {}
+
+    public int $tries = 5;
+    public int $timeout = 20;
+
+    public function backoff(): array
     {
-        // gửi email
+        return [10, 30, 60];
+    }
+
+    public function handle(WelcomeMailer $mailer): void
+    {
+        $mailer->sendForUserId($this->userId);
     }
 }
 ```
 
+Ví dụ cần khai báo payload property/constructor thật. Với dữ liệu nhạy cảm hoặc object thay đổi liên tục, truyền identifier và nạp lại trạng thái trong `handle`; job chỉ là thông điệp sẽ được serialize, không phải request scope.
+
 ## Dispatch Job
 
 ```php
-SendWelcomeEmail::dispatch($user);
+SendWelcomeEmail::dispatch($user->id);
 ```
 
 Hoặc delay:
 
 ```php
-SendWelcomeEmail::dispatch($user)->delay(now()->addMinutes(5));
+SendWelcomeEmail::dispatch($user->id)->delay(now()->addMinutes(5));
 ```
 
 ## Queue Worker
@@ -110,6 +133,20 @@ Laravel hỗ trợ:
 php artisan queue:failed
 ```
 
+Retry đồng nghĩa `handle()` có thể chạy nhiều lần: worker có thể chết sau khi external provider xử lý nhưng trước khi queue xác nhận job hoàn tất. Tạo idempotency key cho từng tác vụ/đối tượng và lưu trạng thái hoặc unique constraint ở DB. `ShouldBeUnique` chỉ giảm dispatch job trùng trong điều kiện lock của cache; nó không làm side effect idempotent.
+
+Đặt timeout của job thấp hơn `retry_after`/visibility timeout để cùng job không bị worker khác lấy lại khi tiến trình cũ vẫn đang chạy. Timeout HTTP/database phải được cấu hình riêng; signal timeout không hủy chắc chắn mọi I/O đang block.
+
+## Dispatch và transaction
+
+Job được dispatch trước commit có thể chạy trước khi record tồn tại, hoặc vẫn chạy dù transaction rollback. Dùng `->afterCommit()` hoặc cấu hình queue `after_commit` cho job cần dữ liệu đã commit. Nếu yêu cầu không được mất job sau DB commit, after-commit đơn thuần chưa loại bỏ khe hở giữa commit và push broker; cân nhắc transactional outbox.
+
+## Worker lifecycle, failure và operations
+
+`queue:work` là process dài hạn: deploy phải restart worker; memory/static state cần được kiểm soát. Theo dõi queue depth/lag, runtime, retries, failure rate và oldest job age. Phân biệt lỗi transient để retry với lỗi validation/permanent; tránh retry storm bằng exponential backoff + jitter/rate limit, và có quy trình inspect/replay/dead-letter.
+
+Concurrency tăng throughput nhưng cũng tăng áp lực lên DB/provider. Đặt worker count theo bottleneck, queue priority và rate limits; scale không thay backpressure.
+
 ## Real Case Production
 
 ### Case 1: Gửi email
@@ -131,9 +168,7 @@ Nên dùng queue
 
 ### Case 3: Payment
 
-* Gọi API chậm
-
-Không block request
+* Không đẩy thanh toán sang nền chỉ để làm response nhanh nếu caller cần kết quả authorization ngay. Hoặc dùng bounded synchronous call, hoặc chấp nhận state machine bất đồng bộ (`pending → authorized/failed`) kèm callback/reconciliation.
 
 ## Queue nâng cao
 
@@ -145,6 +180,8 @@ Bus::chain([
     new Job2,
 ])->dispatch();
 ```
+
+Các job sau chỉ chạy khi job trước hoàn tất thành công; nếu cần parallel work và tổng kết, cân nhắc batch. Chaining không tự tạo transaction xuyên các job.
 
 ### Job Batching
 
@@ -166,6 +203,15 @@ Monitor queue realtime
 **Không handle retry**: Mất dữ liệu
 
 **Logic quá nặng trong job**: Khó maintain
+
+## Bài tập ôn tập
+
+Mô phỏng job tính phí: provider nhận request nhưng worker timeout trước khi lưu kết quả. Thiết kế idempotency key, trạng thái retryable/permanent, reconciliation và alert. Sau đó giải thích hành vi khi transaction chứa order bị rollback.
+
+## Tài liệu tham khảo
+
+* [Queues – Laravel 13](https://laravel.com/docs/13.x/queues)
+* [Events và after-commit – Laravel 13](https://laravel.com/docs/13.x/events)
 
 ## Performance Tips
 
@@ -195,28 +241,28 @@ Cơ chế xử lý bất đồng bộ giúp giảm thời gian response
 <details open>
 <summary>2. Khi nào nên dùng queue?</summary>
 
-Khi task nặng hoặc không cần xử lý ngay
+Khi caller chấp nhận eventual result và lợi ích của latency isolation/retry outweigh queue lag và failure handling. Không queue bước cần response đồng bộ; cân nhắc timeout caller, downstream capacity và idempotency.
 
 </details>
 
 <details open>
 <summary>3. Job là gì?</summary>
 
-Là một task được đưa vào queue để xử lý
+Là message/đơn vị công việc được serialize và xử lý bởi worker; payload cần nhỏ, tương thích qua deploy, retry-safe và không chứa secret hay state lớn/stale.
 
 </details>
 
 <details open>
 <summary>4. Redis dùng trong queue như thế nào?</summary>
 
-Là driver giúp lưu queue và xử lý nhanh hơn database
+Redis là backend queue có throughput/latency phù hợp nhiều workload và hỗ trợ Horizon; database queue dễ vận hành ở quy mô nhỏ nhưng có contention/cleanup. Chọn theo delivery semantics, visibility/operations và capacity, không dựa vào “nhanh hơn” chung chung.
 
 </details>
 
 <details open>
 <summary>5. Làm sao xử lý job thất bại?</summary>
 
-Dùng retry, failed jobs và logging
+Phân loại transient/permanent errors, đặt attempts/backoff/timeout, failed-job alert và runbook. Retry phải idempotent; reconcile trạng thái với provider nếu timeout xảy ra sau external side effect.
 
 </details>
 

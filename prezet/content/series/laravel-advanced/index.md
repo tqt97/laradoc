@@ -1,7 +1,7 @@
 ---
-title: Các Khái Niệm Nâng Cao Trong Laravel
-excerpt: Tổng hợp đầy đủ các khái niệm nâng cao trong Laravel mà một lập trình viên cấp Senior và Architect cần nắm vững, bao gồm kiến trúc hệ thống, tối ưu hiệu năng, thiết kế API, bảo mật và khả năng mở rộng.
-date: 2026-04-19
+title: "Các Khái Niệm Nâng Cao Trong Laravel"
+excerpt: "Tổng hợp đầy đủ các khái niệm nâng cao trong Laravel mà một lập trình viên cấp Senior và Architect cần nắm vững, bao gồm kiến trúc hệ thống, tối ưu hiệu năng, thiết kế API, bảo mật và khả năng mở rộng."
+date: 2026-07-24
 category: Advanced
 image: /prezet/img/ogimages/series-laravel-advanced-index.webp
 tags: [laravel, redis, websocket, microservices, architecture]
@@ -9,6 +9,42 @@ order: 1
 ---
 
 > Laravel không chỉ là framework để xây CRUD. Ở quy mô lớn, nó là nền tảng để xây dựng hệ thống có khả năng mở rộng, dễ bảo trì và tối ưu hiệu năng.
+
+Series này hướng tới Laravel 13 (PHP 8.3+). Các ví dụ về cache, transaction, queue và concurrency phải được xác minh trên database/driver/runtime đang dùng; Laravel không làm mất các giới hạn của hệ thống phân tán. Bắt đầu với [release notes Laravel 13](https://laravel.com/docs/13.x/releases).
+
+## Lộ trình đọc và bài viết
+
+### Nền tảng kiến trúc và container
+
+* [Kiến trúc ứng dụng và design patterns](architecture-and-design.md)
+* [Dependency Injection và Service Container](dependency-injection-service-container.md)
+* [Modular monolith](modular.md)
+* [Multi-tenancy và cô lập dữ liệu](multi-tenancy.md)
+
+### Data, hiệu năng và concurrency
+
+* [Eloquent performance](eloquent.md)
+* [Database, query plan, transaction và deadlock](database.md)
+* [Caching và Redis](caching.md)
+* [Laravel Octane và worker dài hạn](octane-long-lived-workers.md)
+
+### Luồng bất đồng bộ và tích hợp
+
+* [Queue internals và idempotency](queue.md)
+* [Event-driven architecture và outbox](event-driven.md)
+* [CQRS và Event Sourcing](cqrs.md)
+* [Redis và WebSocket broadcasting](redis-websocket.md)
+* [Microservices và distributed failure](microservices.md)
+
+### Giao diện, an toàn và production
+
+* [Thiết kế API](api-design.md)
+* [Security deep dive](security.md)
+* [Observability](observability.md)
+* [Case study đặt hàng và thanh toán](system-design.md)
+* [Testing hệ thống Laravel](testing-strategy.md)
+* [Deployment và vận hành production](deployment-operations.md)
+* [Các khả năng mới trong Laravel 13](laravel-13-capabilities.md)
 
 ## I. Kiến trúc & Thiết kế hệ thống
 

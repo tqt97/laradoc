@@ -1,11 +1,11 @@
 ---
-title: CQRS & Event Sourcing – Khi nào nên dùng và khi nào KHÔNG
+title: "CQRS & Event Sourcing – Khi nào nên dùng và khi nào KHÔNG"
 excerpt: "Phân tích sâu CQRS và Event Sourcing trong bối cảnh Laravel: read/write separation, event store, trade-off, khi nào nên và không nên dùng."
-date: 2026-04-19
+date: 2026-06-29
 category: Advanced Laravel
 image: /prezet/img/ogimages/series-laravel-advanced-cqrs.webp
 tags: [laravel, cqrs, event-sourcing, architecture, system-design]
-order: 11
+order: 10
 ---
 
 Đây là 2 khái niệm:
@@ -245,3 +245,27 @@ Bài tiếp theo:
 
 * Microservices
 * Event-Driven Architecture
+
+## 16. CQRS từng mức
+
+CQRS chỉ yêu cầu command thay đổi state và query đọc state có model/đường xử lý riêng; không bắt buộc event store, message broker hay database thứ hai. Có thể bắt đầu trong một Laravel app: use case command kiểm tra rule và ghi Eloquent; query service dùng SQL projection tối ưu cho màn hình. Tách database/read replica chỉ khi workload và consistency cho phép. Replica lag nghĩa là người dùng có thể vừa ghi nhưng chưa thấy dữ liệu khi đọc replica.
+
+## 17. Event sourcing không phải audit log thông thường
+
+Event store là nguồn sự thật append-only với optimistic concurrency/expected version, stream identity, schema evolution và quy tắc quyết định event hợp lệ. Snapshot chỉ tối ưu replay, không thay lịch sử. “Time travel” đòi hỏi semantics lịch sử và projection tương ứng; sửa/xóa PII có thể xung đột retention, quyền riêng tư và quy định. Audit log thường chỉ ghi ai làm gì/when và không nhất thiết đủ để tái tạo aggregate.
+
+## 18. Projection, replay và cutover
+
+Projector cần idempotency theo event ID hoặc checkpoint, xử lý event theo version, và hỗ trợ rebuild vào bảng mới rồi cutover. Replay phải cô lập side effect: không charge lại, gửi email lại hoặc gửi integration event như lần đầu. Khi projection lag, UI nên hiển thị trạng thái pending hoặc đọc model nhất quán cho luồng cần xác nhận. Theo dõi lag/checkpoint và cách xử lý poison event.
+
+Laravel cung cấp event, queue, transaction và DB primitives, không phải event store framework hoàn chỉnh. Nếu domain cần event sourcing, đánh giá thư viện chuyên biệt và vận hành trước khi tự viết. Thử nghiệm quyết định: CQRS đơn giản hóa query nào, projection lag tối đa chấp nhận bao lâu, và cần tái dựng state từ event thật hay chỉ cần audit?
+
+## 19. CQRS trong Laravel: wiring không tạo consistency
+
+Tổ chức command/query handler theo feature mà không cần mediator framework bắt buộc. Command trả về ID/Result, query trả DTO/read projection; tránh trả Eloquent model giàu mutable state qua boundary. Nếu command ghi primary nhưng query đọc replica/projection, quyết định rõ read-your-writes: trả snapshot command, pin user sang primary một khoảng, hoặc UI hiển thị “đang đồng bộ”. Không quảng cáo query path strong-consistent nếu thực tế dùng replica.
+
+## 20. Đo nhu cầu trước khi tách
+
+CQRS đáng cân nhắc khi read model có hình dạng hoàn toàn khác write aggregate, query/reporting gây tải lên write path, hoặc domain command phức tạp cần kiểm soát. Bắt đầu bằng read query object/materialized view trong cùng DB; đo query latency và write contention. Nếu không có nhu cầu độc lập scale/consistency/audit, hai model gây duplication không cần thiết.
+
+Thử thiết kế migration cũ → CQRS theo bước: giữ endpoint, thêm projection cạnh bên, dual-read compare, shadow traffic, chuyển reader, rồi bỏ code cũ. Event sourcing chỉ thêm nếu lịch sử state/event là yêu cầu cốt lõi và tổ chức có thể vận hành replay/schema evolution.

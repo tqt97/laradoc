@@ -1,11 +1,11 @@
 ---
-title: Testing trong Laravel – Unit, Feature và chiến lược test production
-excerpt: Tìm hiểu testing trong Laravel từ cơ bản đến nâng cao, unit test, feature test, mock, fake và cách xây dựng chiến lược test hiệu quả.
-date: 2026-04-19
+title: "Kiểm thử Laravel: Ranh giới, dữ liệu và tình huống lỗi"
+excerpt: "Chọn unit, feature và integration test theo ranh giới cần bảo vệ; kiểm tra cả kết quả, side effect, lỗi và giới hạn của fake/mock."
+date: 2026-02-27
 category: Laravel
 image: /prezet/img/ogimages/series-laravel-basics-laravel-testing.webp
 tags: [laravel, testing, unit test, feature test, tdd]
-order: 12
+order: 20
 ---
 
 Rất nhiều developer:
@@ -15,7 +15,7 @@ Rất nhiều developer:
 
 Nhưng trong production:
 
-> Không có test = hệ thống không an toàn
+Test không đảm bảo hệ thống không có lỗi; test đúng ranh giới giúp phát hiện hồi quy và làm thay đổi an toàn hơn.
 
 ## Testing là gì?
 
@@ -31,16 +31,16 @@ Mục tiêu:
 
 ### Unit Test
 
-> Test một class/function riêng lẻ
+> Test một unit logic trong isolation tương đối; thường không khởi động framework hay external service.
 
 ```php
 public function test_add()
 {
-    $this->assertEquals(2, 1 + 1);
+    $this->assertSame(2, 1 + 1);
 }
 ```
 
-Nhanh, không phụ thuộc DB
+Thường nhanh; nếu test chạm database/external boundary thì cần gọi đúng loại test và cấu hình tương ứng.
 
 ### Feature Test
 
@@ -61,15 +61,25 @@ Ví dụ: controller + service + DB
 
 ## Database Testing
 
+Trait `RefreshDatabase` tổ chức trạng thái database cho test theo cấu hình và driver; nó không thay thế kiểm thử trên database tương thích production khi phụ thuộc locking, isolation, JSON, full-text hoặc DDL.
+
 Laravel hỗ trợ:
 
 ```php
 use RefreshDatabase;
 ```
 
-Reset DB mỗi test
+Tùy cấu hình/driver, Laravel dùng transaction hoặc migrate để cô lập trạng thái; external systems vẫn cần fake hoặc fixture riêng.
+
+```php
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class); // Pest; PHPUnit dùng trait trong class test
+```
 
 ## Mock & Fake
+
+Mock chủ yếu xác minh tương tác với collaborator; fake thay thế một integration (ví dụ mail hoặc queue) và thường cho phép assertion về những gì đã ghi nhận. Dùng chúng khi boundary đó quan trọng, nhưng đừng mock từng method nội bộ: test sẽ khóa chặt implementation và khó refactor.
 
 ### Mock
 
@@ -100,6 +110,22 @@ $this->post('/login', [
 
 Test API / form
 
+```php
+Mail::fake();
+
+$response = $this->postJson('/api/register', [
+    'name' => 'Lan',
+    'email' => 'lan@example.test',
+    'password' => 'correct-horse-battery',
+]);
+
+$response->assertCreated();
+$this->assertDatabaseHas('users', ['email' => 'lan@example.test']);
+Mail::assertQueued(WelcomeMail::class);
+```
+
+Điều chỉnh route, response và sent/queued assertion theo hợp đồng ứng dụng. Đừng chỉ assert status: kiểm tra trạng thái DB, quyền, response fields và side effect cần thiết.
+
 ## Real Case Production
 
 **Case: Register User**
@@ -120,6 +146,28 @@ Test bằng unit test
 * Feature test cho flow
 * Không cần test mọi thứ
 
+Chọn test theo rủi ro: unit cho quy tắc domain cô lập; feature cho contract HTTP, authorization và validation; integration cho database/queue/cache khi hành vi phụ thuộc driver. Contract test hữu ích ở ranh giới với provider hoặc consumer độc lập.
+
+## Kiểm thử failure boundary
+
+Với một luồng tạo đơn hàng, ngoài happy path, xác minh ít nhất:
+
+* Input không hợp lệ hoặc actor không được phép không tạo dữ liệu.
+* Lỗi khi ghi một phần không để dữ liệu nửa vời nếu thao tác thuộc cùng transaction.
+* Retry cùng idempotency key không tạo đơn hoặc side effect trùng.
+* Job gửi mail chỉ được dispatch sau commit nếu cần thấy dữ liệu đã commit.
+* Lỗi provider được chuyển thành kết quả/retry dự kiến, không bị nuốt.
+
+Tách assertion trạng thái cuối khỏi assertion tương tác. Một test “đã gọi method một lần” chưa chứng minh dữ liệu đúng; một status 200 cũng chưa chứng minh authorization hay side effect đúng.
+
+## Giữ test đáng tin cậy
+
+* Mỗi test tự tạo fixture tối thiểu và không phụ thuộc thứ tự chạy.
+* Dùng factory state có tên theo tình huống thay vì fixture toàn cục khó hiểu.
+* Tránh thời gian ngẫu nhiên, sleep và gọi network thật; dùng clock/transport giả ở boundary phù hợp.
+* Chạy test quan trọng trên database cùng họ với production; SQLite không mô phỏng đầy đủ hành vi MySQL/PostgreSQL.
+* Đưa test nhanh và test tích hợp chậm vào CI có mục tiêu rõ; coverage là tín hiệu, không phải tiêu chuẩn đúng sai.
+
 Focus vào:
 
 * Business logic
@@ -135,8 +183,16 @@ Focus vào:
 
 ## Performance Tips
 
-* Dùng SQLite in-memory
+* SQLite in-memory có thể tăng tốc test, nhưng không thay thế integration run trên cùng họ DB với production nếu dựa vào locking/isolation/JSON/full-text/DDL.
 * Tách test nhanh/chậm
+
+## TDD và chất lượng test
+
+TDD là vòng lặp thiết kế (`red → green → refactor`), không phải quy định mỗi dòng code phải có test trước. Viết test diễn đạt hành vi quan sát được, ưu tiên assertion kết quả và invariant hơn implementation detail. Tránh test private method hoặc mock call graph nội bộ.
+
+Khi test flaky, xác định nguồn nondeterminism: clock, random, order, shared DB, process concurrency hoặc network. Fake clock/HTTP/mail/queue ở integration boundary; không fake chính quy tắc cần xác minh.
+
+Coverage cho biết dòng/nhánh nào được chạy, không cho biết assertion có bắt đúng lỗi hay không. Bổ sung mutation thinking: thử bỏ authorization/condition hoặc đổi boundary rồi xem test có fail không.
 
 ## Mindset
 
@@ -187,12 +243,14 @@ Không, chỉ cần test phần quan trọng
 
 ## Kết luận
 
-Testing không phải optional.
-
-> Nó là bắt buộc nếu bạn muốn build hệ thống lớn.
+Test strategy phải tương xứng rủi ro và chi phí bảo trì; luồng tiền, quyền truy cập và dữ liệu quan trọng cần bằng chứng mạnh hơn một getter đơn giản.
 
 Test tốt giúp:
 
 * Tự tin deploy
 * Giảm bug
 * Dễ refactor
+
+## Tài liệu tham khảo
+
+* [Testing – Laravel 13](https://laravel.com/docs/13.x/testing)
