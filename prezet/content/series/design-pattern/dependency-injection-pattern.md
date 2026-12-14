@@ -7,7 +7,7 @@ order: 25
 image: /prezet/img/ogimages/series-design-pattern-dependency-injection-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Creational Pattern (Khởi tạo)**
+> DI là kỹ thuật wiring, không phải một trong 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -96,7 +96,7 @@ $this->app->bind(MailerInterface::class, MailgunMailer::class);
 
 ## 5. Khi nào nên dùng
 
-* Luôn luôn nên dùng khi bạn làm việc với các Service, Repositories, hoặc bất kỳ Class nào có logic nghiệp vụ.
+* Dùng khi dependency cần minh bạch, thay thế hoặc quản lý lifecycle; không cần tạo interface cho mọi class.
 * Khi bạn muốn viết code có khả năng Unit Test cao.
 
 ## 6. Ưu & Nhược điểm
@@ -121,3 +121,11 @@ $this->app->bind(MailerInterface::class, MailgunMailer::class);
 ## Kết luận
 
 Dependency Injection là "xương sống" của các ứng dụng Laravel chuyên nghiệp. Hiểu và vận dụng tốt DI sẽ giúp code của bạn linh hoạt, sạch sẽ và sẵn sàng cho việc mở rộng quy mô lớn.
+
+## Composition root và lifetime dependency
+
+DI là cách cung cấp dependency; container chỉ là một công cụ wiring. Constructor injection làm dependency bắt buộc hiện ra trong chữ ký, còn service locator ẩn nó. Composition root (thường là bootstrap/provider) là nơi chọn concrete implementation; domain/application code không nên tự đọc container toàn cục.
+
+Trong PHP worker sống lâu, phân biệt singleton, scoped và transient rất quan trọng. Singleton giữ state qua nhiều job có thể làm rò tenant/user/request data; transient tạo quá nhiều client/connection nếu không quản lý lifecycle. Bind interface vào implementation cũng không bảo đảm thay thế được: contract semantics và error behavior phải tương thích.
+
+Không cần interface cho mọi class. Inject concrete immutable collaborator khi abstraction chưa có lợi ích; tạo port tại boundary cần thay thế, fake hoặc cô lập framework. Test wiring/container riêng với unit test để lỗi cấu hình không bị phát hiện muộn ở production.

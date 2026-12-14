@@ -7,7 +7,7 @@ order: 33
 image: /prezet/img/ogimages/series-design-pattern-null-object-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Behavioral Pattern (Hành vi)**
+> Null Object là application/domain pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -136,3 +136,11 @@ Trong file `.env`, bạn có thể thiết lập:
 ## Kết luận
 
 Null Object Pattern là minh chứng cho câu nói "Đỉnh cao của sự phức tạp là sự đơn giản". Hãy dùng nó để giải phóng code của bạn khỏi những bóng ma `null`, giúp ứng dụng của bạn trở nên an toàn và thanh thoát hơn.
+
+## Null Object chỉ đúng khi “không làm gì” là một behavior hợp lệ
+
+Null logger thường hợp lý vì bỏ log không đổi kết quả nghiệp vụ. Null payment gateway thì nguy hiểm vì “không xử lý thanh toán” không tương đương thanh toán thành công. Null implementation không được biến lỗi cấu hình thành success giả hoặc xóa tín hiệu cần alert.
+
+Phân biệt absence, disabled, not applicable và failure. Có thể dùng explicit result/option type hoặc policy object khi caller cần biết trạng thái. Với PHP, interface contract nên nói rõ Null Object trả value nào, ghi metric nào và có side effect gì.
+
+Dùng Null Object để giảm nhánh chỉ khi fallback semantics an toàn và quan sát được. Test behavior nghiệp vụ cả với implementation thật lẫn null, đồng thời cảnh báo khi null implementation được bind ở production ngoài dự kiến.

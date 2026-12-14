@@ -1,5 +1,5 @@
 ---
-title: Factory Pattern là gì?
+title: Simple Factory – Tập trung hóa logic khởi tạo đối tượng
 excerpt: Tìm hiểu Factory Pattern từ lý thuyết chi tiết, bản chất vấn đề, cách hoạt động và ví dụ PHP dễ hiểu, áp dụng thực tế trong Laravel
 category: Design pattern
 date: 2026-03-10
@@ -7,13 +7,13 @@ order: 3
 image: /prezet/img/ogimages/series-design-pattern-factory-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Creational Pattern (Khởi tạo)**
+> “Factory” ở đây là Simple Factory theo cách gọi thông dụng; nó không phải một GoF pattern độc lập.
 
 * Tập trung vào cách tạo object
 * Giấu logic khởi tạo
 * Giúp code linh hoạt hơn
 
-## 1. Problem nó giải quyết (Cực kỳ quan trọng)
+## 1. Problem nó giải quyết
 
 Trong PHP, bạn thường viết:
 
@@ -225,3 +225,11 @@ Khó maintain
 * Viết code clean hơn
 
 Đây là nền tảng để hiểu DI Container
+
+## Phân biệt Simple Factory với các pattern GoF
+
+“Factory Pattern” thường là tên gọi chung cho việc tách object creation, không phải một GoF pattern duy nhất. Hàm `match`/registry tập trung khởi tạo thường được gọi Simple Factory. Factory Method dựa trên creator/subclass; Abstract Factory tạo một family sản phẩm tương thích. Dùng đúng tên giúp thảo luận chi phí và điểm mở rộng chính xác.
+
+Một factory tốt kiểm soát invariant khởi tạo, parse config và trả abstraction có contract. Không để factory nuốt lỗi cấu hình rồi tạo implementation mặc định sai; validate startup để lỗi wiring lộ sớm. Khi đầu vào chọn loại sản phẩm, map các key được phép sang factory đã đăng ký; không instantiate class name do request gửi lên.
+
+Nếu factory chỉ gọi `new ConcreteClass()` mà không ẩn biến động hay kiểm tra invariant, nó có thể chỉ thêm một lớp chuyển tiếp. Factory không tự implement DIP/OCP; caller vẫn coupling nếu nhận concrete type hoặc factory central phải sửa ở mọi lần thêm product.

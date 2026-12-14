@@ -7,7 +7,7 @@ order: 30
 image: /prezet/img/ogimages/series-design-pattern-data-mapper-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Structural / Enterprise Pattern**
+> Data Mapper là enterprise persistence pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -99,3 +99,11 @@ Mặc dù Laravel dùng Eloquent là mặc định, nhưng bạn vẫn có thể
 ## Kết luận
 
 Data Mapper là đỉnh cao của sự tách biệt phụ thuộc trong tầng dữ liệu. Nếu bạn đang build một hệ thống Core cho ngân hàng hoặc bảo hiểm, nơi logic cực kỳ khắt khe, hãy cân nhắc dùng Data Mapper để giữ cho code của bạn luôn sạch sẽ và dễ kiểm soát.
+
+## Mapping là boundary có thể mất thông tin
+
+Mapper không chỉ đổi tên cột thành property. Nó phải quyết định nullability, timezone, decimal precision, enum không nhận diện, optimistic version và quan hệ lazy/eager. Schema legacy có thể biểu diễn trạng thái không hợp lệ với domain; mapper cần từ chối, quarantine hoặc chuyển thành explicit legacy value thay vì âm thầm gán default.
+
+Giữ mapping một chiều rõ ràng: domain không phụ thuộc ORM/DB record; mapper chịu trách nhiệm chuyển đổi và persistence adapter chịu trách nhiệm query/transaction. Không đặt query tùy ý vào mapper nếu điều đó làm khó dự đoán số round-trip. Test round-trip chỉ phù hợp khi chuyển đổi phải bảo toàn mọi thông tin; một số projection có chủ ý lossy nên cần test invariant cụ thể.
+
+Data Mapper tăng boilerplate và có thể tạo nhiều object; giá trị nằm ở khả năng cô lập schema/domain và test nghiệp vụ không cần database. Nếu ứng dụng CRUD đơn giản và ORM model chính là application model, Active Record có thể là lựa chọn ít ma sát hơn.

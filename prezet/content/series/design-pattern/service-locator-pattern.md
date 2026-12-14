@@ -7,14 +7,11 @@ order: 29
 image: /prezet/img/ogimages/series-design-pattern-service-locator-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Creational / Architectural Pattern**
+> Service Locator là application wiring pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
-Trong một ứng dụng lớn, các Class cần rất nhiều dịch vụ để hoạt động: Mailer, Database, Cache, Logger...
-
-**Vấn đề:**
-Nếu bạn dùng Dependency Injection (DI) quá nhiều, Constructor của bạn có thể phình to lên đến 10-15 tham số. Việc khởi tạo các Class này một cách thủ công trở nên cực kỳ mệt mỏi.
+Khi constructor có quá nhiều dependency, đó thường là dấu hiệu object đang ôm nhiều trách nhiệm hoặc abstraction chưa đúng. Service Locator làm constructor ngắn bằng cách giấu việc resolve dependency ở bên trong method; số lượng dependency thật không biến mất.
 
 **Naive Solution:** Khởi tạo mọi thứ khi cần thiết (`new Mailer()`). Nhưng chúng ta đã biết đây là Hard-coded dependency và cực kỳ khó test.
 
@@ -63,10 +60,10 @@ class OrderService {
 
 ## 4. Liên hệ Laravel
 
-Laravel thực chất là một Service Locator "khổng lồ" nhưng được ẩn giấu dưới lớp vỏ DI:
+Laravel Service Container hỗ trợ nhiều cách resolve dependency. Constructor injection là DI; gọi `app()`/`resolve()` trong business code là locator-style lookup:
 
 **1. Hàm `app()` hoặc `resolve()`:**
-Đây chính là Service Locator Pattern thuần túy.
+Đây là service lookup tại call site; giới hạn cách dùng này ở composition/infrastructure boundary khi có thể.
 
 ```php
 $mailer = app('mailer');
@@ -74,7 +71,7 @@ $service = resolve(OrderService::class);
 ```
 
 **2. Facades:**
-Các Facade như `Log::info()` hay `Cache::get()` bản chất là dùng Service Locator để tìm đối tượng thực sự trong Container và gọi hàm.
+Laravel Facades proxy tới binding trong container và có thể tạo cảm giác locator-like; chúng là framework mechanism riêng, không đồng nghĩa mọi container usage là Service Locator.
 
 ## 5. So sánh: Service Locator vs Dependency Injection
 
@@ -106,4 +103,12 @@ Các Facade như `Log::info()` hay `Cache::get()` bản chất là dùng Service
 
 ## Kết luận
 
-Service Locator là một công cụ mạnh mẽ nhưng cần sử dụng cẩn thận. Hãy dùng DI cho các logic nghiệp vụ chính và chỉ dùng Service Locator (như hàm `app()` trong Laravel) ở các tầng hạ tầng (infrastructure) hoặc khi thực sự cần thiết.
+Dùng constructor injection cho dependency cố định. Giới hạn locator ở composition root hoặc plugin boundary có lựa chọn runtime thực sự; không dùng nó để che constructor dài.
+
+## Container toàn cục là hidden dependency
+
+Locator làm dependency xuất hiện tại call site `get(Service::class)` thay vì constructor, nên object có thể khởi tạo nhưng lỗi thiếu cấu hình chỉ lộ khi method chạy. Điều này làm static analysis, test setup và reasoning khó hơn. Laravel container dùng ở composition root khác với gọi `app()` rải rác trong domain/application code.
+
+Có trường hợp locator hữu ích cho plugin registry hoặc tập service được chọn động, nhưng hãy giới hạn API: key có type, unknown key fail-fast, lifecycle rõ, không cho caller tự lấy mọi service. Với tập collaborator cố định, constructor injection tốt hơn.
+
+Khi refactor locator, bắt đầu bằng liệt kê service được truy cập, chuyển thành constructor dependencies và kiểm tra circular dependency. Đừng nhầm giảm tham số constructor bằng cách giấu dependency với giảm coupling thực sự.

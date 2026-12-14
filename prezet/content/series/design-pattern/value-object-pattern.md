@@ -7,7 +7,7 @@ order: 24
 image: /prezet/img/ogimages/series-design-pattern-value-object-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Structural / Enterprise Pattern**
+> Value Object là khái niệm domain modeling/enterprise, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -100,7 +100,7 @@ Thay vì dùng `latitude` và `longitude` riêng lẻ, hãy dùng `Location` obj
 
 **Nhược điểm:**
 
-* **Tăng số lượng Object:** Có thể tạo ra nhiều đối tượng trong memory (PHP 8.2 readonly class giúp tối ưu việc này).
+* **Tăng số lượng Object:** Có thể tạo thêm object và mapping boilerplate; `readonly` hỗ trợ ràng buộc assignment nhưng không mặc nhiên tối ưu memory.
 
 ## 7. Câu hỏi phỏng vấn
 
@@ -111,3 +111,11 @@ Thay vì dùng `latitude` và `longitude` riêng lẻ, hãy dùng `Location` obj
 ## Kết luận
 
 Value Object Pattern là chìa khóa để viết code hướng đối tượng thực thụ. Hãy ngừng dùng các kiểu dữ liệu nguyên thủy (Primitive Obsession) và bắt đầu đóng gói chúng vào các Value Object để code của bạn an toàn và chuyên nghiệp hơn.
+
+## Giá trị tiền cần semantics tiền tệ, không chỉ `int + currency`
+
+Ví dụ hiện tại cấm số âm, nhưng domain có thể cần refund/credit; quyết định đó thuộc invariant nghiệp vụ. Currency cần chuẩn hóa mã, scale và rounding policy. Phần trăm không phải lúc nào cũng có thể nhân integer đơn giản; phép chia/thuế cần quy tắc rounding xác định. Không dùng float cho tiền.
+
+Equality nên so sánh canonical value; normalization (email lowercase, Unicode, phone) chỉ thực hiện theo semantics domain, không theo giả định chung. `readonly class` ngăn reassignment property nhưng không tự bảo đảm deep immutability hay tối ưu memory. Serialization/DB casts phải giữ invariant khi reconstruct, và versioning cần xét dữ liệu cũ.
+
+Tạo Value Object khi khái niệm có quy tắc và cần tránh primitive ambiguity. Không bọc mọi string/int vô nghĩa; class mới cần bảo vệ invariant, thêm behavior hoặc làm contract rõ hơn. Test boundary, equality/hash semantics, serialization round-trip và arithmetic overflow/rounding.

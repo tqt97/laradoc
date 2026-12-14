@@ -7,7 +7,7 @@ order: 11
 image: /prezet/img/ogimages/series-design-pattern-repository-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Enterprise Pattern (Mẫu ứng dụng doanh nghiệp)**
+> Repository là enterprise/application pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -112,3 +112,11 @@ Nhiều người cho rằng Eloquent bản thân nó đã là một dạng "Acti
 ## Kết luận
 
 Repository Pattern là một công cụ mạnh mẽ để làm sạch code, nhưng nó yêu cầu sự cân nhắc kỹ lưỡng. Đừng dùng nó chỉ vì "người ta nói thế". Hãy dùng nó khi bạn thực sự cảm thấy Controller của mình đang bị "vấy bẩn" bởi quá nhiều logic truy vấn Database.
+
+## Repository biểu diễn collection theo ngôn ngữ domain
+
+Repository có ích khi nó ẩn persistence model và cung cấp truy vấn theo use case/aggregate (`findOpenOrdersForCustomer`), không nhất thiết phải bọc từng method CRUD của ORM. Trả `IQueryable`/Eloquent Builder ra ngoài làm caller phụ thuộc query engine và phá abstraction. Ngược lại, một interface tổng quát kiểu `findBy(array $criteria)` có thể làm mất type safety và đẩy query semantics về caller.
+
+Xác định repository quản lý aggregate nào, identity semantics, pagination và transaction boundary. Repository không tự bảo đảm atomicity, locking hay cache consistency. Nếu chỉ cần đọc báo cáo phức tạp, read model/query service riêng đôi khi phù hợp hơn repository domain.
+
+Test contract với database thật hoặc integration environment cho query semantics, uniqueness và concurrency; mock repository có thể kiểm tra orchestration nhưng không chứng minh SQL đúng. Trong Laravel CRUD đơn giản, Eloquent trực tiếp là lựa chọn hợp lý khi coupling được chấp nhận.

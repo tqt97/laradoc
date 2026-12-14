@@ -7,7 +7,7 @@ order: 19
 image: /prezet/img/ogimages/series-design-pattern-dto-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Enterprise Pattern (Mẫu ứng dụng doanh nghiệp)**
+> DTO là application/data-transfer pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -118,3 +118,11 @@ Cộng đồng Laravel thường dùng các gói như `spatie/laravel-data`. Nó
 ## Kết luận
 
 DTO Pattern là bước chuyển mình từ "code chạy được" sang "code chuyên nghiệp". Nếu bạn muốn xây dựng những hệ thống Laravel bền vững và dễ bảo trì, hãy bắt đầu sử dụng DTO thay cho những mảng Associative rắc rối.
+
+## DTO là contract truyền tải, không phải domain object
+
+DTO nên có schema rõ, không tự gọi DB hay chứa rule nghiệp vụ nhiều side effect. Phân biệt input DTO, command, output DTO và persistence record: chúng có lifecycle, trust level và field exposure khác nhau. Hydrate request trực tiếp vào Eloquent model dễ tạo mass-assignment và over-posting; map allowlist field sang DTO/command rồi validate ở boundary.
+
+`readonly` bảo vệ property khỏi reassignment nhưng không làm object graph sâu bất biến nếu property chứa object mutable. DTO versioning cần cân nhắc API compatibility, default cho field mới, enum chưa biết và serialization format. Không serialize PHP object nội bộ làm public API hoặc queue contract nếu deployment cần rolling upgrade.
+
+DTO hữu ích khi boundary cần contract ổn định, typed input/output hoặc loại bỏ key-array mơ hồ. Với dữ liệu nội bộ nhỏ, array có shape được static analyzer kiểm tra có thể đủ; thêm class khi nó làm rõ ownership hoặc validation.

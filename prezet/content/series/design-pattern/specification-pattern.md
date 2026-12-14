@@ -7,7 +7,7 @@ order: 21
 image: /prezet/img/ogimages/series-design-pattern-specification-pattern.webp
 ---
 
-> Pattern thuộc nhóm **Behavioral Pattern (Hành vi)** hoặc **Domain Pattern**
+> Specification là domain/application pattern, không thuộc 23 GoF patterns.
 
 ## 1. Problem & Motivation
 
@@ -143,3 +143,11 @@ Ngoài ra, khi dùng **Laravel Policies**, bạn thực chất cũng đang áp d
 ## Kết luận
 
 Specification Pattern là cách tốt nhất để "vật chất hóa" các quy tắc nghiệp vụ trừu tượng. Hãy sử dụng nó để biến hệ thống của bạn trở nên minh bạch, dễ hiểu và "bất biến" trước những thay đổi quy tắc liên tục từ khách hàng.
+
+## Một quy tắc nghiệp vụ, nhiều execution target
+
+Specification có thể đánh giá object trong memory hoặc translate sang SQL, nhưng hai cách không tự tương đương. Null semantics, timezone, collation, case sensitivity, decimal rounding và phép so sánh collection có thể khác giữa PHP và database. Nếu cùng rule cần chạy cả hai nơi, định nghĩa subset biểu thức có thể translate, hoặc chỉ có một source of truth và kiểm chứng parity bằng test.
+
+Specification nên biểu diễn predicate ổn định và có tên domain; không biến mọi `if` thành class. Composite `AND/OR/NOT` hữu ích khi người dùng/feature thực sự cần lắp ghép rule. Với query lớn, translate sang SQL để filter trước khi hydrate; tránh load toàn bộ dataset rồi evaluate.
+
+Test từng atomic rule, composition precedence, null/edge cases và đối chiếu in-memory với SQL trên các fixture giống nhau. Định nghĩa rõ specification có thể truy vấn, giải thích “vì sao không đạt”, hay chỉ boolean.
