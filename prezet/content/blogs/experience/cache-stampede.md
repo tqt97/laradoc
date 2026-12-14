@@ -7,31 +7,28 @@ image: /prezet/img/ogimages/blogs-experience-cache-stampede.webp
 tags: [cache, performance, database, redis, architecture]
 ---
 
-## 1. Bài toán
+## Xác định loại miss trước khi chọn giải pháp
 
-Hệ thống có một bài viết "Top hot" được cache 1 tiếng. Đúng giây thứ 3600, 10.000 user truy cập cùng lúc. Cache hết hạn, 10.000 request đó đồng loạt quét vào Database -> Server Database "đột tử".
+Stampede xảy ra khi nhiều request cùng cần tái tạo key hết hạn/mất và cùng chạy tác vụ đắt. Jitter làm lệch thời điểm hết hạn của nhiều key; nó không ngăn stampede của một hot key. Single-flight/lock chỉ cho một worker tái tạo tại một thời điểm, nhưng request còn lại vẫn cần policy: phục vụ stale value, chờ có deadline, trả degraded response hay từ chối có kiểm soát.
 
-## 2. Giải pháp: Jitter & Locking
+## Stale-while-revalidate cho dữ liệu có thể cũ ngắn hạn
 
-- **Jitter (Độ trễ ngẫu nhiên):** Thay vì set TTL cứng là 3600s, hãy set `3600 + rand(0, 300)` giây. Các key sẽ không hết hạn cùng lúc.
-- **Locking (Mutex):** Khi cache miss, dùng `Cache::lock()` để chỉ cho 1 request duy nhất vào DB lấy dữ liệu, các request còn lại chờ hoặc trả về dữ liệu cũ.
+Lưu payload cùng `fresh_until` và `stale_until`. Trước `fresh_until`, trả fresh. Trong khoảng stale, trả bản cũ ngay và cố giành lock để một worker refresh nền. Sau `stale_until`, không được coi dữ liệu là stale hợp lệ; chờ có giới hạn hoặc báo lỗi/degraded theo nghiệp vụ. Payment balance và quyền truy cập thường không phù hợp với stale response tùy tiện.
 
-## 3. Code mẫu (Locking)
+## Single-flight và giới hạn của lease lock
 
-```php
-$value = Cache::get('key');
-if (!$value) {
-    $lock = Cache::lock('key_lock', 10);
-    if ($lock->get()) {
-        $value = DB::table(...)->first(); // DB query
-        Cache::put('key', $value, 3600);
-        $lock->release();
-    } else {
-        $value = Cache::get('key'); // Trả về data cũ hoặc chờ
-    }
-}
+Lock Laravel/Redis thường là lease có thời hạn, không phải mutex vĩnh viễn. Nếu tính toán lâu hơn TTL, lock hết hạn và worker khác có thể cùng chạy. Lock owner token giúp worker chỉ release lock của chính nó, nhưng không tự chặn worker cũ ghi cache sau khi lease mất. Với refresh idempotent, chấp nhận duplicate compute có thể đủ; nếu ghi kết quả không thể đảo, cần version/fencing token hoặc compare-and-set khi commit.
+
+```text
+miss -> đọc lại cache
+     -> thử acquire lock ngắn
+          -> thắng: đọc lại cache, refresh, ghi version mới, release trong finally
+          -> thua: trả stale nếu còn hạn; nếu không, wait ngắn có jitter rồi đọc lại
+     -> timeout: degraded response hoặc lỗi có kiểm soát
 ```
 
-## 4. Kinh nghiệm
+Luôn double-check cache sau khi lấy lock vì worker khác có thể đã refresh giữa lần đọc đầu và lúc acquire. Dùng TTL có jitter cho nhiều key độc lập; giới hạn số refresh đồng thời và bảo vệ nguồn bằng timeout/bulkhead. Cache có thể mất hoặc Redis có thể unavailable nên origin vẫn cần capacity limit.
 
-Luôn dự phòng trường hợp "Cache miss". Trong các hệ thống cao tải, Database phải luôn được bảo vệ bằng "thấu kính" (layer) Cache hoặc Rate Limiter.
+## Vận hành và kiểm chứng
+
+Đo miss rate theo key, thời gian refresh, lock contention, stale age, origin QPS và lỗi. Reproduce bằng cách làm hết hạn một hot key rồi phát burst đồng thời; oracle là số refresh bị giới hạn, response policy đúng và key mới được ghi trước stale deadline. Test thêm worker crash, refresh vượt lock TTL, origin lỗi và release lock sau exception. Đừng gọi `Cache::get()` falsy là miss nếu `0`, `false` hoặc empty payload là giá trị hợp lệ; phân biệt bằng sentinel/has semantics.

@@ -7,31 +7,39 @@ image: /prezet/img/ogimages/blogs-api-api-security-best-practices.webp
 tags: [api, security, sanctum, rate-limiting]
 ---
 
-## 1. Authentication
+## Bắt đầu từ threat model của endpoint
 
-- **Sanctum (SPA/Mobile):** Dùng `Stateful session` cho web (cookie) và `API Token` cho mobile.
-- **Passport (OAuth2):** Cho các hệ thống phức tạp, cho phép bên thứ 3 cấp quyền (Scopes).
+Với mỗi route, ghi rõ principal, resource owner, hành động, trust boundary và dữ liệu được trả. Authentication xác định principal; authorization phải kiểm tra quyền trên đúng resource/tenant ở mỗi request. Có token hợp lệ không đồng nghĩa được xem `order_id` bất kỳ. CORS chỉ điều khiển browser cross-origin access, không xác thực caller và không chặn server-to-server request.
 
-## 2. Bảo mật & Rate Limiting
+Sanctum phù hợp với first-party SPA dùng session/cookie hoặc personal access token theo mô hình sản phẩm. OAuth server cần grant/scopes và lifecycle cho bên thứ ba thì đánh giá Passport hoặc provider phù hợp; không chọn JWT chỉ vì API là mobile.
 
-- **CORS:** Cấu hình đúng `cors.php` để chỉ cho phép domain tin cậy gọi API.
-- **Rate Limiting:** Sử dụng `RateLimiter` của Laravel để chống DoS và brute-force.
+## Rate limit theo tài nguyên cần bảo vệ
+
+Một policy duy nhất `60/minute` không bảo vệ mọi endpoint. Login/reset cần giới hạn theo account identifier đã chuẩn hóa kết hợp IP/device signal; API quota có thể theo token/client/tenant; thao tác đắt cần concurrency hoặc cost limit. IP chia sẻ sau NAT tạo false positive và IP do proxy cung cấp chỉ đáng tin nếu trusted proxy chain được cấu hình đúng.
 
 ```php
-RateLimiter::for('api', function (Request $request) {
-    return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+RateLimiter::for('api-expensive', function (Request $request) {
+    $principal = $request->user();
+    $key = $principal
+        ? 'user:'.$principal->getAuthIdentifier()
+        : 'ip:'.$request->ip();
+
+    return Limit::perMinute(30)->by($key);
 });
 ```
 
-## 3. Câu hỏi nhanh
+Key này chỉ là ví dụ cho authenticated-user/IP partition; endpoint nhạy cảm có thể cần nhiều limits đồng thời và account/IP controls riêng. Distributed deployment cần shared atomic store. Nếu limiter store lỗi, quyết định fail-open/fail-closed phải dựa trên tác động: login brute force có thể fail-closed, còn read-only public route có thể dùng degraded policy. Fallback in-memory không tạo quota toàn cụm.
 
-**Q: Sự khác biệt giữa Authentication và Authorization?**
-**A:** Authentication (bạn là ai? - Token, Password). Authorization (bạn được làm gì? - Policies, Gates).
-**Q: Tại sao phải dùng Hashing cho API Tokens?**
-**A:** Giống như mật khẩu, API Token nếu lưu dạng thô (plain text) trong DB sẽ cực kỳ nguy hiểm. Laravel Sanctum băm token bằng `SHA-256` trước khi lưu vào DB.
+## Kiểm soát input, output và lộ dữ liệu
 
-## Thực hành và giới hạn
+Validate shape, range, enum, payload size và content type ở boundary; dùng parameter binding cho SQL values nhưng allowlist identifier động. Trả field tối thiểu qua Resource/DTO, không serialize model tùy tiện. Error response không để lộ stack trace, SQL, internal host hoặc secret. Log request ID, principal ID cần thiết và outcome; redact token, password, session cookie và dữ liệu cá nhân.
 
-Bảo mật API là nhiều lớp: validate input, xác thực, phân quyền theo resource, rate limit, log an toàn và giới hạn dữ liệu trả về. Sanctum hay JWT chỉ giải quyết một phần identity, không thay thế authorization.
+## Bộ ca kiểm tra bảo mật
 
-Mỗi endpoint nên có test cho token thiếu/hết hạn, user đúng token nhưng sai quyền, input quá lớn và rate limit. Không log token, password hoặc dữ liệu cá nhân trong exception context.
+- Không token, token invalid/expired/revoked.
+- Principal A truy cập resource của B trong cùng tenant và tenant khác.
+- Cùng IP nhiều user, cùng user qua nhiều IP, proxy header giả mạo.
+- Vượt từng limit, nhiều limit đồng thời, limiter backend unavailable.
+- Input quá lớn/không đúng schema và response không lộ field nội bộ.
+
+Sanctum lưu hash của personal access token thay vì raw token; đây không thay thế việc giới hạn quyền, expiry/revocation policy, bảo vệ token lúc cấp phát và không ghi token vào log.

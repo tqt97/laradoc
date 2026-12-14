@@ -132,6 +132,28 @@ Route::redirect(
     301
 );
 
+// Keep inbound links working when duplicate articles share a canonical page.
+foreach ([
+    'blogs/architecture/cqrs-in-laravel' => '/blogs/architecture/cqrs-event-sourcing',
+    'blogs/architecture/decision-matrix' => '/blogs/architecture/decision-framework',
+    'blogs/architecture/saga-distributed-transactions' => '/blogs/architecture/saga-pattern-microservices',
+    'blogs/architecture/senior-standards' => '/blogs/architecture/senior-coding-standards',
+    'blogs/architecture/solid-clean-code-laravel' => '/blogs/architecture/solid-principles-revisited',
+    'blogs/algorithms/top-k-heap-optimization' => '/blogs/algorithms/top-k-elements-heap',
+    'blogs/database/database-partitioning' => '/blogs/database/database-partitioning-deep-dive',
+    'blogs/design-pattern/builder-pattern' => '/blogs/design-pattern/builder-pattern-deep-dive',
+    'blogs/git/git-internals-snapshots' => '/blogs/git/git-internals-dag',
+    'blogs/javascript/js-event-loop' => '/blogs/javascript/js-event-loop-deep-dive',
+    'blogs/javascript/js-memory-management' => '/blogs/javascript/js-memory-leaks',
+    'blogs/laravel/laravel-pipeline-internals' => '/blogs/laravel/pipeline-pattern',
+    'blogs/laravel/laravel-service-provider-internals' => '/blogs/laravel/laravel-service-provider-bootstrapping',
+    'blogs/php/php-garbage-collection-internals' => '/blogs/php/garbage-collection-deep-dive',
+    'blogs/php/value-vs-reference' => '/blogs/php/value-vs-reference-cow',
+    'blogs/refactoring/test-as-safety-net' => '/blogs/refactoring/characterization-testing',
+] as $oldPath => $canonicalPath) {
+    Route::redirect($oldPath, $canonicalPath, 301);
+}
+
 Route::redirect(
     'series/php-best-practices/solid-lsp',
     '/series/php-best-practices/solid-isp',

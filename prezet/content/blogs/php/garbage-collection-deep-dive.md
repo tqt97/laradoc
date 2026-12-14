@@ -9,41 +9,52 @@ tags: [php, internals, zend-engine, memory-management, performance]
 
 Bạn đã bao giờ gặp lỗi `Allowed memory size exhausted`? Nguyên nhân thường là do biến của bạn chiếm dụng quá nhiều RAM và không được giải phóng kịp thời. Hiểu về **Garbage Collection (GC)** giúp bạn viết code tiết kiệm tài nguyên đến từng byte.
 
-## 1. Cơ chế chính: Reference Counting (Bộ đếm tham chiếu)
+## 1. Request lifetime, refcount và memory manager
 
-Trong PHP, mỗi biến (`zval`) có một bộ đếm gọi là `refcount`.
+PHP giải phóng nhiều giá trị được quản lý bằng reference counting khi không còn reference sống. `unset($x)` bỏ binding của tên biến; nó không đảm bảo toàn bộ allocation được trả ngay cho hệ điều hành, vì Zend Memory Manager có thể giữ vùng nhớ để tái sử dụng trong process. Các kiểu scalar không phải mọi loại đều có cùng metadata/lifetime; refcount áp dụng cho những giá trị refcounted như string, array và object tùy implementation.
 
-- Khi bạn gán `$a = $b`, `refcount` của vùng nhớ đó tăng lên 1.
-- Khi bạn gọi `unset($a)`, `refcount` giảm đi 1.
-- **Quan trọng:** Khi `refcount` về bằng 0, PHP sẽ giải phóng vùng nhớ đó ngay lập tức.
+```php
+$a = ['payload' => str_repeat('x', 1_000_000)];
+$b = $a;          // COW: chưa nhất thiết copy toàn bộ array
+unset($a);        // bỏ một reference; $b vẫn giữ dữ liệu
+unset($b);        // dữ liệu có thể được giải phóng khỏi allocator
+```
 
-## 2. Vấn đề: Cyclic References (Tham chiếu vòng)
+Trong PHP-FPM, request shutdown thường kết thúc vòng đời phần lớn request state. Với worker dài hạn, vòng lặp xử lý nhiều job trong cùng process nên reference còn sót, static cache không giới hạn, listener tích lũy hoặc object graph sống lâu có thể làm memory baseline tăng qua từng job. Không nên quy mọi memory growth cho GC.
 
-Đây là "kẻ thù" của bộ đếm tham chiếu. Hãy tưởng tượng:
+## 2. Vì sao chu trình không được dọn bằng refcount đơn thuần
 
-- Object A chứa tham chiếu tới Object B.
-- Object B lại chứa tham chiếu tới Object A.
-Ngay cả khi bạn `unset` cả A và B từ ngoài, `refcount` của chúng vẫn bằng 1 (vì chúng tự trỏ nhau). PHP sẽ không bao giờ giải phóng được vùng nhớ này nếu chỉ dựa vào bộ đếm.
+Nếu object A giữ B và B giữ A, sau khi bỏ các biến bên ngoài, mỗi object vẫn có reference từ object kia. Refcount không về 0 dù cả đồ thị không còn reachable từ root. PHP có cycle collector để phát hiện các chu trình rác trong tập giá trị có thể chứa cycle.
 
-## 3. Garbage Collector (Dọn rác theo chu kỳ)
+Collector dùng cơ chế trial deletion trên các candidate roots để phân biệt các node còn được tham chiếu từ bên ngoài với đồ thị chỉ tự tham chiếu. Đây không phải việc quét toàn bộ heap sau mỗi phép gán, cũng không nên mô tả bằng một ngưỡng buffer cố định áp dụng cho mọi phiên bản/cấu hình. Chi phí và thống kê phụ thuộc phiên bản PHP và workload.
 
-Để giải quyết tham chiếu vòng, PHP có một bộ dọn rác chuyên dụng:
+```php
+final class Node
+{
+    public ?Node $next = null;
+}
 
-1. Nó gom các biến "nghi ngờ" (thường là Object hoặc Array lớn) vào một buffer (mặc định 10.000 phần tử).
-2. Khi buffer đầy, thuật toán **Mark-and-Sweep** sẽ được kích hoạt.
-3. Nó thử giả định giảm `refcount` của các biến nội bộ. Nếu sau khi giảm, một biến có `refcount = 0`, nó biết chắc chắn đây là rác và tiến hành dọn dẹp.
+$a = new Node();
+$b = new Node();
+$a->next = $b;
+$b->next = $a;
+unset($a, $b); // chu trình không reachable; collector có thể thu gom
+```
 
-## 4.Câu hỏi nhanh
+Chu trình còn được giữ bởi một root sống, chẳng hạn static registry, không phải rác để collector thu. Hủy liên kết bằng `unset()` hoặc tháo subscriber ở đúng ranh giới vòng đời có thể quan trọng hơn ép chạy GC.
 
-**Câu hỏi:** Tại sao việc tắt Garbage Collection (`gc_disable()`) đôi khi lại làm code chạy **nhanh hơn**?
+## 3. Chẩn đoán worker tăng bộ nhớ
 
-**Trả lời:**
-Vì quá trình dọn rác (Mark-and-Sweep) tốn CPU để duyệt qua các mảng và object phức tạp. Trong các script chạy ngắn (như một request web thông thường), việc dọn rác vòng đôi khi không cần thiết vì toàn bộ bộ nhớ sẽ được giải phóng khi request kết thúc. Tắt GC giúp giảm bớt overhead xử lý, tăng tốc độ thực thi cho các tác vụ tốn ít RAM.
-*Lưu ý:* Tuyệt đối không tắt GC trong các script chạy lâu (như Queue Worker hoặc Artisan Commands chạy daemon) vì sẽ gây tràn bộ nhớ.
+Đo `memory_get_usage()` và `memory_get_peak_usage()` quanh từng job, ghi baseline sau khi job hoàn tất và quan sát qua cùng loại workload. Đọc thêm queue size, payload size và số đối tượng được giữ; peak cao do một job hợp lệ khác với baseline tăng đều. Phân biệt allocator giữ memory để tái sử dụng với live object leak bằng cách so sánh nhiều chu kỳ và heap/profiler phù hợp.
 
-**Câu hỏi mẹo:** Làm thế nào để "ép" PHP dọn rác ngay lập tức?
-**Trả lời:** Sử dụng hàm `gc_collect_cycles()`. Hàm này sẽ trả về số lượng tham chiếu vòng đã được giải phóng.
+Kiểm các root dài hạn: static property, singleton trong container, callback/listener, cache không có giới hạn, closure lưu job context và buffer tích lũy. Dùng `gc_status()`/`gc_collect_cycles()` như công cụ quan sát có chủ đích, không gọi `gc_collect_cycles()` sau mỗi iteration như một biện pháp mặc định. `gc_disable()` có thể giảm một ít overhead trong workload đo được nhưng làm chu trình rác tồn tại lâu hơn; không bật chỉ dựa trên suy đoán.
 
-## 5. Kết luận
+## 4. Quy trình xử lý an toàn
 
-Hãy luôn nhớ quy tắc vàng: **"Dùng xong hãy Unset"**. Đặc biệt với các mảng dữ liệu khổng lồ hoặc các object chứa nhiều phụ thuộc. Hiểu về GC sẽ giúp bạn tự tin vận hành các hệ thống xử lý dữ liệu lớn (Big Data) bằng PHP.
+1. Tạo benchmark/job đại diện và đo baseline, peak, thời lượng qua nhiều iteration.
+2. Xác định dữ liệu nào cần sống qua job. Giới hạn cache/buffer và tháo listener theo lifecycle.
+3. Giải phóng reference lớn sau khi xử lý nếu còn cần trong cùng process; `unset()` không phải lệnh trả RAM cho OS.
+4. Nếu một job hợp lệ có đỉnh bộ nhớ cao, giảm batch hoặc chia nhỏ payload; cấu hình worker recycling là containment, không thay thế việc tìm root.
+5. Thêm ngưỡng vận hành và tái hiện với phiên bản PHP/extension giống production.
+
+Tắt GC toàn cục hoặc đặt `memory_limit` lớn hơn không sửa ownership sai. Thay đổi GC chỉ đáng giữ khi profiler chứng minh lợi ích và phép đo xác nhận chu trình không gây tăng bộ nhớ trong thời gian sống thực tế của process.

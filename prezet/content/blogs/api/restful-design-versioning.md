@@ -7,21 +7,18 @@ image: /prezet/img/ogimages/blogs-api-restful-design-versioning.webp
 tags: [api, rest, versioning, best-practices]
 ---
 
-## 1. Triết lý RESTful
+## Resource contract quan trọng hơn URL style
 
-- **Resource-based:** URL đại diện cho tài nguyên (VD: `/users`, `/orders/123`), không dùng động từ (`/getUsers`).
-- **HTTP Methods:** Tuân thủ `GET` (đọc), `POST` (tạo), `PUT/PATCH` (update), `DELETE` (xóa).
-- **Status Codes:** Dùng đúng chuẩn: `200` OK, `201` Created, `400` Bad Request, `401` Unauthorized, `403` Forbidden, `422` Validation Error, `500` Server Error.
+URI đặt tên resource ổn định (`/orders/{id}`); method/status/body cùng xác định semantics. `GET` safe và idempotent; `PUT` thay representation theo contract và thường idempotent; `PATCH` phụ thuộc patch format/contract; `POST` mặc định không idempotent nhưng có thể hỗ trợ idempotency key cho tạo đơn/thanh toán. Không retry POST mù khi timeout vì server có thể đã commit.
 
-## 2. Versioning: Đừng bao giờ 'Breaking change'
+`201 Created` nên chỉ ra resource mới nếu có URI; `202 Accepted` nghĩa là xử lý còn tiếp diễn; `204 No Content` không có body. Dùng `401` cho thiếu/không hợp lệ credential và `403` khi đã xác thực nhưng không được phép theo contract; `404` có thể được dùng để không tiết lộ sự tồn tại resource nếu policy nhất quán. Validation status và error schema phải ổn định cho client.
 
-- **Header Versioning:** `Accept: application/vnd.myapi.v1+json`. (Sạch nhất, chuẩn REST).
-- **URI Versioning:** `/api/v1/users`. (Dễ dùng, phổ biến nhất).
-- **Kinh nghiệm:** Luôn giữ ít nhất 2 phiên bản (đang dùng và cũ nhất). Khi deprecated, hãy trả về header `Warning: 299 - "This API version will be removed on 2026-12-31"`.
+## Versioning theo compatibility policy
 
-## 3. Phỏng vấn
+Breaking change là thay đổi contract mà client hiện hữu không thể tiếp tục hiểu đúng: xóa field, đổi meaning, siết validation hoặc đổi authorization semantics. Thêm field optional thường tương thích với client tolerant, nhưng không tuyệt đối nếu client reject unknown fields. URI version (`/v1`) dễ quan sát và cache; media type/header version có thể phù hợp khi tổ chức đã có tooling. Không có một cách duy nhất “chuẩn REST” cho versioning.
 
-**Q: PUT vs PATCH?**
-**A:** `PUT` thay thế toàn bộ resource (replace). `PATCH` chỉ cập nhật một phần (partial update).
-**Q: Tại sao phải dùng API Resources?**
-**A:** Để tách lớp giữa Cấu trúc Database và Cấu trúc JSON trả về. Điều này giúp bạn đổi cấu trúc DB mà không làm ảnh hưởng đến Client.
+Trước version mới, thử additive change, consumer contract và telemetry để biết client nào dùng field/endpoint cũ. Công bố deprecation window, ngày hỗ trợ kết thúc, migration guide và contact; chỉ duy trì phiên bản theo năng lực support và cam kết sản phẩm, không bắt buộc luôn có đúng hai phiên bản. Dùng header deprecation/sunset theo chuẩn hiện hành của hệ thống thay vì copy một header cảnh báo lịch sử.
+
+## Contract cần bảo vệ
+
+Tách API Resource khỏi schema DB; dùng pagination giới hạn, error envelope có mã máy đọc được, correlation ID và field visibility theo quyền. Với endpoint tạo tài nguyên có retry, nhận idempotency key gắn với principal/operation, lưu kết quả và payload fingerprint đủ lâu theo retry window; cùng key nhưng payload khác phải bị từ chối. Test thêm, bỏ field, retry sau timeout, pagination boundary, authz và client cũ trước khi phát hành.

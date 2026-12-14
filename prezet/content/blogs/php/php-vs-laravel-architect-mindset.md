@@ -1,26 +1,34 @@
 ---
-title: "Tư duy Architect: PHP thuần hay Laravel?"
-excerpt: Kinh nghiệm chuyển dịch tư duy từ lập trình thủ tục (Procedural) sang lập trình kiến trúc (Architectural). Những 'Nên' và 'Không nên' khi sử dụng Laravel.
+title: "PHP Runtime Foundations: Request, memory, serialization và I/O"
+excerpt: "Nắm mô hình runtime PHP trước khi đọc abstraction của framework: lifecycle request, process dài hạn, dữ liệu serialize và chi phí I/O."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-vs-laravel-architect-mindset.webp
-tags: [php, laravel, architecture, best-practices]
+tags: [php, runtime, memory-management, serialization, io]
 ---
 
-## 1. PHP thuần: Nơi rèn luyện gốc rễ
-- **Nên:** Dùng PHP thuần để hiểu sâu về: Request-Response cycle, memory management, serialization, I/O.
-- **Không nên:** Tự viết lại toàn bộ Framework (Auth, Router, DB) cho dự án lớn. Bạn sẽ mất hàng năm để làm lại những thứ mà cộng đồng đã tối ưu hàng thập kỷ.
+Framework thay cách tổ chức ứng dụng, không xóa mô hình runtime bên dưới. Khi trace sự cố, phân biệt code PHP được thực thi, process quản lý request, lifetime của dữ liệu và thời gian chờ dependency giúp tránh đổ mọi chi phí cho Laravel.
 
-## 2. Laravel: Khi nào nên, khi nào không?
-- **Nên dùng Laravel:** Khi dự án có nghiệp vụ thay đổi nhanh, cần bảo mật cao (chống SQLi, CSRF, XSS tự động), và cần khả năng scale (Queue, Cache, Event).
-- **Không nên dùng Laravel:** Khi bạn build một dịch vụ Microservice siêu nhẹ (ví dụ: chỉ nhận request và đẩy vào Kafka), Laravel có thể quá cồng kềnh (Overhead). Hãy cân nhắc dùng **Lumen** hoặc **Slim PHP** hoặc **Vanilla PHP** trong trường hợp đó.
+## Request lifecycle và opcode cache
 
-## 3. Những lỗi "chết người" cần tránh
-- **Anti-pattern: "Fat Model/Fat Controller":** Đừng để DB query trong Controller. Dùng Repository/Action.
-- **Anti-pattern: Lạm dụng Facade:** Facade che giấu dependency. Code của bạn sẽ bị "dính" (tightly coupled) vào Framework. Hãy dùng Dependency Injection (DI) để dễ Test.
-- **Anti-pattern: Bỏ qua Database Index:** Laravel làm mọi thứ dễ dàng, dẫn đến dev quên mất SQL Index. Kiểm tra log `slow query` là công việc hàng ngày.
+Trong PHP-FPM, worker process có thể xử lý nhiều request tuần tự, nhưng ứng dụng thường khởi tạo request/application state cho mỗi request rồi kết thúc lifecycle đó. OPcache giữ compiled bytecode để tránh compile lại mọi source file; nó không có nghĩa service container hay toàn bộ object graph được giữ an toàn qua request. Cần phân biệt process lifetime với request lifetime.
 
-## 4. Tips & Tricks cho Senior
-- **Dùng Readonly Property (PHP 8.2+):** Để tạo DTO (Data Transfer Object) bất biến (immutable) - cực kỳ an toàn cho hệ thống lớn.
-- **Type-Hint mọi thứ:** `function(User $user): void` giúp PHP IDE đoán được code, ngăn chặn lỗi runtime.
-- **Sử dụng Collection:** Đừng lặp mảng bằng `foreach` thủ công. Dùng `collect($items)->map(...)->filter(...)` để code clean và dễ đọc hơn.
+Request đi từ web server/FastCGI vào front controller, bootstrap ứng dụng, resolve route/middleware, chạy action, tạo response và kết thúc request hooks. Framework thêm bước và object resolution, nhưng bottleneck có thể nằm ở SQL, network, filesystem, serialization hoặc CPU trong application code. Đo từng span trước khi tối ưu framework.
+
+## Value, object handle và memory
+
+PHP dùng refcounting cho nhiều giá trị và copy-on-write cho array/string ở những đường phù hợp. `unset()` bỏ reference của biến nhưng allocator có thể giữ vùng nhớ để tái sử dụng trong process. Object variable thường giữ handle tới object; truyền object vào hàm không tạo deep copy tự động.
+
+Trong request-based runtime, request shutdown dọn phần lớn request-scoped state. Trong Octane/worker, static property, singleton chứa dữ liệu request và cache không bounded có thể sống lâu. Hãy thiết kế service stateless hoặc truyền context theo tham số; kiểm hai request/job liên tiếp trên cùng worker khi đổi sang persistent runtime.
+
+## Serialization là hợp đồng dữ liệu
+
+`serialize()`/unserialize PHP object gắn dữ liệu với class shape và magic hooks; không dùng serialized object không tin cậy vì object construction/gadget behavior có thể tạo rủi ro. Queue payload có thể sống lâu hơn một deployment, nên class rename, property thay đổi và model restore cần tương thích giữa worker cũ/mới. Khi payload là hợp đồng lâu dài, cân nhắc versioned scalar/JSON payload và migration strategy.
+
+Serialization không đồng nghĩa snapshot toàn bộ runtime dependency. Tránh đưa credential, request object, service/container hoặc graph lớn vào payload. Chỉ lưu identifier cần thiết, rồi load state hiện tại tại nơi xử lý với kiểm tra quyền/invariant phù hợp.
+
+## I/O, concurrency và phép đo
+
+`await` hay Fiber không làm CPU-bound PHP song song tự động. Runtime có thể cho phép cooperative concurrency khi I/O được tích hợp/non-blocking; blocking call có thể chặn worker. Với FPM, tăng worker count giúp concurrency đến giới hạn CPU, DB connection và memory, nhưng không sửa N+1 hoặc downstream saturation.
+
+Benchmark cần cố định PHP build/extensions, opcache, worker/runtime, warm/cold state, payload, DB/network và concurrency. Ghi p50/p95/p99, throughput, error rate, CPU và peak/resident memory. Dùng kết quả để quyết định có cần persistent worker hoặc process riêng; xem [framework trade-off theo workload](/blogs/architecture/framework-tradeoffs) cho phép so sánh ứng dụng hoàn chỉnh.

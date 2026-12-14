@@ -1,38 +1,54 @@
 ---
-title: "Heap & Top K: Tối ưu bài toán xếp hạng"
-excerpt: Sử dụng Max/Min Heap để tìm Top K phần tử mà không cần sort toàn bộ mảng, tiết kiệm RAM tối đa cho hệ thống Backend.
+title: "Heap và Top K: Giữ thứ hạng tốt nhất khi dữ liệu lớn"
+excerpt: "Dùng min-heap kích thước K để tìm K giá trị lớn nhất trong stream, hiểu invariant, tie-breaker và lúc database sort phù hợp hơn."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-top-k-elements-heap.webp
 tags: [algorithms, heap, performance, optimization]
 ---
 
-## 1. Bài toán
+## Hợp đồng bài toán
 
-Bạn cần lấy 10 sản phẩm có nhiều view nhất từ danh sách 1 triệu sản phẩm. Sort toàn bộ là O(n log n), không hiệu quả.
+Tìm K record lớn nhất trong N phần tử chưa sắp xếp. Sort toàn bộ tốn O(N log N), còn min-heap có kích thước tối đa K tốn O(N log K) thời gian và O(K) bộ nhớ phụ. Khi K gần N, heap có thể không lợi; khi nguồn đã có index/order hoặc dữ liệu phân tán, database/streaming aggregation có thể phù hợp hơn.
 
-## 2. Giải pháp: Min-Heap
+## Invariant của min-heap
 
-- **Nguyên lý:** Duy trì một cái túi (Heap) chỉ chứa 10 phần tử.
-- **Quy trình:**
-    1. Với mỗi phần tử mới, nếu Heap chưa đủ 10 -> push vào.
-    2. Nếu Heap đã đủ 10 -> so sánh với phần tử nhỏ nhất (gốc heap). Nếu phần tử mới lớn hơn gốc, thay thế gốc và thực hiện *re-heapify*.
-
-## 3. Code mẫu (PHP)
+Giữ đúng K phần tử lớn nhất đã thấy. Root là nhỏ nhất trong K phần tử đang giữ, nên nó là ngưỡng bị loại. Khi gặp x lớn hơn root, thay root bằng x và sift down. Sau mỗi prefix input, heap chứa Top K của prefix đó. Đây là invariant giúp kiểm chứng implementation.
 
 ```php
-$minHeap = new SplMinHeap();
-foreach ($items as $item) {
-    $minHeap->insert($item);
-    if ($minHeap->count() > 10) $minHeap->extract();
+function topKLargest(iterable $values, int $k): array
+{
+    if ($k < 0) {
+        throw new InvalidArgumentException('$k must be non-negative.');
+    }
+    if ($k === 0) {
+        return [];
+    }
+
+    $heap = new SplMinHeap();
+    foreach ($values as $value) {
+        if ($heap->count() < $k) {
+            $heap->insert($value);
+        } elseif ($value > $heap->top()) {
+            $heap->extract();
+            $heap->insert($value);
+        }
+    }
+
+    $result = iterator_to_array($heap, false);
+    rsort($result, SORT_NUMERIC);
+    return $result;
 }
 ```
 
-## 4. Kinh nghiệm
+Đoạn code giả định phần tử là số có thứ tự numeric. Với record, định nghĩa comparator trên score và tie-breaker ổn định; không so sánh object tùy tiện rồi ngầm dựa vào thứ tự property. Nếu nhiều record cùng score tại ranh giới K, quyết định contract là giữ đủ K hay giữ toàn bộ đồng hạng. Code trên trả đúng tối đa K phần tử.
 
-Luôn sử dụng `SplMinHeap` (tích hợp sẵn trong PHP) thay vì tự viết Heap. Nó đã được tối ưu hóa bằng C (Zend Engine).
+## Edge cases và chi phí thật
 
-## 5. Phỏng vấn
+- `k = 0` trả rỗng; `k > N` trả toàn bộ input đã sort.
+- Dữ liệu trùng vẫn được giữ như các phần tử riêng. Nếu cần unique entity, deduplicate theo ID trước hoặc trong pipeline, có chi phí bộ nhớ riêng.
+- Tie-breaker nên xác định thứ tự lặp lại, ví dụ score giảm dần rồi ID tăng dần.
+- Heap cần so sánh O(log K) cho mỗi phần tử sau khi đầy; kết quả cuối không tự được sort nên cần bước sort O(K log K) nếu API cần thứ tự.
+- Đọc stream giúp không phải giữ N phần tử, nhưng nguồn có thể đã materialize toàn bộ trước khi truyền vào hàm.
 
-- **Q: Tại sao Heap tốt hơn Sort?** Sort cần copy mảng (nếu không sort in-place) và O(n log n). Heap giữ đúng K phần tử trong RAM và O(n log K).
-- **Q: Ứng dụng?** Leaderboard trong game, Top 10 bài viết, Log lỗi thường gặp nhất.
+`SplMinHeap` là cấu trúc có sẵn; không nên khẳng định nó “luôn nhanh nhất” hoặc viết benchmark chỉ với một kích thước. So sánh với `sort()`/`usort()` trên phân phối N, K và kiểu record thực tế, bao gồm chi phí cấp phát, comparator và kết quả đầu ra.

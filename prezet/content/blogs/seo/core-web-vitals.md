@@ -1,39 +1,33 @@
 ---
-title: "Tối ưu Core Web Vitals: Chìa khóa để thống trị bảng xếp hạng Google"
-excerpt: "Tìm hiểu chi tiết về LCP, FID, và CLS - bộ ba chỉ số quan trọng quyết định trải nghiệm người dùng và vị trí SEO của website."
+title: "Core Web Vitals: Đo trải nghiệm thật trước khi tối ưu"
+excerpt: "Phân biệt LCP, INP và CLS, đọc field data theo phân vị 75 và biến từng chỉ số thành hướng điều tra hiệu năng cụ thể."
 date: "2026-04-27"
 image: "/prezet/img/ogimages/blogs-knowledge-web-performance-seo.webp"
 tags: ["seo", "performance", "web"]
 category: seo
 ---
 
-## Core Web Vitals là gì?
+## Ba chỉ số và ngưỡng đánh giá
 
-Core Web Vitals là một tập hợp các chỉ số thực tế mà Google sử dụng để đo lường trải nghiệm người dùng về tốc độ tải trang, khả năng tương tác và độ ổn định thị giác. Kể từ năm 2021, đây đã trở thành một yếu tố xếp hạng chính thức.
+Core Web Vitals đo trải nghiệm loading, responsiveness và visual stability. Đánh giá “good” dựa trên ngưỡng và field data phù hợp; thường xem phân vị 75 riêng mobile/desktop khi dữ liệu đủ.
 
-### 1. Largest Contentful Paint (LCP)
+| Metric | Good | Hướng điều tra ban đầu |
+| --- | --- | --- |
+| LCP | ≤ 2.5 giây | TTFB, thời điểm phát hiện resource LCP, priority, kích thước ảnh/font, render delay |
+| INP | ≤ 200 ms | Input delay, callback duration, presentation delay, long tasks và cập nhật DOM |
+| CLS | ≤ 0.1 | Element gây shift, ảnh/video thiếu ratio, font swap, quảng cáo/nội dung chèn động |
 
-LCP đo lường thời gian để phần tử nội dung lớn nhất (hình ảnh, video hoặc khối văn bản) hiển thị trên màn hình.
+INP đã thay FID làm Core Web Vital. FID chỉ đo delay của tương tác đầu tiên; INP quan sát nhiều tương tác trong phiên và lấy tương tác đại diện gần với chậm nhất, nên cần xem interaction detail chứ không chỉ first input. Ngưỡng trên là boundary phân loại, không bảo đảm thứ hạng hoặc chuyển đổi.
 
-- **Mục tiêu:** Dưới 2.5 giây.
-- **Cách tối ưu:** Tối ưu hóa hình ảnh, sử dụng CDN, và nén các tài nguyên tĩnh.
+## Field data và lab data trả lời câu hỏi khác nhau
 
-### 2. First Input Delay (FID)
+Field data cho biết người dùng thật gặp gì trên nhiều thiết bị/network, thường được tổng hợp theo URL/origin và phân vị. Lighthouse/lab trace giúp tái hiện một lần chạy có điều kiện kiểm soát để tìm nguyên nhân. Một lab score đẹp không chứng minh mọi cohort đều tốt; ngược lại, field metric xấu cần breakdown theo template, thiết bị, region và loại tương tác trước khi sửa.
 
-FID đo lường thời gian từ khi người dùng tương tác lần đầu (click vào link, nhấn nút) đến khi trình duyệt có thể phản hồi.
+## Quy trình tối ưu
 
-- **Mục tiêu:** Dưới 100 mili giây.
-- **Cách tối ưu:** Giảm thời gian thực thi JavaScript, chia nhỏ các tác vụ dài (Long Tasks).
+1. Chọn URL group và cohort có vấn đề; ghi field p75 cùng business task liên quan.
+2. Tái hiện bằng trace trên thiết bị/network mục tiêu; xác định element LCP, interaction chậm hoặc node gây shift.
+3. Sửa nguyên nhân đúng tầng: preload chỉ resource LCP đã xác định, giảm JS blocking, chia task, đặt kích thước media hoặc reserve space cho nội dung động.
+4. So sánh trace và field trend sau deploy; đo regression ở các template khác.
 
-### 3. Cumulative Layout Shift (CLS)
-
-CLS đo lường mức độ thay đổi bố cục không mong muốn của các phần tử trên trang trong suốt vòng đời của nó. Bạn có bao giờ định nhấn một cái nút nhưng trang bị nhảy và bạn nhấn nhầm vào quảng cáo? Đó là lỗi CLS cao.
-
-- **Mục tiêu:** Dưới 0.1.
-- **Cách tối ưu:** Luôn chỉ định kích thước (width/height) cho hình ảnh và video, tránh chèn nội dung động phía trên nội dung hiện có.
-
-## Tại sao bạn cần quan tâm?
-
-Website nhanh hơn không chỉ tốt cho SEO mà còn trực tiếp tăng tỷ lệ chuyển đổi (Conversion Rate). Người dùng sẽ rời bỏ nếu trang web của bạn mất quá lâu để tải hoặc bị nhảy khung hình gây khó chịu.
-
-Hãy bắt đầu kiểm tra website của bạn ngay hôm nay bằng công cụ **Google PageSpeed Insights**.
+CDN/nén không tự sửa server TTFB, JavaScript long task hay layout shift. Thay đổi hiệu năng có thể ảnh hưởng conversion nhưng quan hệ cần được đo theo funnel; CWV không phải cam kết tăng doanh thu hoặc “thống trị” ranking.

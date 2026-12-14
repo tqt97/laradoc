@@ -7,25 +7,29 @@ image: /prezet/img/ogimages/blogs-api-api-caching-etag.webp
 tags: [api, performance, cache, etag, http]
 ---
 
-## 1. ETag (Bí mật của băng thông)
+## Validator và conditional request
 
-- **Cơ chế:** Server gửi ETag (hash của dữ liệu) trong header. Ở request sau, client gửi lại `If-None-Match: [etag]`.
-- **Server:** Nếu dữ liệu chưa đổi, trả về `304 Not Modified` (không gửi dữ liệu, body trống) -> Cực kỳ tiết kiệm băng thông.
+ETag là validator cho một representation cụ thể, không nhất thiết phải là hash của bản ghi DB. Client gửi `If-None-Match`; nếu representation vẫn tương đương theo validator, server có thể trả `304 Not Modified` không kèm body. Với `GET`/`HEAD`, điều này giảm bytes truyền nhưng vẫn có request round trip. So sánh ETag phải tuân theo HTTP validator semantics, bao gồm weak/strong validator khi yêu cầu byte-for-byte hay semantic equivalence.
 
-## 2. Chiến lược Caching
+```http
+GET /api/catalog?locale=vi HTTP/1.1
+If-None-Match: W/"catalog-v42-vi"
+```
 
-- **Cache-Control:** `public, max-age=3600`.
-- **Kinh nghiệm:** Luôn tách biệt Cache cho User-specific (ví dụ: profile của user A không được cache cho user B). Dùng `Vary: Authorization` header để cache đúng context.
+```http
+HTTP/1.1 304 Not Modified
+ETag: W/"catalog-v42-vi"
+Cache-Control: private, max-age=0, must-revalidate
+```
 
-## 3. Phỏng vấn
+Client cần giữ representation và metadata cache tương ứng. Server vẫn phải thực hiện đủ công việc để xác định validator; ETag không tự giảm DB/CPU nếu tính hash bằng cách serialize toàn bộ payload mỗi request.
 
-**Q: Sự khác biệt giữa `304 Not Modified` và `200 OK`?**
-**A:** `304` có nghĩa là client vẫn đang giữ bản sao mới nhất, không cần tải lại. `200` có nghĩa là dữ liệu đã được gửi mới hoàn toàn.
-**Q: Khi nào KHÔNG nên cache API?**
-**A:** Khi dữ liệu có tính biến động cao (Real-time stock, chat, transaction status).
+## Chọn policy theo quyền và độ tươi
 
-## Thực hành và giới hạn
+`Cache-Control: public` cho phép shared cache lưu response; chỉ dùng nếu representation không phụ thuộc credential/cá nhân. Với dữ liệu user-specific, dùng policy phù hợp như `private` hoặc `no-store` theo độ nhạy. `Vary: Authorization` không phải giải pháp mặc định cho cache dữ liệu riêng tư: nó có thể tạo nhiều cache variant nhưng không thay thế kiểm soát cache key và policy an toàn.
 
-ETag chỉ hữu ích khi server tạo validator ổn định và xử lý `If-None-Match` đúng với response body. Cache key phải bao gồm các yếu tố làm thay đổi response như user, locale và query filter; cache nhầm dữ liệu riêng tư là lỗi nghiêm trọng.
+Cache key phải bao gồm các dimension ảnh hưởng response: tenant/user, locale, filter, sort, API version và quyền truy cập. Bỏ một dimension có thể trả dữ liệu sai người. Sau write, chọn invalidation/versioning theo consistency requirement; TTL chỉ giới hạn thời gian stale chứ không đảm bảo cập nhật ngay.
 
-Test hit, miss, 304, invalidation sau write và response thay đổi theo authorization. Đừng coi TTL là chiến lược invalidation duy nhất cho dữ liệu cần tươi.
+## Kiểm chứng và vận hành
+
+Test cache miss, hit, conditional `304`, representation đổi sau write, locale/filter khác nhau, session/token khác nhau và response lỗi. Theo dõi hit ratio, stale window, kích thước key và cost tạo validator. Với endpoint cần dữ liệu realtime, cân nhắc không cache hoặc định nghĩa rõ mức staleness chấp nhận được thay vì mặc định cấm cache theo tên nghiệp vụ.

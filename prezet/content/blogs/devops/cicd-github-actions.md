@@ -9,80 +9,26 @@ tags: [devops, github-actions, cicd, laravel, automation, deployment]
 
 Bạn vẫn đang dùng FTP để upload code lên server? Hay phải SSH vào server và gõ `git pull` thủ công mỗi khi có thay đổi? Đã đến lúc để **Github Actions** lo việc đó. Một quy trình CI/CD chuẩn sẽ giúp bạn yên tâm hơn mỗi khi bấm nút "Merge".
 
-## 1. CI (Continuous Integration): Chốt chặn chất lượng
+## CI là cổng chất lượng có điều kiện
 
-CI đảm bảo rằng code mới của bạn không làm hỏng những tính năng cũ. Mỗi khi bạn đẩy code lên Github, một máy ảo sẽ tự động:
+CI nên chạy trên pull request và commit được merge: cài dependency theo lock file, kiểm syntax/static analysis, test, build assets và đóng gói artifact. Branch protection phải yêu cầu đúng status checks; chỉ workflow xanh không tự ngăn merge nếu repository không bật policy đó. Tách unit/feature/integration job để biết failure domain và có thể cache dependency mà không cache secret/artifact sinh từ untrusted PR.
 
-- Cài đặt PHP và các extension.
-- Cài đặt dependencies (`composer install`).
-- Chạy Linter (check cú pháp).
-- Chạy **Unit Tests** và **Feature Tests**.
+## Build một lần, promote cùng artifact
 
-Nếu bất kỳ bước nào thất bại, Github sẽ ngăn bạn merge PR.
+Không build lại source khác nhau ở mỗi môi trường. Tạo image/artifact immutable từ commit đã kiểm tra, gắn commit digest và promote artifact đó qua staging/production. Nếu cần SSH, deploy user chỉ có quyền thao tác release cần thiết; không chạy script tùy ý với credential production cho workflow từ fork hoặc branch chưa tin cậy. Pin third-party Actions theo full commit SHA, giới hạn `permissions`, bảo vệ environment bằng reviewer/ruleset và ưu tiên short-lived credentials/OIDC khi hạ tầng hỗ trợ.
 
-## 2. CD (Continuous Deployment): Đưa code lên Prod
+## Deploy Laravel mà giữ đường phục hồi
 
-Sau khi CI đã "pass", bước CD sẽ tự động đưa code lên server. Có 2 cách phổ biến:
+Deploy release mới vào thư mục/image riêng, chuẩn bị vendor/assets/config, health-check trước khi nhận traffic rồi chuyển traffic/symlink. Giữ release trước để rollback code. Không chạy `artisan down` trong quy trình cần zero downtime; không chạy nhiều migration song song từ từng replica. Chọn một migration job duy nhất, có lock/ownership và quyền DB tách biệt nếu cần.
 
-- **SSH Deploy:** Script sẽ SSH vào server, chạy các lệnh `git pull`, `php artisan migrate`, `php artisan optimize`.
-- **Docker Deploy:** Build image mới, đẩy lên Registry, và cập nhật container trên server.
+Schema phải dùng expand-contract: thêm cấu trúc tương thích với code cũ, deploy code đọc/ghi tương thích, backfill theo batch, chuyển caller, rồi xóa cột cũ ở release sau. Rollback code không thể tự rollback migration đã làm mất dữ liệu. Queue worker cần restart có kiểm soát sau deploy; payload job cũ và mới có thể cùng tồn tại trong queue nên serialization/schema phải tương thích.
 
-## 3. Workflow mẫu cho Laravel
+## Pipeline cần có policy và observability
 
-Tạo file `.github/workflows/deploy.yml`:
+- Dùng concurrency group để không cho deploy cũ ghi đè release mới hơn.
+- Ghi commit/artifact digest, migration version, release ID và người phê duyệt.
+- Smoke test health/readiness cùng một đường nghiệp vụ đại diện; health endpoint không chỉ trả 200 khi dependency chết.
+- Chỉ chuyển traffic sau khi readiness đạt; theo dõi error rate/latency sau chuyển và có ngưỡng tự dừng/rollback.
+- Giữ secret ngoài log và artifact; rotate credential khi runner hoặc deploy host bị lộ.
 
-```yaml
-name: Deploy Laravel
-on:
-  push:
-    branches: [ main ]
-jobs:
-  tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-      - name: Install Dependencies
-        run: composer install -q --no-ansi --no-interaction --no-scripts --no-progress --prefer-dist
-      - name: Execute tests
-        run: vendor/bin/phpunit
-
-  deploy:
-    needs: tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy to Server via SSH
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.SSH_KEY }}
-          script: |
-            cd /var/www/my-app
-            php artisan down
-            git pull origin main
-            composer install --optimize-autoloader --no-dev
-            php artisan migrate --force
-            php artisan optimize
-            php artisan up
-```
-
-## 4.Câu hỏi nhanh
-
-**Câu hỏi:** Làm thế nào để thực hiện **Zero-downtime Deployment** bằng Github Actions mà không dùng các công cụ đắt tiền như Envoyer hay Deployer?
-
-**Trả lời:**
-Chiến lược phổ biến là dùng **Symbolic Links (Symlinks)**.
-
-1. Mỗi lần deploy, bạn tạo một thư mục mới có tên là timestamp (ví dụ: `releases/202604181200`).
-2. Clone code, cài đặt dependencies và chạy các bước chuẩn bị trong thư mục mới đó.
-3. Chạy `migrate` (đảm bảo tính tương thích ngược).
-4. Cuối cùng, thay đổi Symlink `current` trỏ từ thư mục cũ sang thư mục mới. Thao tác thay đổi symlink diễn ra trong mili giây, giúp người dùng không cảm nhận được hệ thống đang được cập nhật.
-*Lưu ý:* Các thư mục như `storage` và `.env` phải được dùng chung (shared) giữa các bản release.
-
-## 5. Kết luận
-
-CI/CD không chỉ dành cho các dự án khổng lồ. Ngay cả với dự án cá nhân, tự động hóa giúp bạn giải phóng tâm trí khỏi các thao tác lặp đi lặp lại và giảm thiểu rủi ro sai sót do yếu tố con người.
+Zero downtime là mục tiêu của toàn bộ app, DB, queue và dependency chain, không phải thuộc tính tự có từ thao tác symlink. Chọn chiến lược theo khả năng chạy hai phiên bản cùng lúc, thời gian migration, session/job compatibility và yêu cầu rollback.

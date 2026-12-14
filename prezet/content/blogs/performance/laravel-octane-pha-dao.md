@@ -7,7 +7,7 @@ image: /prezet/img/ogimages/blogs-performance-laravel-octane-pha-dao.webp
 tags: [laravel, octane, performance, swoole, roadrunner, high-availability]
 ---
 
-Bạn có biết mỗi khi một request HTTP đến, PHP-FPM phải load lại toàn bộ framework, đọc hàng trăm file config, khởi tạo Service Providers? Laravel Octane sinh ra để chấm dứt sự lãng phí tài nguyên này.
+Trong mô hình PHP-FPM phổ biến, request mới chạy qua lifecycle ứng dụng mới; OPcache có thể giữ compiled bytecode nên “đọc lại hàng trăm file” không đồng nghĩa parse/compile lại toàn bộ source. Laravel vẫn chịu chi phí bootstrap/container cho request. Octane giữ worker sống qua nhiều request để khấu hao một phần chi phí khởi tạo, đổi lại ứng dụng phải quản lý state và lifetime dài hơn.
 
 ## 1. Cơ chế hoạt động: Từ "Request-based" sang "Worker-based"
 
@@ -17,14 +17,14 @@ Laravel Octane thay đổi luật chơi bằng cách chạy ứng dụng dưới
 
 - Nó boot Laravel framework **duy nhất 1 lần** và giữ toàn bộ instance đó trong RAM.
 - Khi có request đến, Worker chỉ việc thực thi logic nghiệp vụ (Controller/Action) và trả về kết quả ngay lập tức.
-- Kết quả: Tốc độ phản hồi cực nhanh (thường < 10ms) và chịu tải cực lớn (High Throughput).
+- Kết quả phụ thuộc tỷ trọng bootstrap so với DB/network/CPU, server config và concurrency. Không có latency/throughput cố định do bật Octane; benchmark cùng endpoint, payload, PHP extension, số worker và dependency trước/sau.
 
 ## 2. Swoole vs RoadRunner: Chọn phe nào?
 
 Octane hỗ trợ 2 "động cơ" chính:
 
-- **Swoole (PHP Extension):** Viết bằng C, tích hợp sâu vào PHP. Nó biến PHP thành một ngôn ngữ đa luồng (multi-threaded) và hỗ trợ lập trình bất đồng bộ (Coroutines). Thích hợp cho các task IO nặng như gọi nhiều API cùng lúc.
-- **RoadRunner (Binary Go):** Một ứng dụng viết bằng Go làm Proxy đứng trước PHP. Nó giao tiếp với PHP qua Unix Sockets hoặc TCP. Ưu điểm là cực kỳ ổn định, dễ cấu hình và không cần cài thêm PHP Extension đặc thù.
+- **Swoole:** PHP extension cung cấp server/runtime và coroutine APIs. Coroutine concurrency không đồng nghĩa code PHP tùy ý chạy song song trên nhiều thread; phải hiểu hook, blocking call và extension compatibility.
+- **RoadRunner:** Worker PHP được quản lý bởi binary Go và giao tiếp qua process protocol. Cả hai runtime đều có yêu cầu version, deployment và lifecycle riêng; lựa chọn theo extension cần dùng, operating model và khả năng debug, không theo tuyên bố “ổn định hơn” chung chung.
 
 ## 3. "Hố tử thần": Vấn đề về State Management
 
@@ -36,18 +36,12 @@ Nếu bạn thêm một phần tử vào mảng `static` trong class ở mỗi r
 
 ### 3.2 State Leak (Rò rỉ dữ liệu)
 
-Hãy tưởng tượng User A đăng nhập, bạn lưu thông tin user vào một Singleton Service. Request của User B đến ngay sau đó và Worker đó vẫn đang giữ dữ liệu của User A. User B bỗng dưng thấy mình đang ở trong tài khoản của User A. **Cực kỳ nguy hiểm!**
+Service sống lâu có thể giữ mutable request/user data nếu developer ghi dữ liệu đó vào property static/singleton. Request kế tiếp trên cùng worker có thể quan sát state cũ nếu lifecycle không reset. Không phải mọi singleton đều unsafe; rủi ro nằm ở state phụ thuộc request được giữ qua boundary. Không lưu principal, request, mutable collection hay per-request cache vào object sống lâu trừ khi framework bảo đảm reset và behavior đó đã được kiểm chứng.
 
 ## 4.Câu hỏi nhanh
 
-**Câu hỏi:** Làm thế nào để đảm bảo một Singleton Service trong Laravel Octane được "reset" lại trạng thái sau mỗi request?
-
-**Trả lời:**
-Laravel Octane cung cấp cơ chế reset tự động cho một số service core. Tuy nhiên với service của bạn, bạn có 2 cách:
-
-1. **Sử dụng `terminating` callback:** Đăng ký trong Service Provider để dọn dẹp data khi request kết thúc.
-2. **Khai báo trong `config/octane.php`:** Thêm class của bạn vào mảng `flush`. Octane sẽ tự động xóa instance đó khỏi Container sau mỗi request, ép buộc Laravel phải khởi tạo lại từ đầu cho request sau.
+Không dựa vào một cấu hình “flush mọi custom singleton” nếu chưa xác minh trên Octane version/worker đang chạy. Cách an toàn nhất thường là stateless service: truyền dữ liệu request vào method, không giữ nó trong property. Nếu dependency cần reset, dùng lifecycle hook/documented listener của đúng version, viết test hai request liên tiếp trên cùng worker với hai user khác nhau và quan sát state đã được xóa.
 
 ## 5. Kết luận
 
-Laravel Octane là bước nhảy vọt về hiệu năng. Tuy nhiên, nó đòi hỏi lập trình viên phải có tư duy về **Memory Management** và **Stateless Architecture**. Đừng dùng Octane nếu bạn chưa hiểu rõ cách quản lý biến Static trong PHP.
+Chỉ cân nhắc Octane khi profile cho thấy bootstrap/runtime overhead đáng kể và workload có đủ concurrency để lợi ích vượt chi phí vận hành. Trước rollout, kiểm state leakage, memory growth, worker recycle, graceful shutdown, extension compatibility và queue/HTTP lifecycle. Đo p95/p99, throughput, CPU/memory và error rate; giữ canary/rollback. Persistent worker không tự giải quyết DB bottleneck, và PHP-FPM có thể phù hợp hơn nếu ứng dụng stateless nhưng chủ yếu chờ I/O.

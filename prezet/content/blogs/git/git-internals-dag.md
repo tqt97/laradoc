@@ -7,23 +7,23 @@ image: /prezet/img/ogimages/blogs-git-git-internals-dag.webp
 tags: [git, architecture, internals, data-structures]
 ---
 
-## 1. Bản chất: Git không lưu Diff
+## Object model: snapshot logic, delta vật lý
 
-Git là một hệ thống quản lý snapshot. Mỗi commit là một nút trong đồ thị, chứa trỏ tới một "Root Tree" (cấu trúc thư mục) và các "Parent Commits".
+Ở tầng object model, commit trỏ tới tree đại diện trạng thái cây thư mục tại thời điểm đó; tree chứa mode, tên và object ID của blob/tree con. Blob lưu nội dung file, không giữ tên file. Commit còn chứa parent(s), author/committer metadata và message. Merge commit có nhiều parent. Object ID được tính từ type/content, nên thay nội dung tạo object khác.
 
-## 2. Các khái niệm cốt lõi
+Không diễn giải “Git không lưu diff” thành “Git luôn lưu full copy vật lý cho mọi commit”. Packfile có thể delta-compress object để giảm disk; diff là cách so sánh hai tree, còn snapshot là mô hình nội dung mà object graph biểu diễn.
 
-- **Blob:** Nội dung file thuần túy (không chứa tên file).
-- **Tree:** Tương đương với thư mục, chứa danh sách các Blob/Tree con.
-- **Commit:** Chứa con trỏ tới Tree, thông tin người commit, và danh sách các cha (parent).
-- **Branch:** Chỉ là một "cái tên" trỏ tới một Commit ID.
+## Refs, HEAD và DAG
 
-## 3. Tại sao kiến trúc này quan trọng?
+Branch là ref có thể di chuyển trỏ tới commit; nó không nhất thiết luôn là một file text riêng vì refs có thể được lưu packed hoặc qua backend khác. `HEAD` thường trỏ tới branch đang checkout; detached HEAD trỏ trực tiếp tới commit. Tạo branch chủ yếu tạo/cập nhật ref nên rẻ, nhưng checkout vẫn có thể cần cập nhật nhiều file trong working tree.
 
-- **Immutability (Tính bất biến):** Commit không bao giờ thay đổi. Khi bạn sửa code, bạn tạo ra một bản snapshot mới. Điều này giúp tính toàn vẹn dữ liệu cực cao.
-- **Branching cực rẻ:** Vì chỉ là thay đổi con trỏ, tạo branch chỉ tốn vài bytes.
+Commit objects được định danh bằng nội dung và không sửa tại chỗ theo mô hình bình thường; rebase/amend tạo commit mới rồi di chuyển ref. Commit cũ có thể còn trong object database một thời gian và được phục hồi qua reflog trước khi garbage collection xóa object unreachable.
 
-## 4. Câu hỏi nhanh
+## Đọc thao tác lịch sử bằng graph
 
-**Q: Sự khác biệt giữa `git reset --hard` và `git checkout` một commit cũ?**
-**A:** `reset` di chuyển con trỏ nhánh (branch) về commit cũ, ghi đè working tree. `checkout` chỉ di chuyển `HEAD` sang trạng thái "Detached HEAD", không thay đổi lịch sử của nhánh đó.
+- `merge` tạo kết nối parent giữa hai lịch sử; có thể fast-forward nếu nhánh đích chưa phân kỳ.
+- `rebase` phát lại commit trên base mới và tạo object commit mới; không rebase lịch sử đã chia sẻ nếu chưa phối hợp.
+- `reset` di chuyển current branch ref và có thể cập nhật index/working tree tùy mode; `--hard` bỏ thay đổi tracked trong working tree/index.
+- `switch --detach <commit>` đổi sang detached HEAD, không tạo branch tự động. Tạo ref nếu cần giữ commit mới.
+
+Thực hành trên repository mẫu: dùng `git cat-file -p <commit>` để xem object, `git ls-tree <tree>` để lần tree, `git log --graph --decorate --oneline --all` để quan sát DAG và `git reflog` để tìm ref vừa di chuyển. Luôn kiểm `git status` trước `reset --hard`; untracked files không được bảo toàn theo ý muốn nếu bị dọn thủ công.

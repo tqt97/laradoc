@@ -7,25 +7,20 @@ image: /prezet/img/ogimages/blogs-refactoring-characterization-testing.webp
 tags: [testing, legacy-code, refactoring]
 ---
 
-## 1. Bài toán
+Characterization test ghi lại hành vi đang quan sát được của code legacy để tạo điểm so sánh trước khi thay cấu trúc. Nó không chứng minh hành vi hiện tại đúng với nghiệp vụ. Hãy phân biệt “preserve behavior” với “assert desired behavior” để test không biến bug cũ thành contract vĩnh viễn.
 
-Bạn cần refactor một hàm tính giá cực kỳ phức tạp (300 dòng, không test). Bạn sửa một chỗ, tính năng khác lại lỗi.
+## Thiết lập một fixture có thể tin cậy
 
-## 2. Giải pháp: Characterization Test
+Chọn entry point thật và cố định các yếu tố không liên quan: thời gian, timezone, locale, thứ tự dữ liệu, random seed, DB state và response của dependency. Ghi rõ input, output cùng side effect có ý nghĩa như row thay đổi, event phát ra hoặc message gửi. Chỉ lưu snapshot JSON khi format ổn định và diff dễ review; snapshot khổng lồ che mất thay đổi quan trọng.
 
-Đừng cố test xem hàm đó chạy "đúng" hay không (vì bạn còn chưa biết đúng là gì). Hãy viết test để ghi lại xem hiện tại nó chạy "thế nào" (Input gì -> Output đó).
+Ví dụ importer legacy có trạng thái DB cố định gồm một đơn `pending` và một đơn `shipped`; input yêu cầu hủy cả hai. Test quan sát được một đơn đổi sang `cancelled`, một đơn bị bỏ qua và summary trả hai dòng đã đọc. Nếu chưa biết quy tắc này đúng hay sai, đặt tên test theo “current behavior” và ghi chú cần xác minh với product/owner.
 
-- **Quy trình:**
-    1. Chạy hàm với các bộ Input đa dạng.
-    2. Lưu kết quả Output vào file JSON.
-    3. Viết test so sánh kết quả refactor với file JSON đó.
+## Quy trình refactor an toàn
 
-## 3. Lợi ích
+1. Tạo characterization test quanh public boundary, không khóa mọi chi tiết nội bộ.
+2. Chạy test trên code cũ và kiểm tra fixture ổn định qua nhiều lần chạy.
+3. Refactor từng bước nhỏ; nếu output đổi, phân loại đó là regression hay sửa bug đã được duyệt.
+4. Sau khi hiểu domain, bổ sung test theo invariant mong muốn và đổi expected output có chủ đích.
+5. Xóa test characterization chỉ khi test mới bảo vệ đủ contract/side effect, hoặc giữ một số test ở boundary như regression fixture.
 
-- **Đóng băng hành vi:** Đảm bảo sau khi refactor, kết quả vẫn y hệt như cũ.
-- **Tự tin:** Bạn có thể đổi cấu trúc code hoàn toàn mà không sợ sai lệch nghiệp vụ.
-
-## 4. Câu hỏi nhanh
-
-**Q: Khi nào nên xóa các test này?**
-**A:** Sau khi bạn đã hiểu hoàn toàn logic nghiệp vụ và viết lại bộ test mới (Unit Test) dựa trên logic thực tế (thay vì dựa trên hành vi cũ).
+Không “ghi lại mọi output rồi coi đó là chuẩn”: nondeterminism, timestamp, thứ tự không contract và PII làm snapshot nhiễu/rủi ro. Đối với side effect ngoài process, dùng fake/contract test hoặc sandbox phù hợp; không gửi email/thanh toán thật để chụp baseline.

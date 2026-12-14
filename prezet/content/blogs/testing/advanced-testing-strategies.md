@@ -7,32 +7,35 @@ image: /prezet/img/ogimages/blogs-testing-advanced-testing-strategies.webp
 tags: [testing, tdd, laravel, mocking, clean-code]
 ---
 
-## 1. Mocking nâng cao
+## Chọn test level theo rủi ro
 
-Đừng chỉ mock Facades. Hãy dùng **Dependency Injection** để inject Interface vào class, sau đó Mock Interface đó.
+Test unit cho quyết định thuần và state transition; feature/integration test cho HTTP, DB transaction, queue dispatch và serialization thật; contract test cho giao tiếp với provider. Một bộ unit test nhanh không chứng minh migration, queue payload hay config production tương thích. Chọn số lượng nhỏ nhất các boundary test đủ bắt failure mode quan trọng.
 
-- Sử dụng `Mockery::mock()` hoặc `$this->mock()` (của Laravel) để kiểm tra các service bên thứ ba mà không cần gọi API thật.
+## Mock ở ranh giới, không mock kiến trúc mong muốn
 
-## 2. Testing Logic phức tạp với DTO
+Mockery/Laravel mock hữu ích để ép timeout, lỗi provider hoặc kết quả hiếm mà không gọi dịch vụ thật. Mock một interface do use case sở hữu giúp test quyết định use case; nếu interface chỉ phản chiếu từng method của SDK, mock có thể khóa implementation mà không bảo vệ contract bên ngoài. Giữ một integration/contract test kiểm ánh xạ request, auth, status/error và retry semantics của adapter.
 
-Để test logic phức tạp:
+```php
+$gateway->shouldReceive('capture')
+    ->once()
+    ->with('auth-42', 120000, 'VND', 'attempt-7')
+    ->andReturn(CaptureOutcome::Unknown);
 
-- Đưa logic vào các **Action Classes**.
-- Test Action Class như một Unit thuần túy. Dùng DTO để đảm bảo dữ liệu đầu vào luôn đúng chuẩn (Type-safety).
+$result = $action->handle($command);
 
-## 3. TDD (Test-Driven Development)
+$this->assertSame(CaptureStatus::NeedsReconciliation, $result->status);
+```
 
-Quy trình:
+Assert side effect/decision có ý nghĩa. Nếu test chỉ verify method call mà không kiểm trạng thái nghiệp vụ, nó có thể pass trong khi hệ thống lưu sai kết quả. Tránh mock collaborator nội bộ đến mức test không chạy logic cần bảo vệ.
 
-1. **Red:** Viết test fail trước.
-2. **Green:** Viết code tối thiểu để test pass.
-3. **Refactor:** Tối ưu code mà vẫn giữ test pass.
-=> Giúp bạn không bao giờ viết code thừa (YAGNI).
+## DTO và validation boundary
 
-## 4. Quizz cho phỏng vấn
+DTO giúp biểu diễn input đã parse, nhưng constructor/type declaration không thay thế authorization, range validation hay invariant liên quan DB. Test chuyển dữ liệu HTTP/CSV thành command riêng với field missing, timezone, enum lạ và giá trị biên. Giữ một đường test từ entry point tới persistence khi mapping là nguồn rủi ro.
 
-**Q: Mocking quá nhiều có hại không?**
-**A:** Rất hại! Nó làm test của bạn bị "dính" (brittle). Khi refactor implementation bên trong, test fail dù logic nghiệp vụ vẫn đúng. Chỉ Mock những thứ bên ngoài (API, Mail, Queue).
+## TDD là vòng phản hồi, không phải bảo đảm YAGNI
 
-**Q: Làm sao test code "xấu" (Legacy code)?**
-**A:** Dùng **Characterization Testing**: Viết test cho hành vi hiện tại (dù nó sai) để ghi lại, sau đó refactor từ từ.
+Red-Green-Refactor giúp kiểm tra giả thuyết nhỏ: test thất bại đúng vì behavior thiếu, code tối thiểu làm nó pass, rồi refactor trong khi giữ contract. TDD không bảo đảm không viết code thừa hay test đủ; chất lượng phụ thuộc ca được chọn và feedback. Với legacy, characterization test ghi hiện trạng cần phân biệt với test yêu cầu nghiệp vụ; xem [chiến lược đóng băng hành vi](/blogs/refactoring/characterization-testing).
+
+## Bộ test cho lỗi không đồng bộ
+
+Với timeout sau khi gửi payment request, fake kiểm `Unknown` và state cần đối soát; test DB kiểm transaction/idempotency; contract test kiểm adapter/provider. Thử duplicate callback, retry cùng idempotency key, payload khác với key cũ, worker crash giữa commit và publish, cùng migration có worker cũ/new chạy song song. Đưa concurrency test vào DB/runtime tương ứng khi race là rủi ro; SQLite unit test không chứng minh locking của production engine.

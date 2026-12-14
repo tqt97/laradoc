@@ -7,24 +7,35 @@ image: /prezet/img/ogimages/blogs-javascript-js-memory-leaks.webp
 tags: [javascript, memory-management, debugging, performance]
 ---
 
-## 1. Nguyên nhân
+## Leak là retained object không còn giá trị sử dụng
 
-- **Global Variables:** Biến toàn cục không bao giờ bị dọn dẹp.
-- **Closures:** Giữ tham chiếu tới scope cha vô tình khiến object không được giải phóng.
-- **Event Listeners/Timers:** Dùng `addEventListener` hoặc `setInterval` trong React nhưng quên `remove` khi component unmount.
+Heap tăng sau một thao tác không tự chứng minh leak. Browser có thể giữ memory đã cấp để tái sử dụng; cần tìm object còn reachable qua một root nhưng lẽ ra đã hết lifecycle. Các root thường gặp là listener trên `window`/`document`, timer, subscription, cache không bounded, detached DOM được giữ bởi closure hoặc collection toàn cục.
 
-## 2. Công cụ Debug
+Closure không tự động gây leak. Chỉ những object được closure giữ lại và còn reachable qua callback sống lâu mới bị giữ. Tương tự, global state có thể là ownership có chủ đích; vấn đề là lifetime/size không được giới hạn.
 
-- **Chrome DevTools (Memory Tab):** Chụp *Heap Snapshot*. So sánh 2 snapshot trước và sau khi thực hiện thao tác để xem đối tượng nào không được giải phóng.
-- **Detached DOM Nodes:** Kiểm tra nếu bạn đã xóa DOM khỏi trang nhưng vẫn còn biến JS trỏ tới node đó, Browser vẫn giữ node đó trong RAM.
+## Cleanup gắn với ownership
 
-## 3. Quizz Senior
+Ghép cleanup với nơi tạo side effect. `AbortController` gom nhiều listener/request vào một lifecycle:
 
-**Q: "Làm sao để tránh leak khi dùng Event Listener?"**
-**A:** Luôn lưu reference của hàm xử lý và gọi `removeEventListener`. Hoặc dùng `AbortController` (đây là kỹ thuật modern và sạch nhất hiện nay).
+```javascript
+function mountSearch(input, onSearch) {
+  const controller = new AbortController();
+  const { signal } = controller;
 
-## Thực hành và giới hạn
+  input.addEventListener('input', onSearch, { signal });
+  window.addEventListener('resize', onSearch, { signal });
 
-Memory leak phía browser thường đến từ listener, timer, subscription hoặc closure giữ reference tới DOM/component đã rời màn hình. Đừng kết luận chỉ từ heap tăng trong một lần đo; hãy lặp lại cùng flow và so sánh snapshot sau GC.
+  return () => controller.abort();
+}
+```
 
-Mỗi effect cần cleanup đối xứng với setup. Với request async, thêm cancellation hoặc bỏ qua kết quả sau unmount để tránh vừa leak vừa cập nhật state đã hết vòng đời.
+Trong React, effect trả cleanup cho timer/listener/subscription; request có thể abort khi query đổi hoặc component rời màn hình. Cleanup ngăn giữ resource và ngăn kết quả cũ cập nhật state mới, nhưng không thay thế logic xử lý lỗi `AbortError`.
+
+## Tái hiện và xác định retaining path
+
+1. Thực hiện cùng một user flow nhiều lần, sau đó chờ tác vụ hoàn tất.
+2. Chụp heap snapshot sau GC và so với baseline; xem số lượng instance, retained size và retaining path.
+3. Tìm root đang giữ instance (listener, closure, cache, detached node), rồi kiểm tra lifecycle có cleanup hay eviction không.
+4. Lặp lại cùng flow sau thay đổi và xác nhận số instance/retained size ổn định, không chỉ nhìn tổng RAM.
+
+Heap snapshot có thể chứa dữ liệu người dùng trong memory; dùng dữ liệu test phù hợp và không chia sẻ snapshot nhạy cảm. Kiểm tra trên browser/device gần mục tiêu vì heap và timing khác theo engine. `performance.memory` không phải API portable để kết luận mọi browser.

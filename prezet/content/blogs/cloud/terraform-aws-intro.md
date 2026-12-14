@@ -1,64 +1,62 @@
 ---
-title: "Nhập môn Terraform & AWS: Tư duy Hạ tầng bằng Code (IaC)"
-excerpt: Tìm hiểu về Terraform, tại sao lập trình viên hiện đại cần biết về Infrastructure as Code và hướng dẫn cơ bản để khởi tạo hạ tầng AWS bằng code.
+title: "Terraform trên AWS: State, plan và quyền thay đổi hạ tầng"
+excerpt: "Đi từ resource HCL đến workflow team an toàn: provider lock, remote state, IAM, review plan, drift và recovery."
 date: 2026-04-18
 category: Cloud
 image: /prezet/img/ogimages/blogs-cloud-terraform-aws-intro.webp
 tags: [cloud, aws, terraform, iac, devops, automation, infrastructure]
 ---
 
-Bạn đã bao giờ tốn cả buổi sáng để click chuột trên giao diện AWS Console chỉ để tạo một cụm Server, rồi sau đó nhận ra mình quên cấu hình Firewall? **Terraform** sinh ra để chấm dứt cơn ác mộng đó bằng tư duy **Infrastructure as Code (IaC)**.
+Terraform so sánh cấu hình, state và trạng thái provider quan sát được để lập execution plan. IaC giúp review/repeat thay đổi, nhưng môi trường không tự giống nhau 100%: account, region, quota, policy, provider version và dữ liệu runtime vẫn khác. State là mapping giữa resource address và remote object, không chỉ là file tạm.
 
-## 1. IaC là gì và tại sao lại cần thiết?
-
-Hạ tầng bằng code (IaC) nghĩa là thay vì thao tác bằng tay, bạn viết các file cấu hình để định nghĩa hạ tầng của mình.
-
-- **Tính nhất quán:** Bạn có thể tạo 10 môi trường (Dev, Staging, Prod) giống hệt nhau 100%.
-- **Version Control:** Hạ tầng của bạn được lưu trên Git. Bạn biết ai đã thay đổi gì, khi nào.
-- **Tốc độ:** Khởi tạo cả một hệ thống phức tạp chỉ bằng một câu lệnh.
-
-## 2. Terraform: Công cụ "quốc dân" cho IaC
-
-Terraform sử dụng ngôn ngữ **HCL (HashiCorp Configuration Language)**, cực kỳ dễ đọc và mạnh mẽ.
+## Khai báo resource có đầu vào rõ
 
 ```hcl
-# Ví dụ tạo 1 EC2 instance trên AWS
-resource "aws_instance" "web_server" {
-  ami           = "ami-0c55b159cbfafe1f0"
-  instance_type = "t2.micro"
+variable "ami_id" {
+  type        = string
+  description = "AMI hợp lệ trong region/account được chọn"
+}
+
+variable "instance_type" {
+  type    = string
+  default = "t3.micro"
+}
+
+variable "environment" {
+  type = string
+}
+
+resource "aws_instance" "web" {
+  ami           = var.ami_id
+  instance_type = var.instance_type
 
   tags = {
-    Name = "Laravel-Prod-Server"
+    Name        = "web"
+    Environment = var.environment
   }
 }
 ```
 
-## 3. Quy trình làm việc với Terraform
+AMI ID phụ thuộc region, kiến trúc CPU, account và vòng đời image; không copy một ID cố định từ tutorial vào mọi môi trường. Với production, cân nhắc image pipeline, IMDSv2, IAM instance profile tối thiểu, network boundary, encryption và tagging/cost policy.
 
-Có 3 lệnh "thần thánh" bạn cần nhớ:
+## Init, plan, apply
 
-1. **`terraform init`:** Khởi tạo thư mục và tải các provider cần thiết (AWS, Google Cloud...).
-2. **`terraform plan`:** Xem trước những gì Terraform sẽ thay đổi. Đây là bước cực kỳ quan trọng để tránh sai sót.
-3. **`terraform apply`:** Thực thi việc tạo/sửa hạ tầng thực tế.
+`terraform init` tải provider/module; `.terraform.lock.hcl` khóa provider selection/checksum cho môi trường đồng nhất. `plan` cho biết thay đổi dự kiến, còn `apply` thực thi. Review plan cho resource bị replace/destroy, IAM/network exposure, encryption, dependency và ảnh hưởng data trước khi xác nhận. Plan artifact có thể lộ sensitive value nên cần kiểm soát quyền truy cập và retention.
 
-## 4. State File: "Bộ não" của Terraform
+Pin phiên bản Terraform/provider theo quy trình nâng cấp có kiểm thử. Tránh `latest` trong module source; provider/schema update có thể đổi behavior và plan. Không dùng “plan xanh” như bằng chứng workload runtime đúng: nó kiểm thay đổi hạ tầng theo state/provider, không chứng minh ứng dụng hoặc policy nghiệp vụ.
 
-Terraform lưu trạng thái hạ tầng vào một file gọi là `terraform.tfstate`.
+## State là dữ liệu nhạy cảm
 
-- **Lưu ý quan trọng:** Đừng bao giờ sửa file này bằng tay.
-- **Tip Senior:** Trong môi trường làm việc nhóm, hãy lưu file State này trên **S3** và bật tính năng **State Locking** bằng DynamoDB để tránh trường hợp 2 người cùng chạy lệnh một lúc gây xung đột.
+State ánh xạ Terraform address với remote object và có thể chứa secret/metadata. Không commit state local vào repository. Team nên dùng remote backend có encryption, access control, versioning/recovery và locking được backend/provider version thực tế hỗ trợ. Giới hạn IAM theo environment/workspace; không cấp quyền ghi production state rộng hơn nhu cầu.
 
-## 5.Câu hỏi nhanh
+Locking ngăn nhiều apply đồng thời trên cùng state; nó không thay review hay tách blast radius. Chia state theo boundary ownership/permission/recovery có ý nghĩa, không chia tùy tiện để tránh quản lý dependency. Trước import/state surgery, backup state, xác nhận account/region/workspace và hiểu rõ lệnh chỉ bỏ tracking hay thực sự destroy resource.
 
-**Câu hỏi:** Phân biệt sự khác biệt giữa **Terraform** và các công cụ quản lý cấu hình như **Ansible**?
+## Drift và thay đổi ngoài Terraform
 
-**Trả lời:**
-Đây là sự phối hợp chứ không phải thay thế:
+Console hotfix tạo drift. Trước lần apply sau, so plan với thay đổi mong muốn: import resource, sửa configuration để phản ánh thực tế, hoặc revert hotfix theo quy trình. Không xóa state entry để “đồng bộ”; thao tác đó có thể khiến Terraform tạo lại resource hoặc mất liên kết quản lý. Ghi owner và cách xử lý emergency change để drift không thành trạng thái lâu dài.
 
-- **Terraform (Orchestration):** Tập trung vào việc "Xây nhà". Nó tạo ra các tài nguyên thô như: VPC, Subnet, EC2, RDS, Load Balancer.
-- **Ansible (Configuration Management):** Tập trung vào việc "Sắp xếp nội thất". Sau khi Terraform tạo xong server, Ansible sẽ SSH vào để cài đặt PHP, Nginx, cấu hình file `.env` và deploy code.
-*Tư duy hiện đại:* Người ta thường dùng Terraform để tạo hạ tầng, sau đó dùng Docker để đóng gói ứng dụng, giảm bớt sự phụ thuộc vào Ansible.
+## Pipeline và quyền vận hành
 
-## 6. Kết luận
+PR có thể chạy `fmt`, validate và plan với credential tối thiểu cần thiết. Apply production nên dùng protected environment/approval và identity ngắn hạn khi hạ tầng hỗ trợ. Lưu ai áp dụng, commit/plan được duyệt, account/region/state key và kết quả apply. Tách quyền deploy ứng dụng khỏi quyền thay IAM/network nếu mô hình rủi ro yêu cầu.
 
-Terraform giúp xóa bỏ rào cản giữa Developer và SysAdmin. Khi bạn làm chủ được hạ tầng bằng code, bạn thực sự nắm giữ quyền năng vận hành hệ thống một cách chuyên nghiệp và tự động hóa hoàn toàn.
+Thử flow trên sandbox trước khi quản lý resource có dữ liệu: tạo, update, destroy, import và restore state. Thay đổi IAM/network/DB có thể gây outage hoặc mất dữ liệu; Terraform không tự cung cấp rollback cho mọi resource. Viết kế hoạch phục hồi riêng cho thao tác phá hủy và kiểm phương án backup/restore.

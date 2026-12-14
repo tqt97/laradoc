@@ -7,29 +7,31 @@ image: /prezet/img/ogimages/blogs-javascript-js-event-loop-deep-dive.webp
 tags: [javascript, performance, event-loop]
 ---
 
-## 1. Bản chất
+## Một vòng trong browser
 
-JavaScript đơn luồng. Nó xử lý bất đồng bộ thông qua:
+JavaScript chạy synchronous code trên execution thread hiện tại. Khi call stack rỗng, browser chọn task từ task source theo scheduling rules; sau task, runtime thực hiện microtask checkpoint và xử lý microtasks cho đến khi hàng đợi rỗng. Browser có thể chọn cơ hội render giữa các công việc này, nhưng không render sau từng callback. Promise reaction và `queueMicrotask()` là microtask; timer callback được đưa vào task queue sau khi delay tối thiểu và điều kiện scheduling cho phép.
 
-- **Call Stack:** Xử lý lệnh đồng bộ.
-- **Macrotask Queue:** `setTimeout`, `setInterval`.
-- **Microtask Queue:** `Promise.resolve`, `MutationObserver`, `queueMicrotask`.
+```javascript
+console.log('A');
+setTimeout(() => console.log('timer'), 0);
+Promise.resolve().then(() => {
+  console.log('promise');
+  queueMicrotask(() => console.log('nested microtask'));
+});
+console.log('B');
+// A, B, promise, nested microtask, timer
+```
 
-## 2. Thứ tự thực thi (Quan trọng)
+Microtask được thêm trong checkpoint tiếp tục chạy trước task kế tiếp. Một vòng lặp tự enqueue microtask vô hạn có thể ngăn browser tới cơ hội render; `setTimeout(fn, 0)` chỉ nhường sang task sau, không có nghĩa chạy ngay hoặc đúng sau một millisecond.
 
-1. Chạy hết Call Stack.
-2. Chạy hết toàn bộ **Microtasks** (ưu tiên cao).
-3. Chạy một Macrotask.
-4. Lặp lại.
+## `await` không tạo thread
 
-## 3. Quizz Senior
+`await` tạm dừng continuation của async function cho đến khi Promise settle; phần đồng bộ sau `await` được lên lịch tiếp tục qua Promise job. Nó không làm CPU-bound code tự chạy song song. Tác vụ nặng trên main thread vẫn chặn input và render; cần chia nhỏ công việc có thể nhường giữa các phần hoặc chuyển tính toán phù hợp sang Web Worker.
 
-**Q: "Nếu có 100 Promise (microtask) và 1 setTimeout (macrotask), cái nào chạy trước?"**
-**A:** Microtasks (Promise) sẽ chạy hết sạch rồi mới đến Macrotask (setTimeout). Nếu Promise tiếp tục tạo ra Promise mới, Macrotask có thể bị "bỏ đói" (Starvation).
-**Mẹo:** Đừng block Event Loop bằng việc tạo ra quá nhiều Microtasks trong một tick.
+## Browser và Node.js không có một queue duy nhất
 
-## Thực hành và giới hạn
+Mô hình browser ở trên không mô tả đầy đủ Node.js. Node có phases cho timers, poll, check và xử lý I/O; `setImmediate`, timer, Promise microtasks và `process.nextTick()` có quy tắc riêng. Thứ tự giữa timer và I/O có thể phụ thuộc nơi callback được enqueue. Khi dự đoán thứ tự, ghi rõ runtime/version và vị trí thực thi thay vì gọi mọi callback là “macrotask”.
 
-Đừng dùng Event Loop như lời giải thích chung cho mọi vấn đề bất đồng bộ. Hãy phân biệt microtask (Promise) và task (timer, I/O), vì một chuỗi microtask quá dài có thể trì hoãn việc render hoặc xử lý request tiếp theo.
+## Cách debug độ trễ
 
-Khi debug, đo thời điểm enqueue và execute thay vì chỉ thêm `setTimeout`. Một ví dụ nhỏ với `Promise.resolve()`, `queueMicrotask()` và `setTimeout()` sẽ giúp người đọc dự đoán đúng thứ tự.
+Tách thời gian chờ I/O khỏi CPU time của callback. Dùng Performance panel/Long Tasks để tìm đoạn main-thread dài, trace enqueue-to-run cho callback và kiểm xem microtask chain có làm trễ rendering. Một demo thứ tự callback hữu ích để học, nhưng không thay thế trace trên thiết bị và workload thực tế.

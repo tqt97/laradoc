@@ -7,24 +7,34 @@ image: /prezet/img/ogimages/blogs-react-performance-optimization.webp
 tags: [react, performance, memoization, optimization]
 ---
 
-## 1. Bài toán
+## Render, commit và DOM là ba việc khác nhau
 
-Mỗi khi Component cha render, toàn bộ Component con cũng re-render theo. Nếu cây UI lớn, ứng dụng sẽ bị lag.
+Khi parent render, React có thể gọi component con để tính cây element mới; điều đó không có nghĩa mọi node DOM bị tạo lại hoặc mọi effect chạy lại. React so sánh output rồi commit phần thay đổi cần thiết. Tránh kết luận hiệu năng từ số lần log render nếu chưa biết bottleneck là render CPU, commit/layout, network hay JavaScript tải ban đầu.
 
-## 2. Công cụ
+## Đo trước khi memoize
 
-- **`React.memo`:** Chỉ re-render nếu `props` thay đổi.
-- **`useMemo`:** Ghi nhớ kết quả của một phép tính toán phức tạp.
-- **`useCallback`:** Ghi nhớ instance của hàm để truyền xuống component con mà không làm con re-render.
+Dùng React Profiler hoặc browser Performance trace trên tương tác chậm thực tế. Ghi component/commit duration, số lần render, props/state/context làm thay đổi output và kích thước list. Tối ưu source: tránh state đặt quá cao khiến nhiều nhánh phụ thuộc, tách state cập nhật thường xuyên, dùng list virtualization khi DOM quá lớn và giảm công việc lặp trong render.
 
-## 3. Tư duy Senior: "Đừng tối ưu sớm"
+## `memo`, `useMemo`, `useCallback`
 
-- Việc dùng `memo` tốn chi phí so sánh (shallow comparison). Nếu component render nhanh, việc so sánh props còn tốn kém hơn việc re-render.
-- **Quy tắc:** Chỉ dùng `memo` khi component con "nặng" hoặc được render lại quá nhiều lần (ví dụ: trong List/Table).
+- `memo(Component)` có thể bỏ qua render do parent khi props shallow-equal; state/context của chính component vẫn có thể làm nó render. Custom comparator cần đúng semantics và cũng có cost.
+- `useMemo` cache kết quả tính toán giữa các render khi dependencies không đổi; dùng cho phép tính đo được là đáng kể hoặc để giữ identity khi một consumer cần.
+- `useCallback` giữ identity của function theo dependency; chủ yếu có ích khi identity đó tham gia memoization/subscription contract.
 
-## 4. Quizz Phỏng vấn
+```jsx
+const Row = memo(function Row({ item, onOpen }) {
+  return <button onClick={() => onOpen(item.id)}>{item.name}</button>;
+});
 
-**Q: Khi nào `useMemo` không có tác dụng?**
-**A:** Khi các dependencies trong `useMemo` thay đổi ở mỗi lần render (ví dụ: khai báo một object/array mới ngay trong component cha).
-**Q: Sự khác biệt giữa `useMemo` và `useCallback`?**
-**A:** `useMemo` trả về **giá trị** (kết quả tính toán). `useCallback` trả về **hàm** (function) đã được ghi nhớ.
+function Results({ items, onOpen }) {
+  return items.map(item => <Row key={item.id} item={item} onOpen={onOpen} />);
+}
+```
+
+Nếu `onOpen` được tạo mới mỗi render, `Row` nhận prop khác identity và memo có thể không bỏ qua render. Có thể ổn định callback khi profiler chứng minh cần và dependencies đúng; không bỏ dependency để ép function đứng yên vì stale closure tạo bug dữ liệu.
+
+## Cân nhắc chi phí và correctness
+
+Memoization giữ reference/cache và thêm dependency/comparison logic. `useMemo` không phải nơi lưu state semantic; React có thể bỏ cache theo lifecycle/runtime behavior, nên kết quả tính toán phải tái tạo được. Tránh memo hóa primitive/rẻ nếu không có lợi ích đo được. Với component list lớn, đo cả render và DOM; chỉ `memo` không giảm số node, còn virtualization thay đổi số node hiện diện.
+
+Sau mỗi thay đổi, chạy lại cùng interaction và so sánh trace, memory cùng correctness. Kiểm click, keyboard, dữ liệu đổi, locale/context đổi và callback side effect để đảm bảo tối ưu không làm UI dùng stale props.

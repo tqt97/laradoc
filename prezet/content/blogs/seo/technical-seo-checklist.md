@@ -7,34 +7,29 @@ tags: ["seo", "technical", "web"]
 category: seo
 ---
 
-## SEO kỹ thuật là nền tảng
+## Bắt đầu từ crawl, index và canonical
 
-Trước khi bạn nghĩ đến việc viết nội dung hay, website của bạn cần phải có một nền tảng kỹ thuật vững chắc để các bot của Google có thể dễ dàng thu thập thông tin (crawling) và lập chỉ mục (indexing).
+Kiểm tra theo URL thật sau deploy, không chỉ file cấu hình. `robots.txt` điều khiển crawl, không phải access control và không bảo đảm URL bị loại khỏi index. Trang cần loại index phải cho crawler đọc directive `noindex`; không chặn chính URL đó bằng robots. Sitemap chỉ liệt kê URL canonical, có thể index và trả status phù hợp; gửi sitemap giúp discovery nhưng không bảo đảm crawl/index.
 
-### 1. File Robots.txt và Sitemap.xml
+Với mỗi template, kiểm response status, title/description, canonical tự tham chiếu, robots meta/header, hreflang nếu có, internal links và nội dung render. Dùng Search Console URL Inspection hoặc crawler để so sánh HTML server với rendered page. Tránh canonical tất cả filter/pagination về một URL nếu mỗi URL đại diện nội dung khác.
 
-- **Robots.txt:** Đảm bảo bạn không vô tình chặn bot truy cập vào các thư mục quan trọng.
-- **Sitemap.xml:** Luôn cập nhật và khai báo trong Google Search Console để giúp Google tìm thấy các bài viết mới nhanh hơn.
+## URL, redirect và lỗi vận hành
 
-### 2. HTTPS và Bảo mật
+URL ổn định, nhất quán về host/protocol/trailing slash và không tạo vô hạn tổ hợp query. Khi đổi URL, redirect trực tiếp sang URL thay thế gần nhất, cập nhật internal links, canonical và sitemap. 301/308 phù hợp cho chuyển đổi bền vững; 302/307 cho tạm thời theo semantics. Không redirect mọi URL đã xóa về homepage: trả 404/410 khi không có tương đương. Redirect không bảo đảm giữ nguyên toàn bộ tín hiệu xếp hạng.
 
-Google ưu tiên các trang web sử dụng giao thức HTTPS an toàn. Đảm bảo chứng chỉ SSL của bạn luôn còn hạn.
+Theo dõi 5xx, redirect chain/loop, soft 404, orphan pages, duplicate canonical và crawl trap từ filter/search. Chỉ số “found but not indexed” cần phân tích chất lượng/nội dung và tín hiệu, không thể chữa bằng tăng crawl budget cho mọi site.
 
-### 3. Cấu trúc URL thân thiện
+## Structured data và HTTPS
 
-URL nên ngắn gọn, chứa từ khóa và dễ đọc.
+JSON-LD phải khớp nội dung nhìn thấy và loại entity thực tế. Structured data giúp máy hiểu entity/quan hệ nhưng không bảo đảm rich result; chỉ khai báo type đủ điều kiện và validate lỗi trước publish. Không gắn review/FAQ markup để xin hiển thị khi trang không đáp ứng policy/eligibility.
 
-- **Tốt:** `domain.com/seo/technical-seo-checklist`
-- **Xấu:** `domain.com/post/12345?ref=xyz`
+HTTPS bảo vệ kết nối và là tín hiệu xếp hạng nhẹ, nhưng không thay nội dung hữu ích hay indexability. Kiểm chứng certificate chain/expiry, redirect HTTP→HTTPS, mixed content, canonical và sitemap đều dùng HTTPS.
 
-### 4. Dữ liệu cấu trúc (Schema Markup)
+## Checklist phát hành
 
-Sử dụng JSON-LD để giúp Google hiểu rõ hơn về nội dung của bạn (Ví dụ: Article, Product, Review, FAQ). Điều này giúp bài viết của bạn có thể hiển thị dưới dạng **Rich Snippets** trên trang kết quả tìm kiếm.
-
-### 5. Kiểm tra lỗi 404 và Redirect
-
-Sử dụng redirect 301 cho các trang cũ đã bị xóa để không làm mất đi giá trị liên kết (link juice) đã xây dựng được.
-
-## Kết luận
-
-SEO kỹ thuật là một quá trình liên tục. Hãy thường xuyên sử dụng các công cụ như **Screaming Frog** hoặc **Ahrefs Audit** để phát hiện và sửa lỗi kịp thời.
+- [ ] URL mới trả status đúng, được link nội bộ và có canonical phù hợp.
+- [ ] robots/noindex không vô tình chặn hoặc cho index staging/private content.
+- [ ] Sitemap chỉ chứa URL canonical, status 200 và thời điểm cập nhật có ý nghĩa.
+- [ ] Redirect không loop, không chain dài, không đưa trang không tương đương về homepage.
+- [ ] Structured data validate và phản ánh nội dung thật; không kỳ vọng rich result được bảo đảm.
+- [ ] Search Console/crawler theo dõi sau deploy và có owner xử lý lỗi.
