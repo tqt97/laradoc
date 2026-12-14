@@ -30,7 +30,7 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   **Trả lời:**
 
 - `title`: Hiện lên trên tab trình duyệt và tiêu đề kết quả tìm kiếm.
-- `description`: Đoạn tóm tắt nội dung trang dưới tiêu đề trên Google.
+- `description`: gợi ý snippet; search engine có thể rewrite theo query/context và không bắt buộc hiển thị. Viết mô tả chính xác, hữu ích; không nhồi từ khóa.
 
 </details>
 
@@ -52,14 +52,14 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q6: HTTPS có quan trọng cho SEO không?</summary>
   
   **Trả lời:**
-  Có. Google ưu tiên các trang web bảo mật (HTTPS) hơn so với HTTP thông thường.
+  HTTPS bảo vệ dữ liệu trên đường truyền và là tín hiệu xếp hạng nhẹ; nó không bù được nội dung kém, UX yếu hoặc lỗi crawl/index. Khi chuyển HTTP sang HTTPS, cần redirect nhất quán, canonical/sitemap dùng URL mới và theo dõi Search Console để phát hiện mixed content hoặc chuỗi redirect.
 </details>
 
 <details>
   <summary>Q7: Robots.txt là gì?</summary>
   
   **Trả lời:**
-  Là file chỉ dẫn cho các con bot của Search Engine biết trang nào được phép bò (crawl) và trang nào không.
+  `robots.txt` điều khiển crawler có crawl URL path hay không; nó không phải access control và disallow không bảo đảm URL biến khỏi index nếu URL được biết qua link. Dùng authentication cho dữ liệu private; `noindex` cần crawler được đọc trang để thấy directive. Không block crawler khỏi trang cần render/index.
 </details>
 
 <details>
@@ -80,7 +80,7 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q10: Tốc độ tải trang lý tưởng là bao nhiêu?</summary>
   
   **Trả lời:**
-  Thường là dưới 2-3 giây. Sau 3 giây, tỷ lệ người dùng thoát trang tăng vọt.
+  Không có một ngưỡng thời gian tải tổng thể phù hợp mọi trang hoặc thiết bị. Đặt SLO theo hành trình và phân khúc người dùng; theo dõi field data ở p75 cùng LCP, INP, CLS, TTFB và tỷ lệ hoàn thành tác vụ. Mốc 3 giây không phải ranh giới phổ quát giữa giữ chân và rời trang; đo trên dữ liệu thực và xác định phần gây chậm trước khi tối ưu.
 </details>
 
 ## Trung cấp (Intermediate)
@@ -89,11 +89,13 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q1: Core Web Vitals là gì? Kể tên 3 chỉ số chính.</summary>
   
   **Trả lời:**
-  Là bộ chỉ số của Google đo lường trải nghiệm người dùng:
+  Core Web Vitals đo loading, interactivity và visual stability. Đánh giá theo phân vị 75 của field data phù hợp, không chỉ một Lighthouse lab run:
 
-  1. **LCP (Largest Contentful Paint):** Tốc độ tải nội dung chính.
-  2. **FID (First Input Delay):** Khả năng phản hồi khi người dùng click.
-  3. **CLS (Cumulative Layout Shift):** Độ ổn định của giao diện khi load.
+  1. **LCP:** thời điểm phần tử nội dung lớn nhất được render; good ≤ 2.5s.
+  2. **INP:** độ trễ tương tác quan sát xuyên phiên; good ≤ 200ms. FID là metric cũ đã được thay bằng INP.
+  3. **CLS:** tổng dịch chuyển layout bất ngờ; good ≤ 0.1.
+
+Threshold là rating boundary, không phải guarantee ranking hay target tối ưu cho mọi route. Phân đoạn field data theo page/device/network và kết hợp trace để tìm cause.
 
 </details>
 
@@ -111,7 +113,7 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q3: Lazy Loading ảnh là gì? Tại sao nên dùng?</summary>
   
   **Trả lời:**
-  Chỉ load ảnh khi người dùng cuộn chuột tới vùng chứa ảnh đó. Giúp giảm thời gian load trang ban đầu và tiết kiệm băng thông.
+  Lazy-load ảnh ngoài viewport để giảm initial network/decoding work; tránh lazy-load LCP/hero image vì có thể làm chậm nội dung chính. Khai báo width/height hoặc aspect ratio để giảm layout shift; dùng responsive source/sizes theo viewport.
 </details>
 
 <details>
@@ -125,14 +127,14 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q5: WebP là gì và tại sao nó tốt hơn JPEG/PNG?</summary>
   
   **Trả lời:**
-  Là định dạng ảnh hiện đại của Google, có độ nén cao hơn (dung lượng nhỏ hơn 25-35%) nhưng vẫn giữ được chất lượng tương đương.
+  WebP hỗ trợ lossy/lossless, alpha và animation trong browser ecosystem rộng. So sánh quality/bytes/encode cost trên asset thật; không có tỷ lệ tiết kiệm cố định so với JPEG/PNG vì phụ thuộc source, encoder và quality.
 </details>
 
 <details>
   <summary>Q6: Canonical URL là gì và tại sao cần nó?</summary>
   
   **Trả lời:**
-  Dùng để chỉ định trang web "gốc" khi có nhiều URL chứa nội dung trùng lặp, tránh bị Search Engine phạt.
+  `rel=canonical` là signal giúp search engine chọn preferred URL trong nhóm duplicate/near-duplicate; không phải directive tuyệt đối và không "tránh bị phạt" tự động. Chọn target crawlable, tương đương nội dung, consistent với internal links/sitemap/redirect; canonical sai hoặc xung đột có thể bị bỏ qua.
 </details>
 
 <details>
@@ -146,14 +148,14 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q8: Mobile-First Indexing là gì?</summary>
   
   **Trả lời:**
-  Google sử dụng phiên bản di động của trang web để lập chỉ mục và xếp hạng thay vì phiên bản desktop.
+  Mobile-first indexing nghĩa là Google chủ yếu dùng mobile-rendered content để indexing; đảm bảo content, metadata, robots directives và structured data cần index tương đương giữa mobile/desktop. Responsive design giúp parity nhưng không tự đảm bảo crawl/index.
 </details>
 
 <details>
   <summary>Q9: Gzip và Brotli compression khác nhau như thế nào?</summary>
   
   **Trả lời:**
-  Đều là thuật toán nén dữ liệu khi truyền từ server tới browser. Brotli (của Google) cho tỷ lệ nén tốt hơn Gzip khoảng 15-20%.
+  Cả hai nén representation trước truyền tải. Brotli thường nén text hiệu quả trong nhiều workload nhưng tỷ lệ/CPU phụ thuộc content và quality setting; benchmark latency, CPU và cache variants. Response phải chọn encoding client hỗ trợ và `Vary: Accept-Encoding` phù hợp.
 </details>
 
 <details>
@@ -198,21 +200,21 @@ image: /prezet/img/ogimages/knowledge-web-performance-seo.webp
   <summary>Q4: HTTP/2 Server Push có thực sự hiệu quả không?</summary>
   
   **Trả lời:**
-  Về lý thuyết là tốt (server chủ động gửi file trước khi client hỏi). Nhưng thực tế khó triển khai và dễ gây xung đột với cache trình duyệt. Hiện nay xu hướng chuyển sang dùng `103 Early Hints`.
+  Server Push có thể gửi resource trước request riêng nhưng khó tránh gửi thừa/cache duplication và support qua browser/CDN/proxy khác nhau; không thiết kế core delivery phụ thuộc capability này nếu chưa verify toàn path. `103 Early Hints` cho phép client bắt đầu preload trước final response nhưng cần chọn đúng critical resources và đo.
 </details>
 
 <details>
   <summary>Q5: Phân tích ảnh hưởng của Hydration trong React đối với chỉ số FID/INP.</summary>
   
   **Trả lời:**
-  Quá trình Hydration làm block Main Thread lâu, khiến trang trông như đã load xong nhưng không thể tương tác (click không ăn). Khắc phục: Selective Hydration, Progressive Hydration hoặc dùng Astro/Qwik.
+  Hydration parse/execute JS và attach handlers; nếu main thread bị chiếm, visual render có thể xuất hiện trước khi interaction sẵn sàng, ảnh hưởng INP. Đo long tasks/interaction traces; giảm JS/hydration scope, defer non-critical work hoặc chọn islands/partial hydration theo framework. Đổi framework không tự chữa bottleneck nếu vẫn tải/execute nhiều code.
 </details>
 
 <details>
   <summary>Q6: Làm thế nào để SEO cho Single Page Application (SPA)?</summary>
   
   **Trả lời:**
-  Dùng SSR (Next.js, Nuxt.js) hoặc Dynamic Rendering (Prerender.io) để cung cấp HTML đầy đủ cho Bot. Đảm bảo quản lý thẻ meta động qua `react-helmet`.
+  SPA có thể được crawl/render tùy bot, resource budget và application behavior. SSR/SSG/prerender cung cấp meaningful initial HTML, cải thiện robustness/perceived load và metadata control, nhưng không bảo đảm indexing/ranking. Dùng canonical URLs, status codes, internal links, hydration parity và monitor crawl/index signals; dynamic rendering là compatibility workaround cần cân nhắc staleness/maintenance.
 </details>
 
 <details>

@@ -6,7 +6,7 @@ tags: [laravel, eloquent, orm, database, sql, architecture]
 image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
 ---
 
-> Eloquent không chỉ là một ORM, nó là một ngôn ngữ biểu diễn dữ liệu." Hiểu sâu về Eloquent giúp bạn viết code thanh thoát, ngắn gọn nhưng vẫn đảm bảo hiệu năng tối đa.
+> Eloquent là Active Record ORM với query builder và lifecycle riêng. Cú pháp ngắn không đảm bảo SQL tốt: cần hiểu query, model events, scopes, hydration và transaction boundary.
 
 ## Người mới bắt đầu (Beginner)
 
@@ -21,8 +21,8 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
   <summary>Q2: Phân biệt `get()` và `all()`.</summary>
 
   **Trả lời:**
-  - `all()`: Là method static, luôn lấy toàn bộ bản ghi.
-  - `get()`: Là method của Builder, dùng sau khi đã nối chuỗi các điều kiện (ví dụ: `where(...)->get()`).
+  - `all()`: convenience API lấy toàn bộ row khớp global scopes hiện hành; vẫn có thể tốn RAM/latency lớn và không phù hợp bảng lớn.
+  - `get()`: execute Builder sau khi áp điều kiện/projection; vẫn materialize kết quả thành Eloquent Collection. Dùng pagination/keyset/chunking khi cần giới hạn memory.
 </details>
 
 ## Trung cấp (Intermediate)
@@ -31,7 +31,7 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
   <summary>Q1: "Magic Methods" đóng vai trò gì trong Eloquent?</summary>
 
   **Trả lời:**
-  Eloquent dùng `__get` và `__set` để map các thuộc tính của object với các cột trong DB. Khi bạn gọi `$user->name`, Eloquent sẽ tìm trong mảng `$attributes` của model thay vì tìm thuộc tính class thật.
+  Model magic access phân giải attribute, cast, accessor hoặc relation theo framework behavior. `$user->name` không luôn là column lookup; relation access có thể trigger lazy query và accessor/cast có thể thực hiện conversion/cost. Khi debug, phân biệt raw attributes, cast value và loaded relation; đừng dùng magic access để che I/O trong loop.
 </details>
 
 <details>
@@ -39,7 +39,7 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
 
   **Trả lời:**
   - **Local Scope:** Method bắt đầu bằng `scope`, dùng để gom nhóm các điều kiện query hay dùng (ví dụ: `scopeActive`). Gọi: `User::active()->get()`.
-  - **Global Scope:** Tự động áp dụng điều kiện cho MỌI query của model (ví dụ: `SoftDeletes` dùng global scope để ẩn các hàng có `deleted_at`).
+  - **Global Scope:** tự áp điều kiện cho query áp dụng scope đó, trừ khi được remove/disable rõ; `SoftDeletes` là ví dụ. Đây là implicit filter, nên review `withoutGlobalScopes()`/raw query và xác nhận tenant/security scope không bị bypass.
 </details>
 
 <details>
@@ -62,14 +62,14 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
   <summary>Q2: Phân tích hiệu năng của Polymorphic Relationships (Quan hệ đa hình).</summary>
 
   **Trả lời:**
-  Đa hình giúp linh hoạt (1 bảng comment cho cả Post và Video) nhưng gây khó khăn cho việc đánh Index và Referential Integrity (không thể dùng Foreign Key vật lý). Với bảng dữ liệu lớn, đa hình thường chậm hơn so với việc tách bảng riêng.
+  Polymorphic relation dùng cặp type/id (hoặc morph map) để một child liên kết nhiều parent type. Schema đó thường không thể dùng một FK thông thường tham chiếu nhiều parent tables; cân nhắc orphan cleanup, type migration và integrity ở app/DB design. Index theo `(morph_type, morph_id)`/query shape và kiểm tra cardinality; performance không mặc định chậm hơn bảng riêng. Morph map giúp ổn định type value thay vì lưu PHP class name như data contract.
 </details>
 
 <details>
   <summary>Q3: Kỹ thuật "Custom Casts" (PHP 8 Attribute style).</summary>
 
   **Trả lời:**
-  Laravel 9+ cho phép định nghĩa các class Cast riêng. Bạn có thể tự động mã hóa/giải mã dữ liệu, hoặc biến đổi JSON phức tạp thành một Value Object ngay khi truy cập thuộc tính model.
+  Custom cast encapsulate mapping attribute ↔ PHP value; accessor/mutator dùng `Attribute` là cơ chế riêng cho property behavior. Cân nhắc null/invalid legacy data, dirty tracking, serialization, query predicates và mutable cast objects. Cast lúc đọc không tự validate raw SQL writes.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -78,14 +78,14 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
   <summary>Q1: Khi nào nên kế thừa `Eloquent\Builder` để viết Custom Builder?</summary>
 
   **Trả lời:**
-  Khi model có quá nhiều logic query phức tạp làm "phình" file Model. Việc tách ra Custom Builder giúp tuân thủ nguyên lý Single Responsibility và giúp IDE hỗ trợ gợi ý code tốt hơn.
+  Custom Eloquent Builder hữu ích khi một nhóm query operation ổn định, model-specific và có nhiều callers; local scopes có thể đủ cho query nhỏ. Tách Builder không tự làm đúng SRP hay tối ưu SQL; giữ return/query semantics rõ và test query shape.
 </details>
 
 <details>
   <summary>Q2: Thiết kế hệ thống "Auditing" tự động lưu vết thay đổi model dùng Eloquent Observers.</summary>
 
   **Trả lời:**
-  Tạo một `AuditTrait` sử dụng `bootAuditTrait`. Lắng nghe các event `updated`, `created`, `deleted`. So sánh `$model->getOriginal()` với `$model->getAttributes()` để tìm ra các cột bị thay đổi và lưu vào bảng `audits`.
+  Observer/model events có thể ghi audit cho save lifecycle, nhưng bulk query, raw SQL, DB cascade và path không hydrate model có thể không phát model event. Xác định nguồn audit authoritative, transaction consistency, actor/context, sensitive-field redaction, integrity và retention. Dùng dirty/change APIs đúng lifecycle/version; không giả định `getOriginal()` trong mọi event luôn là snapshot pre-update, hãy test old/new values theo framework lifecycle.
 </details>
 
 ## Câu hỏi Phỏng vấn (Interview Style)
@@ -94,7 +94,7 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
   <summary>Q: Tại sao không nên dùng `Model::count()` bên trong vòng lặp?</summary>
 
   **Trả lời:**
-  Vì mỗi lần gọi là 1 câu query `SELECT COUNT(*)` riêng biệt gửi tới DB. Nếu có 1000 vòng lặp, bạn tốn 1000 query. Giải pháp: Lấy data về trước rồi dùng `$collection->count()` (đếm trên RAM) hoặc dùng `withCount()` để lấy số lượng ngay trong query gốc.
+  Nếu gọi `Model::count()` trong loop thì mỗi lần thường phát query COUNT riêng; 1000 iteration có thể thành 1000 round-trips. Nếu cần relation counts cho collection, `withCount()`/aggregate query thường phù hợp; chỉ load rows rồi count in-memory khi data đó vốn đã cần và bounded.
 </details>
 
 <details>
@@ -106,5 +106,5 @@ image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp
 
 ## Mẹo và thủ thuật
 
-- **`toRawSql()` (Laravel 10+):** Dùng để xem câu query SQL thực tế kèm dữ liệu đã được bind, cực kỳ hữu ích để debug.
-- **`preventLazyLoading()`:** Luôn bật trong môi trường Local để ném lỗi ngay lập tức khi bạn quên dùng `with()`.
+- **SQL debugging:** Dùng query listener/DB tools để quan sát SQL và bindings; redact secrets/PII. Helper như `toRawSql()` phụ thuộc framework version và output debug không nên copy vào log production.
+- **Lazy-loading guard:** Có thể bật `preventLazyLoading()` ở local/test để phát hiện N+1; chọn throw/log behavior theo environment. Lazy loading đôi khi có chủ đích, nên sửa theo endpoint chứ không eager-load tràn lan.

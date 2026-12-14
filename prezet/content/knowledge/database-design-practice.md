@@ -40,8 +40,8 @@ image: /prezet/img/ogimages/knowledge-database-design-practice.webp
   <summary>Q2: Khi nào thì nên dùng UUID thay vì Auto-increment ID?</summary>
 
   **Trả lời:**
-  - **UUID:** Khi dùng Microservices (không lo trùng ID giữa các node), bảo mật hơn (không đoán được tổng số record), dễ dàng gộp data.
-  - **Auto-increment:** Khi cần hiệu năng Index cao nhất, tốn ít dung lượng ổ cứng, dễ debug và sắp xếp theo thời gian.
+  - **UUID/random ID:** Hữu ích khi cần sinh ID độc lập trước khi ghi, hợp nhất dữ liệu hoặc giảm khả năng enumerate public identifier. Nó không thay authorization và index locality/size phụ thuộc UUID version/DB.
+  - **Auto-increment/sequence:** Gọn và thuận tiện trong một database authority; không tiết lộ dữ liệu nếu không expose, nhưng tự nó không giải quyết uniqueness qua nhiều writer độc lập. Cả hai loại ID đều không phải authorization token.
 </details>
 
 <details>
@@ -57,17 +57,18 @@ image: /prezet/img/ogimages/knowledge-database-design-practice.webp
   <summary>Q1: Chiến lược đánh Index hiệu quả cho bảng có 100 triệu record.</summary>
 
   **Trả lời:**
-  1. Chỉ đánh Index cho các cột thường xuyên nằm trong `WHERE`, `JOIN`, `ORDER BY`.
-  2. Ưu tiên **Composite Index** (Index đa cột) theo thứ tự từ cột có độ chọn lọc (Cardinality) cao nhất đến thấp nhất.
-  3. Tránh đánh Index cho các cột có quá ít giá trị (ví dụ: cột giới tính).
-  4. Sử dụng **Partial Index** (nếu DB hỗ trợ) để chỉ index các hàng active.
+  1. Bắt đầu từ query thực tế: predicate, join key, sort, pagination, selectivity và tần suất ghi.
+  2. Với B-tree composite, thứ tự cột phải phù hợp leftmost-prefix và workload; không có quy tắc luôn đặt cardinality cao nhất trước. Ví dụ `(tenant_id, status, created_at)` có thể hợp nếu query lọc tenant/status rồi sort theo thời gian.
+  3. Index low-cardinality đôi khi vẫn hữu ích khi kết hợp cột khác/partial predicate; quyết định từ plan và dữ liệu thực.
+  4. Index tăng write amplification, storage và cache pressure. Dùng `EXPLAIN`/runtime metrics, kiểm tra index redundant và đo sau khi triển khai.
+  5. Partial/filtered index phụ thuộc engine và điều kiện predicate; kiểm tra planner có thể chứng minh query predicate tương thích.
 </details>
 
 <details>
   <summary>Q2: Giải thích về "Full-text Search" trong Database.</summary>
 
   **Trả lời:**
-  Sử dụng cấu trúc **Inverted Index** để tìm kiếm từ khóa bên trong các đoạn văn bản dài. Nhanh hơn hàng nghìn lần so với lệnh `LIKE '%keyword%'`.
+  Full-text search thường dùng inverted index với tokenizer, stemming/stop words và scoring phù hợp ngôn ngữ. Nó tìm term/token theo semantics của engine, không thay thế substring search cho mọi use case. Hiệu năng so với `LIKE '%...%'` phụ thuộc corpus, index, query và write cost; không có hệ số "nhanh hơn hàng nghìn lần" áp dụng chung.
 </details>
 
 <details>
@@ -83,18 +84,17 @@ image: /prezet/img/ogimages/knowledge-database-design-practice.webp
   <summary>Q1: Thiết kế Database cho hệ thống E-commerce đa quốc gia, đa tiền tệ.</summary>
 
   **Trả lời:**
-  1. Dùng **ISO codes** cho quốc gia (VN, US) và tiền tệ (VND, USD).
-  2. Lưu mọi số tiền dưới dạng con số nguyên (Integer) đơn vị nhỏ nhất (ví dụ: lưu 100 cent thay vì 1.00 USD) để tránh sai số dấu phẩy động.
-  3. Sử dụng múi giờ UTC cho mọi cột timestamp.
+  1. Lưu mã tiền tệ chuẩn như `USD`, `JPY`, `VND`; không giả định mọi currency có hai chữ số thập phân.
+  2. Tránh floating point cho tiền. Chọn decimal chính xác hoặc integer theo minor unit với exponent được xác định từ currency; ghi rõ rounding mode, precision và cách xử lý thuế/FX. Với phép tính tỷ giá, lưu rate, thời điểm, nguồn và quy tắc làm tròn để có thể tái tạo giao dịch.
+  3. Lưu instant theo UTC, nhưng với lịch hẹn tương lai cần giữ IANA timezone của nghiệp vụ (ví dụ `Asia/Ho_Chi_Minh`) vì offset thay đổi theo quy tắc timezone. Phân biệt instant, local date và local datetime trong schema/API.
 </details>
 
 <details>
   <summary>Q2: Phân tích sự đánh đổi giữa SQL và NoSQL trong thực tế.</summary>
 
   **Trả lời:**
-  - **SQL (ACID):** Ưu tiên tính nhất quán dữ liệu, phù hợp cho tài chính, giao dịch.
-  - **NoSQL (BASE):** Ưu tiên tính sẵn sàng và khả năng scale ngang, phù hợp cho log, feed, dữ liệu không cấu định.
-  Architect thường chọn giải pháp **Polyglot Persistence**: dùng cả 2 trong 1 hệ thống.
+  SQL/NoSQL không phải synonym của ACID/BASE. SQL engines có nhiều consistency/isolation mode; nhiều NoSQL systems cũng hỗ trợ transaction và strong consistency trong phạm vi xác định, còn distributed deployment có trade-off riêng.
+  Chọn theo access pattern, invariants/transaction boundary, query flexibility, schema evolution, operational maturity và failure model. Polyglot persistence chỉ có lợi khi mỗi store giải quyết nhu cầu cụ thể; mỗi loại thêm backup, observability, security, capacity planning và data-consistency burden.
 </details>
 
 ## Câu hỏi Phỏng vấn (Interview Style)
@@ -103,22 +103,18 @@ image: /prezet/img/ogimages/knowledge-database-design-practice.webp
   <summary>Q: Làm thế nào để thực hiện Zero-downtime Migration khi thay đổi cấu trúc bảng lớn?</summary>
 
   **Chiến lược:** 
-  1. Tạo bảng mới với cấu trúc mới. 
-  2. Dùng Trigger hoặc Dual-write để ghi data vào cả 2 bảng. 
-  3. Chạy background job để copy data cũ sang mới. 
-  4. Chuyển code sang đọc bảng mới. 
-  5. Xóa bảng cũ.
+  Dùng expand-contract: thêm schema tương thích, deploy reader/writer mới theo thứ tự, backfill theo key range/checkpoint với job resumable/idempotent, đo parity và giữ tương thích với version cũ đang chạy. Hai write độc lập không atomic; nếu dùng dual-write phải xử lý partial failure, retry, ordering và reconciliation (hoặc dùng CDC/outbox phù hợp). Chỉ chuyển read traffic sau khi lag và invariants đạt tiêu chí; xóa cột/bảng ở release sau khi mọi consumer cũ đã rời. Rollback code không tự đảo ngược dữ liệu đã chuyển.
 </details>
 
 <details>
   <summary>Q: "N+1 Problem" xử lý ở tầng Database như thế nào?</summary>
 
   **Trả lời:**
-  Sử dụng phép `JOIN` hoặc toán tử `IN` để lấy toàn bộ data liên quan trong 1 lần gọi duy nhất. Tuy nhiên, nếu JOIN quá nhiều bảng sẽ gây chậm, lúc đó nên tách thành 2-3 query đơn giản dùng `IN`.
+  N+1 thường là nhiều round-trip do access relation theo từng row; eager load có thể dùng một query mỗi relation với `WHERE IN`, hoặc query/join tùy ORM và shape. Chọn theo cardinality, row multiplication, memory và execution plan; số query ít hơn không luôn nghĩa tổng work thấp hơn. Test query count và dữ liệu trả về cho trang thực tế.
 </details>
 
 ## Kinh nghiệm thực chiến
 
-- **Soft Delete:** Luôn đánh index cho cột `deleted_at`.
+- **Soft Delete:** Index `deleted_at` chỉ hữu ích với workload/predicate phù hợp; multi-tenant thường cần composite index như `(tenant_id, deleted_at, ...)`. Đo selectivity và query plan trước khi thêm.
 - **JSON Column:** Chỉ dùng khi dữ liệu thực sự không có cấu trúc cố định. Đừng lạm dụng để tránh biến SQL thành NoSQL nửa vời.
-- **Constraints:** Luôn dùng Foreign Key và Check Constraints ở mức Database. Code có thể sai, nhưng DB phải là chốt chặn cuối cùng bảo vệ dữ liệu.
+- **Constraints:** Dùng FK/unique/check constraints để bảo vệ invariants mà database có thể thực thi, cân nhắc write path, partitioning và lifecycle. Trong hệ thống phân tán có boundary không hỗ trợ FK, cần xác định consistency/reconciliation thay vì giả định application validation đủ.

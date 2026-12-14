@@ -366,21 +366,21 @@ image: /prezet/img/ogimages/knowledge-js-react-core.webp
   <summary>Q10: Tương lai của React: Server Components (RSC) giải quyết vấn đề gì?</summary>
   
   **Trả lời:**
-  RSC chạy hoàn toàn trên server, không gửi JS xuống client cho những component đó, giúp bundle size cực nhỏ và fetch data trực tiếp từ nguồn (DB).
+  Server Components render ở server và component code của chúng không được gửi như client-side component JS; có thể đọc dữ liệu gần server source. Chúng vẫn có thể compose Client Components và serialize props qua boundary; server-side code phải giữ secrets/DB access private. Bundle/data-fetch benefit phụ thuộc framework, dependency graph và composition, không tự làm toàn bundle "cực nhỏ".
 </details>
 
 <details>
   <summary>Q11: Thiết kế hệ thống "Micro-frontends" - Phân tích Module Federation vs Iframe.</summary>
   
   **Trả lời:**
-  Iframe: Cô lập tuyệt đối nhưng khó chia sẻ state và hiệu năng kém. Module Federation (Webpack 5): Cho phép chia sẻ thư viện (như React) giữa các app, load code động mượt mà, là tiêu chuẩn cho Micro-frontends hiện đại.
+  Iframe tạo browsing-context boundary hữu ích nhưng cần sandbox, origin policy, messaging validation và vẫn tiêu tốn resource; không phải isolation tuyệt đối. Module Federation cho runtime module sharing/deployment độc lập nhưng tăng coupling về shared dependency/version, loading failure, CSS/global state và observability. Micro-frontends không có một implementation "tiêu chuẩn"; chọn theo team/deployment boundary và tránh chia UI thành service topology không cần thiết.
 </details>
 
 <details>
   <summary>Q12: Tầm nhìn: Tại sao "Signal" (trong Solid/Preact/Angular) lại đang đe dọa vị thế của "React State"?</summary>
   
   **Trả lời:**
-  React re-render toàn bộ component tree (cần ảo hóa/memo). Signals cho phép cập nhật trực tiếp từng node DOM nhỏ nhất mà không cần chạy lại component logic, mang lại hiệu năng tiệm cận Javascript thuần mà vẫn giữ được sự tiện lợi của React.
+  Signals là một mô hình reactive khác, với dependency tracking fine-grained ở một số framework. React state update re-runs affected component render path, không đồng nghĩa luôn render toàn bộ tree; reconciliation, memoization và compiler/framework optimizations phụ thuộc version. So sánh theo workload, ergonomics, ecosystem và measured render cost thay vì mô tả một mô hình đang "đe dọa" mô hình kia.
 </details>
 
 ## Tình huống thực tế (Practical Scenarios)

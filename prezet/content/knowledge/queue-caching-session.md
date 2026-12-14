@@ -172,7 +172,7 @@ image: /prezet/img/ogimages/knowledge-queue-caching-session.webp
   <summary>Q3: Phân tích cơ chế "Atomic Locks" trong Redis.</summary>
   
   **Trả lời:**
-  Dùng lệnh `SET NX PX` (Set if Not Exists with Expiration). Giúp đảm bảo tại 1 thời điểm chỉ có 1 process thực thi một đoạn code nhạy cảm.
+  `SET key token NX PX ttl` atomically acquires a lease, nhưng lease expiry/process pause/network partition có thể khiến hai worker cùng tin mình là owner ở các thời điểm chồng lấn. Release chỉ khi token còn khớp; cho write đến downstream cần fencing/version check nếu stale owner có thể ghi sau owner mới. Lock giảm duplicate work, không thay DB constraint/transaction/idempotency cho correctness.
 </details>
 
 <details>
@@ -180,9 +180,9 @@ image: /prezet/img/ogimages/knowledge-queue-caching-session.webp
   
   **Trả lời:**
 
-- **Penetration:** Request vào Key không tồn tại cả trong Cache lẫn DB (Fix: Bloom Filter).
-- **Breakdown:** Hot Key hết hạn, vạn request đổ vào DB (Fix: Mutex lock).
-- **Avalanche:** Hàng loạt Key cùng hết hạn 1 lúc (Fix: Random TTL).
+- **Penetration:** Nhiều request cho key không tồn tại bypass cache; negative caching/Bloom filter có thể giúp nhưng cần TTL/invalidation và false-positive policy.
+- **Hot-key stampede:** key nóng hết hạn khiến nhiều caller rebuild đồng thời; dùng single-flight/lease/stale-while-revalidate nếu stale được phép.
+- **Avalanche:** nhiều key/instance mất cache đồng thời; jitter TTL, gradual warmup, admission/rate limit và origin capacity controls. Random TTL một mình không cứu cache flush hoặc origin failure.
 
 </details>
 
@@ -245,49 +245,49 @@ image: /prezet/img/ogimages/knowledge-queue-caching-session.webp
   <summary>Q2: Phân tích chiến lược "Multi-layer Caching" cho hệ thống Global.</summary>
   
   **Trả lời:**
-  L1: In-memory (Local cache trong App). L2: Distributed Cache (Redis Cluster). L3: Edge Cache (CDN). L4: DB Cache (Query Cache). Cần cơ chế đồng bộ (Pub/Sub) để xóa L1 cache ở các server khác khi dữ liệu đổi.
+  L1 process cache, L2 distributed cache, edge cache là các tier có freshness/authorization semantics khác nhau. Không giả định mọi RDBMS có query cache (feature phụ thuộc engine/version và có thể không tồn tại); buffer pool/index cache thường là engine-internal. Invalidation qua Pub/Sub có thể mất khi subscriber offline nếu không durable; dùng versioned keys/TTL/reconciliation hoặc durable change stream nếu freshness yêu cầu.
 </details>
 
 <details>
   <summary>Q3: Làm thế nào để scale Redis tới hàng Terabyte dữ liệu?</summary>
   
   **Trả lời:**
-  Dùng **Redis Cluster** để sharding dữ liệu sang nhiều node. Hoặc dùng giải pháp lai như KeyDB hoặc các dịch vụ Managed (AWS ElastiCache).
+  Trước hết xác định dữ liệu là cache hay durable source, working set/hot-key distribution, replication/failover, memory overhead và persistence/recovery target. Redis Cluster shards keyspace nhưng mỗi shard vẫn cần headroom/replicas; cross-slot operations và large keys complicate scaling. Terabyte-class dataset có thể cần eviction/partitioning khác, database/object storage, hoặc managed-service evaluation; không giải quyết bằng cách chỉ thêm node.
 </details>
 
 <details>
   <summary>Q4: Thiết kế hệ thống "Idempotent Consumer" để xử lý tin nhắn trùng lặp.</summary>
   
   **Trả lời:**
-  Mỗi tin nhắn có một ID duy nhất. Consumer lưu ID này vào DB/Redis với trạng thái "PROCESSED" trong 1 Transaction. Nếu nhận lại ID cũ, bỏ qua ngay lập tức.
+  Dedup key cần scope/retention phù hợp; ghi inbox/dedup record cùng business state trong một DB transaction, unique constraint bảo vệ concurrent duplicate. Nếu side effect đi ra provider/broker, DB transaction không bao phủ chúng: dùng outbox/provider idempotency key/reconciliation. Ack chỉ sau durable commit; TTL dedup phải dài hơn retry/redelivery window cần hỗ trợ.
 </details>
 
 <details>
   <summary>Q5: Khi nào bạn sẽ chọn RabbitMQ thay vì Kafka và ngược lại?</summary>
   
   **Trả lời:**
-  Chọn RabbitMQ khi cần routing phức tạp, ưu tiên độ trễ thấp và logic tin nhắn đơn giản. Chọn Kafka khi cần throughput cực lớn, xử lý stream dữ liệu, hoặc cần lưu trữ tin nhắn để phân tích/replay.
+  So sánh delivery/ack semantics, routing/exchange model, per-key ordering, replay/retention, consumer concurrency, DLQ/retry, operational skill và latency SLO. RabbitMQ thường hợp work queues/routing acknowledgements; Kafka hợp partitioned append log, replay và stream consumption. Cả hai có thể phục vụ nhiều workload; throughput/latency thực tế phụ thuộc config, payload và durability settings.
 </details>
 
 <details>
   <summary>Q6: Thiết kế giải pháp "Distributed Session" cho hệ thống chạy đa quốc gia (Multi-region).</summary>
   
   **Trả lời:**
-  Dùng Redis Global Datastore hoặc đồng bộ Session qua Database toàn cầu (như DynamoDB/CosmosDB). Tuy nhiên tốt nhất là thiết kế ứng dụng theo hướng hoàn toàn Stateless dùng JWT.
+  Chọn theo latency locality, consistency/replication lag, session revocation, failover và data residency. Redis global replication không mặc định strong-consistent; central session store tăng dependency/latency. Stateless token giảm lookup nhưng vẫn cần expiry/revocation/permission freshness và rotation; JWT không tự làm multi-region đơn giản. Cân nhắc region affinity và failover policy.
 </details>
 
 <details>
   <summary>Q7: Giải thích khái niệm "Backpressure" và cách xử lý trong hệ thống Queue.</summary>
   
   **Trả lời:**
-  Khi tốc độ Producer đẩy tin quá nhanh mà Consumer không kịp xử lý. Xử lý: Tăng số lượng Consumer, dùng buffer lớn hơn, hoặc yêu cầu Producer giảm tốc độ (Flow control).
+  Backpressure là feedback/limit khi downstream không xử lý kịp; queue depth/age tăng là dấu hiệu backlog, không phải capacity mới. Tăng consumer chỉ khi partition/key parallelism và downstream DB/provider còn capacity; nếu không sẽ tăng contention. Dùng bounded buffers, admission/rate control, load shedding, retry with jitter và producer quota; đặt alert theo oldest-message age/SLO.
 </details>
 
 <details>
   <summary>Q8: Phân tích kiến trúc "Event Sourcing" dựa trên Kafka.</summary>
   
   **Trả lời:**
-  Mọi thay đổi trạng thái được lưu thành một chuỗi các Event trong Kafka. Trạng thái hiện tại được xây dựng lại bằng cách "diễn" lại các event. Giúp hệ thống có khả năng Audit và phục hồi dữ liệu tại bất kỳ thời điểm nào.
+  Event sourcing giữ domain events có semantics đủ để rebuild aggregate state; Kafka có thể vận chuyển/retain events nhưng không tự là event store có mọi guarantee cần thiết (retention, per-aggregate order, schema evolution, replay isolation, snapshots, audit immutability). Rebuild cần idempotent projection, event versioning/upcasting, checkpoint và chiến lược PII deletion/retention. Không coi replay là phục hồi "bất kỳ thời điểm" nếu event đã hết retention hoặc side effect không được tách.
 </details>
 
 <details>
@@ -315,7 +315,7 @@ image: /prezet/img/ogimages/knowledge-queue-caching-session.webp
 <details>
   <summary>S2: Sau khi xóa Cache, Server DB bị quá tải và sập (Cache Avalanche). Xử lý khẩn cấp?</summary>
   
-  **Xử lý:** 1. Chặn bớt traffic (Rate limit). 2. Khởi động lại Redis. 3. Warm-up cache bằng cách nạp lại các key quan trọng nhất một cách thủ công. 4. Mở lại traffic dần dần.
+  **Xử lý:** Bảo vệ origin bằng rate/admission limits; xác định lỗi là eviction/flush/Redis outage hay expiration synchronization trước khi restart (restart có thể làm mất thêm cache). Serve stale nếu contract cho phép, warm key theo priority với concurrency cap, tăng dần traffic và theo dõi DB saturation/queueing. Khôi phục TTL/replication/failover cause rồi mới gỡ throttling.
 </details>
 
 ## Nên biết
@@ -328,9 +328,9 @@ image: /prezet/img/ogimages/knowledge-queue-caching-session.webp
 
 - Lưu trữ các object quá lớn vào Redis (làm chậm mạng).
 - Không đặt timeout cho Queue Job (làm nghẽn worker mãi mãi).
-- Tin tưởng tuyệt đối vào Cache (Cache có thể sập bất cứ lúc nào).
+- Dùng cache làm source of truth nếu chưa thiết kế durability/restore/failure semantics; cache miss/failure phải có behavior và capacity plan rõ.
 
 ## Mẹo và thủ thuật
 
-- Luôn dùng `Redis::pipeline()` hoặc `transaction()` khi cần thực hiện nhiều lệnh Redis cùng lúc để giảm độ trễ mạng.
+- Pipeline giảm round trips nhưng không atomic. Transaction/Lua có semantics khác pipeline; chọn đúng atomicity cần thiết, chú ý queue/command errors và key-slot constraints.
 - Sử dụng `tags` trong Laravel Cache để dễ dàng xóa một nhóm các key liên quan.

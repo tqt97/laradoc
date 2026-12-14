@@ -229,14 +229,14 @@ image: /prezet/img/ogimages/knowledge-laravel-database.webp
   <summary>Q9: "Upsert" là gì và Laravel hỗ trợ nó như thế nào?</summary>
   
   **Trả lời:**
-  Update if exists, else Insert. Laravel dùng method `upsert()` để thực hiện thao tác này hàng loạt chỉ với 1 câu query SQL duy nhất, cực kỳ hiệu quả.
+  `upsert()` gửi một thao tác bulk upsert; SQL và số statement thực tế phụ thuộc driver/database, và hành vi conflict target cũng khác nhau theo engine. Khai báo unique index làm invariant ở database, truyền đúng các cột conflict/update, và kiểm tra driver version trước khi dựa vào semantics cụ thể. Nó giảm round-trip so với vòng lặp, nhưng không bảo đảm nhanh hơn với mọi batch size; chia batch để tôn trọng giới hạn bind parameters và transaction size.
 </details>
 
 <details>
   <summary>Q10: Làm thế nào để log toàn bộ SQL queries đang chạy để debug hiệu năng?</summary>
   
   **Trả lời:**
-  Dùng `DB::enableQueryLog()` và `DB::getQueryLog()`. Hoặc dùng các công cụ như Laravel Debugbar hoặc Telescope.
+  Dùng `DB::listen()` hoặc profiler như Telescope/Debugbar trong môi trường phù hợp; query log tích lũy có thể làm tăng memory trong request dài. Tránh ghi bindings nhạy cảm (token, email, dữ liệu cá nhân) vào log và không bật thu thập toàn bộ SQL kéo dài trên production nếu chưa giới hạn dung lượng, quyền truy cập và retention.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -245,28 +245,28 @@ image: /prezet/img/ogimages/knowledge-laravel-database.webp
   <summary>Q1: Thiết kế hệ thống Database cho ứng dụng SaaS đa quốc gia, hỗ trợ hàng tỷ record.</summary>
   
   **Trả lời:**
-  Kiến trúc **Horizontal Sharding**. Chia dữ liệu theo Tenant ID hoặc khu vực địa lý. Sử dụng mô hình **Write Master - Read Replica**. Kết hợp các giải pháp NoSQL cho dữ liệu phi cấu trúc.
+  Không chọn shard vì con số record riêng lẻ. Bắt đầu từ tenant skew, query locality, write throughput, latency/failure domains và growth. Shard key ảnh hưởng routing, re-sharding, cross-shard uniqueness/transactions và data movement; read replicas có lag, NoSQL không tự giải quyết scale. Xây capacity/operational model và migration path trước khi phân mảnh.
 </details>
 
 <details>
   <summary>Q2: Phân tích chiến lược "Database Read/Write Splitting" trong cấu hình Laravel.</summary>
   
   **Trả lời:**
-  Cấu hình trong `config/database.php` với mảng `read` và `write`. Laravel tự động điều hướng: các lệnh SELECT vào Slave, các lệnh còn lại (Insert/Update/Delete) vào Master.
+  Cấu hình connection read/write trong `config/database.php`; query routing phụ thuộc connection option (ví dụ sticky reads trong request) và query type/runtime behavior. Replica có lag nên read-after-write có thể trả stale data; route critical reads về writer hoặc dùng consistency policy. Đo failover/connection health, transaction routing và hãy đặt tên primary/replica thay master/slave.
 </details>
 
 <details>
   <summary>Q3: Làm thế nào để xử lý "Race Conditions" ở mức Database trong Laravel?</summary>
   
   **Trả lời:**
-  Dùng **Pessimistic Locking** (`sharedLock()` hoặc `lockForUpdate()`) để block các process khác. Hoặc dùng **Optimistic Locking** bằng cách kiểm tra version thủ công.
+  Chọn control theo invariant. Pessimistic lock (`lockForUpdate`) cần transaction, lock đúng index/rows và thứ tự acquire nhất quán; `sharedLock` không giống exclusive update lock. Optimistic lock dùng version/compare-and-swap để phát hiện conflict và retry/reject; kiểm tra row count/version trong atomic update. Cả hai cần test concurrency/deadlock trên DB engine thật.
 </details>
 
 <details>
   <summary>Q4: Thiết kế hệ thống "Activity Log" (Audit Trail) cho toàn bộ thay đổi dữ liệu mà không làm chậm hệ thống chính.</summary>
   
   **Trả lời:**
-  Dùng Eloquent Observers bắn Event -> Đẩy vào Queue xử lý bất đồng bộ -> Lưu vào một DB riêng (NoSQL hoặc bảng chuyên dụng) để tránh làm nghẽn Main DB.
+  Nếu audit phải atomic với business write, observer → queue async có thể mất event nếu process chết giữa commit và publish. Dùng transactional outbox hoặc transactionally written audit row, rồi relay/consumer idempotent; chỉ dùng fire-and-forget khi chấp nhận loss semantics. Redact secrets/PII, giữ actor/correlation, ordering, retention và access controls.
 </details>
 
 <details>

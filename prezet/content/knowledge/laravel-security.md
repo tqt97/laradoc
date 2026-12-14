@@ -24,35 +24,35 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q2: Tại sao không nên lưu mật khẩu dưới dạng văn bản thuần túy (plain text)?</summary>
   
   **Trả lời:**
-  Để bảo vệ người dùng nếu DB bị rò rỉ. Laravel dùng Hashing (một chiều) để mã hóa mật khẩu, khiến kẻ tấn công không thể lấy lại mật khẩu gốc.
+  Password phải được lưu bằng password hashing function có chủ đích chậm/memory-hard, không phải reversible encryption hay hash nhanh như SHA-256. Hash không giúp chống đoán offline nếu mật khẩu yếu; chọn cost/algorithm phù hợp và hỗ trợ rehash khi policy thay đổi.
 </details>
 
 <details>
   <summary>Q3: CSRF Token là gì và tại sao nó quan trọng?</summary>
   
   **Trả lời:**
-  Cross-Site Request Forgery. Token này đảm bảo các request POST/PUT/DELETE đến từ chính website của bạn, ngăn chặn kẻ xấu giả mạo request từ site khác.
+  CSRF token gắn request với session/flow mà attacker từ origin khác không đọc được theo same-origin policy. Token không chứng minh mọi request đến từ website, và không phòng XSS chạy trong cùng origin. Bảo vệ state-changing endpoint, kiểm tra method/exception policy và kết hợp cookie SameSite như defense-in-depth.
 </details>
 
 <details>
   <summary>Q4: "Mass Assignment" là lỗ hổng gì và cách phòng tránh?</summary>
   
   **Trả lời:**
-  User gửi thêm dữ liệu trái phép qua form (ví dụ: `is_admin=1`). Phòng tránh bằng cách dùng `$fillable` hoặc `$guarded` trong Model.
+  Mass assignment xảy ra khi app map cả mảng request vào model và field nhạy cảm lọt vào write set. `$fillable`/allowlist hẹp là một guard; validate input thành DTO/explicit assignment ở use-case boundary và test field nhạy cảm. Không truyền nguyên `$request->all()`; cấu hình `$guarded = []` chỉ an toàn khi mọi caller đã kiểm soát payload.
 </details>
 
 <details>
   <summary>Q5: Laravel bảo vệ bạn khỏi SQL Injection như thế nào?</summary>
   
   **Trả lời:**
-  Eloquent và Query Builder sử dụng **PDO Parameter Binding**, tự động tách biệt câu lệnh SQL và dữ liệu đầu vào của user.
+  Eloquent/Query Builder bind values qua PDO cho query builder expressions thông thường. Binding không thể thay identifier như column/table/order direction; raw SQL, `orderByRaw` và string concatenation cần allowlist/constant fragments. Parameter binding cũng không thay authorization hoặc tenant scoping.
 </details>
 
 <details>
   <summary>Q6: XSS (Cross-Site Scripting) là gì? Laravel giúp gì để phòng chống?</summary>
   
   **Trả lời:**
-  Kẻ tấn công chèn mã script độc hại vào trang web. Blade tự động sử dụng cú pháp `{{ $var }}` để escape toàn bộ mã HTML/Script trước khi render.
+  XSS là dữ liệu đi vào executable browser context mà không được encode/sanitize đúng context. Blade `{{ }}` HTML-escape text/attribute cơ bản; nó không tự an toàn cho mọi JavaScript/CSS/URL context. `{!! !!}` bỏ escaping, và HTML rich text cần sanitizer allowlist. CSP là lớp bổ sung, không thay encoding.
 </details>
 
 <details>
@@ -103,7 +103,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q2: Giải thích cơ chế "Signed URLs" và ứng dụng thực tế.</summary>
   
   **Trả lời:**
-  Tạo URL có kèm chữ ký mã hóa (mã hash). Nếu URL bị thay đổi dù chỉ 1 ký tự, chữ ký sẽ không khớp. Ứng dụng: link xác nhận email, link hủy đăng ký.
+  Signed URL dùng keyed signature để phát hiện URL/parameter đã bị sửa; expiry giới hạn thời gian sử dụng nếu được cấu hình. Chữ ký không mã hóa query data, không tự cấp authorization theo resource và URL có thể bị lộ qua history/log/referrer. Dùng authorization/one-time semantics phù hợp cho hành động nhạy cảm.
 </details>
 
 <details>
@@ -120,7 +120,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q4: Làm thế nào để implement Rate Limiting cho API?</summary>
   
   **Trả lời:**
-  Dùng middleware `throttle`. Ví dụ: `throttle:60,1` giới hạn 60 request mỗi phút cho mỗi user/IP.
+  Dùng rate limiter/middleware với key phù hợp như account, token, IP hoặc combination; `throttle:60,1` là ví dụ giới hạn theo cấu hình route, không đảm bảo mọi route đều bucket riêng theo cả user và IP. Với login/reset, tính đến distributed cache, proxy-trusted IP, response policy và tránh account enumeration.
 </details>
 
 <details>
@@ -134,35 +134,35 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q6: "Validation" đóng vai trò gì trong bảo mật hệ thống?</summary>
   
   **Trả lời:**
-  Là hàng phòng thủ đầu tiên. Đảm bảo dữ liệu đầu vào đúng định dạng, kiểu dữ liệu và độ dài, ngăn chặn các input rác hoặc độc hại làm lỗi hệ thống.
+  Validation đảm bảo shape/range của input theo contract nhưng không phải security boundary duy nhất và không làm input trở nên an toàn để render thành HTML/SQL. Authorization, domain invariant, output encoding và DB constraints vẫn cần ở đúng boundary.
 </details>
 
 <details>
   <summary>Q7: Làm thế nào để cấu hình Cookie an toàn (HttpOnly, Secure)?</summary>
   
   **Trả lời:**
-  Cấu hình trong `config/session.php`. `http_only => true` ngăn JS truy cập cookie (chống XSS). `secure => true` chỉ gửi cookie qua HTTPS.
+  `HttpOnly` ngăn JavaScript đọc cookie trực tiếp nhưng XSS vẫn có thể gửi authenticated request. `Secure` chỉ gửi cookie qua HTTPS và phải phù hợp với TLS termination/trusted proxy; `SameSite` giúp giảm một số CSRF flow nhưng không thay toàn bộ CSRF defense. Không bật Secure trên môi trường HTTP nếu điều đó làm hỏng local/test flow.
 </details>
 
 <details>
   <summary>Q8: "Cross-Origin Resource Sharing" (CORS) liên quan gì đến bảo mật API?</summary>
   
   **Trả lời:**
-  Ngăn chặn trang web lạ gọi API của bạn từ trình duyệt. Laravel dùng package `fruitcake/laravel-cors` (hoặc build-in từ v7+) để quản lý các domain được phép.
+  CORS là browser policy quyết định script origin nào được đọc response; nó không phải authentication/authorization và không chặn curl/server-to-server client. CORS misconfiguration có thể expose response có credentials; origin/credentials/method/header allowlist phải theo trust boundary. Tránh chỉ dẫn package cũ theo version mà chưa kiểm tra dependency ứng dụng.
 </details>
 
 <details>
   <summary>Q9: Password Rehashing là gì và tại sao cần thiết?</summary>
   
   **Trả lời:**
-  Khi bạn nâng cấp thuật toán băm (ví dụ từ Bcrypt sang Argon2), Laravel tự động băm lại mật khẩu người dùng khi họ đăng nhập nếu phát hiện thuật toán cũ đã lạc hậu.
+  Rehashing cập nhật hash/cost sau khi người dùng cung cấp đúng password, nếu auth flow và cấu hình ứng dụng bật cơ chế check/rehash tương ứng. Không giả định mọi custom login flow/package tự động làm việc này; test migration path, algorithm verification và handling nhiều hash version.
 </details>
 
 <details>
   <summary>Q10: "Bcrypt" và "Argon2" - Bạn chọn cái nào?</summary>
   
   **Trả lời:**
-  Argon2 được đánh giá là an toàn hơn Bcrypt vì nó chống lại các cuộc tấn công dùng phần cứng chuyên dụng (GPU/ASIC) tốt hơn. Laravel 10+ ưu tiên hỗ trợ Argon2.
+  Argon2id cung cấp memory-hard option; bcrypt vẫn là lựa chọn phù hợp rộng rãi khi cost được cấu hình và benchmark tốt. Lựa chọn phụ thuộc runtime support, latency/DoS budget, memory per concurrent verification và migration compatibility; không chọn chỉ theo nhãn "an toàn hơn" hay Laravel version.
 </details>
 
 <details>
@@ -178,14 +178,14 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q1: Điều gì xảy ra nếu bạn thay đổi `APP_KEY` trong môi trường production? Phân tích hậu quả.</summary>
   
   **Trả lời:**
-  Mất toàn bộ khả năng giải mã dữ liệu cũ (encrypt), hỏng toàn bộ session người dùng, hỏng signed URLs. Chỉ đổi key khi bị lộ và có kế hoạch migration dữ liệu.
+  Key rotation có thể làm ciphertext/cookie đã ký không còn xác minh/giải mã được tùy subsystem và key-rotation support đang cấu hình; effect lên session/signed URL cũng tùy driver/implementation. Lập inventory cho encrypted columns, cookies, signed links và integrations; dùng rotation/previous-key window nếu stack hỗ trợ, re-encrypt data theo batch và có rollback plan. Nếu key bị compromise, containment có thể quan trọng hơn giữ tương thích.
 </details>
 
 <details>
   <summary>Q2: Làm thế nào để ngăn chặn "Timing Attacks" trong logic xác thực?</summary>
   
   **Trả lời:**
-  Dùng hàm `hash_equals()`. Nó luôn so sánh chuỗi với thời gian cố định, không phụ thuộc vào vị trí ký tự sai, khiến kẻ tấn công không thể đo thời gian để đoán.
+  Dùng constant-time comparison như `hash_equals()` để so sánh MAC/token đã biết chiều dài; không tự viết vòng lặp `==` cho secret. Timing resistance giảm rò rỉ theo nội dung nhưng không bảo đảm thời gian toàn request cố định; vẫn cần rate limit và response policy phù hợp.
 </details>
 
 <details>
@@ -209,7 +209,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q5: Cách xử lý bảo mật cho dữ liệu nhạy cảm trong Database (Field-level Encryption).</summary>
   
   **Trả lời:**
-  Dùng cast `encrypted` trong Eloquent. Laravel tự động dùng `APP_KEY` và AES-256 để mã hóa dữ liệu trước khi lưu và giải mã khi lấy ra.
+  Encrypted cast tiện cho field-level confidentiality ở application layer nhưng cần quản lý key/rotation và độ dài cột phù hợp. Ciphertext không query/filter/index theo plaintext semantics, không thay encryption at rest/DB permissions và không che dữ liệu khi ứng dụng đã decrypt. Thuật toán/cipher config phụ thuộc framework version/config; tránh hard-code giả định về cipher.
 </details>
 
 <details>
@@ -223,14 +223,14 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q7: Phân tích cơ chế "Session Fixation" và cách Laravel phòng tránh.</summary>
   
   **Trả lời:**
-  Kẻ tấn công ép user dùng 1 Session ID định trước. Laravel tự động đổi (regenerate) Session ID ngay sau khi user đăng nhập thành công.
+  Attacker cố làm nạn nhân đăng nhập bằng session identifier attacker biết trước; sau authentication/privilege change cần regenerate session ID và invalidate ID cũ. Laravel auth flow chuẩn có regeneration behavior, nhưng custom login/guard/session flow cần xác nhận; test trước/sau login, logout và privilege elevation.
 </details>
 
 <details>
   <summary>Q8: Làm thế nào để bảo mật các file bí mật lưu trên S3 qua Laravel?</summary>
   
   **Trả lời:**
-  Không để file ở chế độ Public. Sử dụng `Storage::temporaryUrl()` để tạo link truy cập tạm thời có thời hạn (thường 5-10 phút).
+  Private object storage và signed temporary URL có TTL ngắn giúp giới hạn exposure; URL là bearer capability và có thể bị forward/log/reuse cho tới expiry. Kiểm tra authorization trước khi phát URL, scope object/key, TTL phù hợp, cache/referrer/log exposure và provider policy. Không có một TTL mặc định phù hợp mọi use case.
 </details>
 
 <details>
@@ -260,7 +260,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q1: Thiết kế hệ thống Authentication tập trung (SSO) cho hệ sinh thái gồm 10 ứng dụng Laravel khác nhau.</summary>
   
   **Trả lời:**
-  Xây dựng một **Central Auth Server** dùng Laravel Passport. Các ứng dụng con đóng vai trò là OAuth Clients. Sử dụng JWT hoặc Token xác thực chung.
+  Dùng identity provider hỗ trợ OpenID Connect khi cần đăng nhập SSO: Authorization Code flow với PKCE cho browser/native public client; validate issuer, audience, signature, nonce/state và redirect URI. OAuth access token phục vụ authorization API, ID token xác nhận authentication cho client; không phát một token bí mật dùng chung cho mọi app. Passport cung cấp OAuth2 server capability; không mặc định OAuth2 đồng nghĩa OIDC hoặc Passport là OIDC provider nếu chưa xác nhận capability cụ thể.
 </details>
 
 <details>
@@ -268,7 +268,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   
   **Trả lời:**
 
-  1. HTTPS bắt buộc. 2. Mutual TLS (mTLS) cho server-to-server. 3. Payload signing (chống giả mạo request). 4. IP Whitelisting. 5. Rate limiting chặt chẽ. 6. Audit logs mọi thao tác.
+  Thiết kế theo threat model và transaction lifecycle: TLS; workload identity/mTLS khi phù hợp; authentication + object/tenant authorization; idempotency key và replay protection cho payment command; limits/step-up authentication cho hành động rủi ro; audit trail có integrity/retention; key management/rotation; reconciliation với ledger/provider. IP allowlist chỉ là lớp phụ, payload signing cần canonicalization, timestamp/nonce và key rotation, audit log phải redact secret/PCI/PII. Không có checklist đơn lẻ nào bảo mật API "hoàn toàn".
 
 </details>
 
@@ -304,7 +304,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q7: Phân tích rủi ro bảo mật của "Server-side Request Forgery" (SSRF) trong Laravel.</summary>
   
   **Trả lời:**
-  Xảy ra khi server thực hiện request tới 1 URL do user cung cấp. Nguy hiểm: kẻ xấu gọi tới metadata server của Cloud hoặc mạng nội bộ. Phòng chống: validation URL nghiêm ngặt, IP whitelisting.
+  Xảy ra khi server fetch target do user kiểm soát, có thể chạm loopback/private/link-local/cloud metadata hoặc service nội bộ. Ưu tiên allowlist host/scheme; resolve và kiểm tra A/AAAA, chặn private/link-local/loopback, xử lý redirect/DNS rebinding và giới hạn egress ở network layer. Chỉ validate URL string hoặc block một IP metadata đã biết là chưa đủ. Với URL fetcher, giới hạn redirect, timeout, response size và protocol.
 </details>
 
 <details>
@@ -332,7 +332,7 @@ image: /prezet/img/ogimages/knowledge-laravel-security.webp
   <summary>Q11: Thiết kế hệ thống "Role-Based Access Control" (RBAC) cho ứng dụng có hàng trăm quyền hạn.</summary>
   
   **Trả lời:**
-  Dùng mô hình: `Users` n-n `Roles` n-n `Permissions`. Cache danh sách permissions của user vào Redis để kiểm tra O(1) mỗi request. Sử dụng Gate/Policy để bao bọc logic kiểm tra quyền.
+  Model Users-Roles-Permissions là một lựa chọn khi quyền gán theo role; resource/tenant/context có thể cần policy khác. Cache giảm lookup nhưng không tự đảm bảo O(1) toàn request hoặc correctness: thiết kế invalidation/versioning khi role membership/permission đổi, fail behavior khi cache lỗi và tenant scoping. Gate/Policy nên là enforcement point được gọi ở mọi path, gồm jobs/API.
 </details>
 
 ## Tình huống thực tế (Practical Scenarios)

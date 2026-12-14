@@ -39,8 +39,8 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   
   **Trả lời:**
 
-- `DELETE`: Xóa từng hàng (có thể dùng WHERE), chậm hơn, có thể rollback.
-- `TRUNCATE`: Xóa toàn bộ dữ liệu trong bảng, cực nhanh, không thể rollback từng hàng.
+- `DELETE`: DML theo row/predicate, có thể kích hoạt row-level triggers và transaction logging theo engine; trong transaction hỗ trợ, thường rollback được.
+- `TRUNCATE`: thao tác deallocate/clear toàn bảng thường nhanh hơn với bảng lớn nhưng semantics về transaction, identity/sequence, trigger, lock và FK phụ thuộc DBMS. Không kết luận "không thể rollback" chung; kiểm tra engine/version và production impact trước khi chạy.
 
 </details>
 
@@ -48,7 +48,7 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q5: Giá trị `NULL` trong Database nghĩa là gì?</summary>
   
   **Trả lời:**
-  Nghĩa là "không có giá trị" hoặc "dữ liệu chưa xác định". Khác hoàn toàn với số 0 hoặc chuỗi rỗng.
+  `NULL` thường biểu diễn unknown/not-applicable/missing theo domain; nó không bằng 0 hay chuỗi rỗng. SQL dùng three-valued logic nên `NULL = x` không true/false mà unknown; dùng `IS NULL`, và cẩn thận `NOT IN` khi subquery có NULL. UNIQUE/null semantics khác nhau giữa DBMS.
 </details>
 
 <details>
@@ -99,7 +99,7 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q2: Indexing (Đánh chỉ mục) là gì? Tại sao nó giúp tăng tốc tìm kiếm?</summary>
   
   **Trả lời:**
-  Giống mục lục sách. DB dùng cấu trúc B-Tree để tìm dữ liệu theo O(log n) thay vì quét toàn bộ bảng O(n).
+  Index là cấu trúc phụ được duy trì để tìm candidate rows/order nhanh hơn full scan cho một số query shape. B-tree phổ biến và lookup lý tưởng gần O(log n), nhưng optimizer có thể chọn scan khi selectivity thấp/table nhỏ; index tốn storage và write maintenance. Engine có thêm index type/implementation khác.
 </details>
 
 <details>
@@ -117,14 +117,14 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q4: Database Transaction là gì? Khi nào cần dùng?</summary>
   
   **Trả lời:**
-  Là một đơn vị công việc gồm nhiều câu lệnh. Cần dùng khi muốn đảm bảo hoặc tất cả thành công, hoặc không có gì thay đổi (ví dụ: chuyển tiền ngân hàng).
+  Transaction nhóm thao tác trong boundary mà engine/resource hỗ trợ. Atomicity giúp rollback các database changes trong transaction, nhưng không tự undo HTTP/email/message broker/file side effects; cần outbox/compensation khi workflow vượt một resource. Đảm bảo balance/invariants còn phụ thuộc isolation, locking/constraints và concurrency control.
 </details>
 
 <details>
   <summary>Q5: Composite Index là gì? Cần lưu ý gì về thứ tự các cột?</summary>
   
   **Trả lời:**
-  Index trên nhiều cột. Thứ tự cột cực kỳ quan trọng (nguyên tắc Left-to-Right). Index (A, B) hỗ trợ search (A) hoặc (A, B) nhưng KHÔNG hỗ trợ search (B) đơn lẻ.
+  B-tree composite index được sắp xếp lexicographically theo key order. Index `(A,B)` thường hỗ trợ predicate trên prefix A và `(A,B)`; query chỉ lọc B thường không thể dùng index hiệu quả như index bắt đầu bằng B, dù một số engine có skip-scan/alternative plans. Chọn order theo equality/range/order-by và query shapes, không theo rule cardinality cứng; xác nhận bằng execution plan.
 </details>
 
 <details>
@@ -179,7 +179,7 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q2: Database Isolation Levels là gì? (MySQL mặc định là cái nào?)</summary>
   
   **Trả lời:**
-  Quy định mức độ cô lập giữa các transaction. MySQL mặc định là **Repeatable Read**. Các mức khác: Read Uncommitted, Read Committed, Serializable.
+  Isolation level quy định visibility/locking anomaly được phép; tên level không đủ để suy ra đầy đủ semantics vì MVCC/locking khác theo engine. MySQL InnoDB thường mặc định Repeatable Read trong nhiều cấu hình, nhưng verify engine/session/server config đang chạy. Chọn mức dựa trên invariant và kiểm thử concurrency, không chỉ dựa nhãn ANSI.
 </details>
 
 <details>
@@ -197,7 +197,7 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q4: B-Tree Index và Hash Index khác nhau như thế nào về bản chất?</summary>
   
   **Trả lời:**
-  B-Tree: Sắp xếp theo thứ tự, hỗ trợ tìm theo khoảng (`>`, `<`). Hash: Chỉ tìm chính xác (`=`), cực nhanh O(1) nhưng không sắp xếp được.
+  B-tree giữ ordering, phù hợp prefix/equality/range/order theo semantics engine. Hash index, nơi được hỗ trợ, phù hợp equality; availability, constraints và optimizer support phụ thuộc engine. Không khẳng định hash O(1) hoặc luôn nhanh hơn trong workload thật.
 </details>
 
 <details>
@@ -211,7 +211,7 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q6: "Deadlock" là gì? Cách hệ quản trị DB xử lý nó?</summary>
   
   **Trả lời:**
-  Khi 2 transaction đợi nhau giải phóng khóa mãi mãi. DB thường tự phát hiện và "hy sinh" 1 transaction (rollback) để bên kia tiếp tục.
+  Deadlock là vòng chờ khóa/resource khiến các transaction không thể tiến triển. Nhiều engine phát hiện cycle và chọn victim rollback, nhưng detection/timeout/selection policy phụ thuộc config/engine. Ứng dụng cần retry bounded với backoff cho lỗi deadlock phù hợp; transaction phải idempotent và giữ cùng thứ tự acquire locks để giảm khả năng tái diễn.
 </details>
 
 <details>
@@ -257,14 +257,14 @@ image: /prezet/img/ogimages/knowledge-database-theory.webp
   <summary>Q2: Khi nào bạn chọn NoSQL thay vì RDBMS? Phân tích CAP theorem.</summary>
   
   **Trả lời:**
-  CAP: Consistency, Availability, Partition Tolerance. Một hệ thống phân tán chỉ có thể chọn 2 trong 3. Chọn NoSQL khi cần Availability cao và Schema linh hoạt (Big Data).
+  CAP không có nghĩa chọn hai tính năng tùy ý. Khi network partition xảy ra, operation tuyến tính hóa không thể cùng bảo đảm availability (mọi request hoàn tất) và consistency theo định nghĩa theorem. P là failure condition của distributed system; thiết kế CP/AP mô tả behavior của operation trong lúc partition. Chọn SQL/NoSQL theo data model, query, invariants, transaction, scale và operations; schema flexibility không phải lý do duy nhất để chọn NoSQL.
 </details>
 
 <details>
   <summary>Q3: Giải thích cơ chế Replication (Master-Slave) và ứng dụng.</summary>
   
   **Trả lời:**
-  Master xử lý Ghi, tự động đồng bộ dữ liệu sang các Slave để xử lý Đọc. Giúp tăng throughput và khả năng dự phòng (High Availability).
+  Primary/replica topology có thể offload read, nhưng async replication tạo lag; read-after-write/monotonic reads cần routing/consistency policy. Replication không phải backup và một replica cùng lỗi operator/corruption có thể sao chép lỗi. HA cần failure detection, promotion/failover, fencing, RPO/RTO và test restore/failover.
 </details>
 
 <details>

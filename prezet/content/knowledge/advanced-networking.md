@@ -12,7 +12,7 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
   <summary>Q1: Địa chỉ IP là gì? Phân biệt IPv4 và IPv6.</summary>
 
   **Trả lời:**
-  IP là địa chỉ định danh thiết bị trên mạng.
+  IP address định danh interface trong một network scope để định tuyến packet; host có thể có nhiều địa chỉ/interface và address không nhất thiết định danh duy nhất một thiết bị/người dùng.
 
 - IPv4: 32-bit (ví dụ: 192.168.1.1), giới hạn khoảng 4 tỷ địa chỉ.
 - IPv6: 128-bit (ví dụ: 2001:0db8:...), cung cấp số lượng địa chỉ gần như vô hạn.
@@ -31,8 +31,8 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
   
   **Trả lời:**
 
-- TCP: Tin cậy, đảm bảo dữ liệu đến đúng và đủ (ví dụ: Web, Email).
-- UDP: Tốc độ cao, không đảm bảo dữ liệu (ví dụ: Livestream, Game online).
+- TCP cung cấp reliable ordered byte stream (retransmission/flow + congestion control); application vẫn phải xử lý disconnect, timeout và duplicate operation ở mức request.
+- UDP datagram không tự cung cấp delivery/order/retransmission; protocol ở application có thể xây các cơ chế đó. UDP không mặc định nhanh hơn—latency/loss/congestion control phụ thuộc workload/protocol.
 
 </details>
 
@@ -74,8 +74,8 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
 
   **Trả lời:**
 
-- Recursive: Bạn hỏi DNS Server, nó đi hỏi tất cả các cấp cho bạn rồi trả về kết quả cuối.
-- Iterative: DNS Server trả về địa chỉ của server cấp tiếp theo (ví dụ Root -> .com -> google.com) để bạn tự đi hỏi.
+  - Recursive query: client yêu cầu resolver trả lời cuối cùng hoặc lỗi; recursive resolver thường thay client hỏi upstream.
+  - Iterative query: server trả referral/answer tốt nhất hiện có; resolver tiếp tục hỏi root/TLD/authoritative theo delegation. Client application thường không tự đi lần toàn bộ hierarchy.
 
 </details>
 
@@ -111,10 +111,7 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
 
   **Trả lời:**
 
-  1. Client Hello (hỗ trợ thuật toán gì?).
-  2. Server Hello + Certificate (kèm Public Key).
-  3. Client xác thực Certificate, gửi Pre-master secret (mã hóa bằng Public Key server).
-  4. Cả hai tạo Session Key (Symmetric) để mã hóa dữ liệu sau đó.
+  TLS 1.2 có nhiều cipher suites/key-exchange modes. Với ECDHE thường gặp: ClientHello/ServerHello thương lượng version/cipher và ephemeral key shares; server gửi certificate và ký handshake parameters; client xác minh chain/hostname/time/policy và gửi ephemeral key share; hai bên suy ra shared secret rồi derive traffic keys, sau đó Finished messages xác nhận transcript/key agreement. RSA key transport là legacy mode, không phải mô hình chung; TLS 1.3 handshake khác và không dùng RSA key transport.
 
 </details>
 
@@ -132,21 +129,21 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
   <summary>Q3: Anycast routing là gì và ứng dụng trong CDN?</summary>
   
   **Trả lời:**
-  Nhiều server ở các vị trí địa lý khác nhau cùng dùng chung 1 địa chỉ IP. Mạng sẽ tự động điều hướng gói tin đến server "gần" nhất về mặt network, giúp giảm độ trễ cực lớn cho CDN và DNS.
+  Nhiều site announce cùng prefix; routing policy/BGP chọn route theo topology/policy, không nhất thiết site địa lý gần nhất hay latency thấp nhất. Anycast hữu ích cho DNS/CDN/edge, nhưng route changes, stateful session affinity và asymmetric paths phải được tính đến.
 </details>
 
 <details>
   <summary>Q4: BGP (Border Gateway Protocol) là gì?</summary>
   
   **Trả lời:**
-  Là giao thức định tuyến giữa các Hệ thống tự trị (Autonomous Systems - AS) trên Internet. Nó quyết định "đường đi" của dữ liệu giữa các nhà mạng lớn.
+  BGP trao đổi reachability/prefix và path attributes giữa AS; mỗi AS áp local policy trước khi chọn route. BGP không tìm đường ngắn nhất theo latency và không tự bảo đảm route an toàn/đúng; filtering, RPKI/route-origin validation và monitoring là một phần vận hành.
 </details>
 
 <details>
   <summary>Q5: MTU (Maximum Transmission Unit) và lỗi phân mảnh (Fragmentation).</summary>
   
   **Trả lời:**
-  Kích thước tối đa của một gói tin (thường là 1500 bytes). Nếu gói tin lớn hơn MTU của một thiết bị trung gian, nó phải bị xẻ nhỏ (phân mảnh), làm giảm hiệu năng và tăng độ trễ.
+  MTU là payload tối đa của layer-3 packet trên link/path; 1500 bytes phổ biến cho Ethernet IP MTU nhưng tunnel/VPN/PPPoE có thể làm nhỏ hơn. IPv4 fragmentation phụ thuộc DF/path behavior; IPv6 router không fragment packet transit, sender cần Path MTU Discovery/Packetization Layer PMTU discovery. PMTU black hole có thể gây treo các payload lớn; không phải mọi packet quá MTU đều bị router xẻ nhỏ.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -162,14 +159,14 @@ image: /prezet/img/ogimages/knowledge-advanced-networking.webp
   <summary>Q2: Phân tích sự đánh đổi khi sử dụng gRPC over HTTP/2 so với REST over HTTP/1.1.</summary>
   
   **Trả lời:**
-  gRPC: Nhỏ gọn, đa luồng trên 1 kết nối (Multiplexing), nhưng khó debug (binary), không hỗ trợ tốt trình duyệt cũ. REST: Dễ dùng, phổ biến nhưng overhead lớn và bị lỗi Head-of-line blocking trên HTTP/1.1.
+  gRPC dùng protobuf/HTTP/2, typed contract và multiplex streams; browser cần gRPC-Web/proxy support, và TCP-level packet loss vẫn có thể chặn tiến triển của streams trên một connection. REST mô tả architectural style, không phải HTTP/1.1; REST có thể chạy HTTP/2/3 và dùng JSON hoặc representation khác. So sánh theo interoperability, schema evolution, streaming, tooling, payload/CPU và latency trong workload thực.
 </details>
 
 <details>
   <summary>Q3: Tầm nhìn: Liệu QUIC (HTTP/3) có giải quyết được hoàn toàn các nhược điểm của TCP?</summary>
   
   **Trả lời:**
-  QUIC chạy trên UDP, giải quyết lỗi Head-of-line blocking ở mức stream, hỗ trợ kết nối mượt mà khi đổi mạng (0-RTT), nhưng đòi hỏi CPU xử lý nặng hơn và có thể bị một số Firewall chặn vì dùng UDP.
+  QUIC chạy trên UDP, TLS 1.3 integrated, tránh TCP-level head-of-line giữa các stream khi packet của stream khác bị mất; mỗi stream vẫn giữ ordering riêng. Connection migration dùng connection IDs/path validation. 0-RTT chỉ áp dụng trong điều kiện resumption và early data có thể bị replay, nên chỉ dùng cho request idempotent/replay-safe; không coi 0-RTT là round-trip-free cho mọi handshake. UDP blocking/CPU cost phụ thuộc network và implementation, cần đo.
 </details>
 
 ## Tình huống thực tế (Practical Scenarios)

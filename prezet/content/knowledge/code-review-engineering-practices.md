@@ -48,7 +48,7 @@ image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp
   <summary>Q1: Giải thích mô hình "GitFlow".</summary>
 
   **Trả lời:**
-  Mô hình quản lý nhánh gồm: `master` (prod), `develop` (dev), `feature/` (tính năng mới), `release/` (chuẩn bị prod), và `hotfix/` (sửa lỗi gấp trên prod).
+  GitFlow dùng nhánh dài hạn như `main`/`master` và `develop`, cùng feature/release/hotfix branches. Nó có thể hợp với release theo phiên bản và nhiều release line, nhưng tăng merge/coordination cost. Trunk-based với branch ngắn và integration thường xuyên hợp continuous delivery khi CI, feature flags và rollout đủ trưởng thành. Chọn theo release topology, không coi một model là chuẩn cho mọi team.
 </details>
 
 <details>
@@ -56,7 +56,7 @@ image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp
 
   **Trả lời:**
 
-  1. Logic có đúng yêu cầu không? 2. Có lỗ hổng bảo mật không? 3. Hiệu năng có vấn đề không (N+1 query)? 4. Code có dễ đọc/clean không? 5. Đã có Unit Test chưa?
+  Review theo thứ tự risk: requirement/invariants, data loss/security/authorization, failure/retry/concurrency, compatibility/migration, observability/performance, maintainability. Xem diff trong ngữ cảnh caller/schema/deployment; kiểm tra test có oracle đúng behavior và edge cases không, thay vì chỉ hỏi có unit test hay không. Phân biệt blocker với preference; formatter/linter nên tự động hóa để reviewer tập trung semantics.
 
 </details>
 
@@ -65,8 +65,8 @@ image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp
 
   **Trả lời:**
 
-- `merge`: Gộp nhánh, tạo ra một commit gộp (merge commit), giữ nguyên lịch sử rẽ nhánh.
-- `rebase`: Đưa các commit của nhánh mình lên trên cùng của nhánh đích, tạo ra lịch sử dạng đường thẳng sạch sẽ nhưng làm thay đổi mã hash của commit cũ.
+- `merge`: Kết hợp histories; có thể tạo merge commit hoặc fast-forward tùy graph/config, giữ ancestry của nhánh.
+- `rebase`: Replay commit lên base mới và tạo commit IDs mới. Hữu ích để cập nhật branch riêng; tránh rewrite branch đã chia sẻ nếu team chưa đồng thuận vì làm thay đổi ancestry mà người khác đang dựa vào.
 
 </details>
 
@@ -103,23 +103,23 @@ image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp
   <summary>Q3: Giải thích về "Pre-commit Hooks".</summary>
 
   **Trả lời:**
-  Các script tự động chạy trên máy dev trước khi commit (ví dụ: tự động chạy linter, check style, chạy unit test). Giúp ngăn chặn code "bẩn" đẩy lên server.
+  Hook chạy ở client-side trước một số Git operation, hữu ích cho feedback nhanh nhưng có thể bị bỏ qua/không chạy ở mọi môi trường. Không dùng local hook làm security/CI enforcement duy nhất; chạy authoritative checks trong CI. Giữ hook nhanh để không tạo friction.
 </details>
 
 <details>
   <summary>Q4: Chiến lược "Automated Code Review" dùng công cụ nào?</summary>
 
   **Trả lời:**
-  Sử dụng SonarQube, Scrutinizer, hoặc Github Actions kết hợp với PHPStan/Psalm để tự động phát hiện lỗi logic và bảo mật ngay khi mở PR.
+  Static analysis/lint/security scanners phát hiện một số lớp lỗi theo rule/config, không chứng minh logic đúng và không thay threat modeling/review. Chọn rule set, baseline/triage false positive, dependency scanning và secret scanning; bảo vệ CI credentials và pin action/dependency theo policy.
 </details>
 
 ## Kiến trúc sư (Architect)
 
 <details>
-  <summary>Q1: Thiết kế quy trình CI/CD đảm bảo 0% lỗi logic lọt lên Production.</summary>
+  <summary>Q1: Thiết kế CI/CD để giảm xác suất lỗi lọt production và giới hạn blast radius.</summary>
 
   **Trả lời:**
-  Lắp đặt các chốt chặn: 1. Lint/Style check. 2. Static Analysis. 3. Unit/Integration Tests. 4. QA Manual test trên môi trường Staging. 5. Canary Deployment (chạy thử trên 5% user).
+  Không thể bảo đảm 0% logic defect bằng pipeline. Kết hợp lint/static analysis, unit/integration/contract tests theo risk, migration compatibility checks, artifact provenance, smoke test, gradual rollout và alert/rollback criteria. Canary size dựa traffic và khả năng phát hiện; theo dõi error/latency/business invariants, giữ rollback/forward-fix plan và diễn tập restore. CI giảm risk nhưng production observability/incident response vẫn cần.
 </details>
 
 <details>
@@ -134,7 +134,7 @@ image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp
 <details>
   <summary>S1: PR của bạn có 50 file thay đổi và bị đồng nghiệp từ chối review vì quá lớn. Bạn làm gì?</summary>
 
-  **Xử lý:** 1. Xin lỗi team. 2. Tách nhỏ PR đó ra thành 3-4 PR nhỏ hơn, mỗi cái giải quyết 1 phần logic độc lập. 3. Lần sau tuân thủ nguyên tắc "Atomic PR".
+  **Xử lý:** Tách theo dependency order và behavior có thể review/deploy độc lập; mỗi PR giữ buildable. Có thể tạo preparatory refactor/schema expand trước, rồi behavior change, sau đó cleanup. Không chia máy móc nếu các phần không deploy an toàn riêng; thêm overview hoặc reviewer walkthrough nếu cần.
 </details>
 
 <details>

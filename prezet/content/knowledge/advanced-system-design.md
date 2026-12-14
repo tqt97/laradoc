@@ -12,8 +12,8 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
   <summary>Q1: Phân biệt Database Sharding và Database Partitioning.</summary>
 
   **Trả lời:**
-  - **Partitioning (Phân vùng):** Chia nhỏ một bảng khổng lồ thành các phần nhỏ hơn nhưng vẫn nằm trong **cùng một database instance**. (Ví dụ: chia theo năm). Giúp query nhanh hơn nhưng không giải quyết được vấn đề quá tải tài nguyên của 1 server.
-  - **Sharding (Phân mảnh):** Chia dữ liệu ra nhiều **server vật lý khác nhau**. Mỗi server (shard) chứa một phần dữ liệu. Đây là giải pháp scale ngang (Horizontal Scaling) thực sự cho dữ liệu hàng Terabyte.
+  - **Partitioning:** Chia một relation/table thành các partition theo key/range/list/hash. Partitioning thường được quản lý trong cùng logical database; vị trí vật lý và mức phân phối tùy engine/kiến trúc. Nó giúp partition pruning, quản lý retention và maintenance khi predicate khớp partition key, nhưng không tự bảo đảm query nhanh hay tăng tổng năng lực ghi.
+  - **Sharding:** Phân phối các partition ngang qua nhiều database node, kèm routing theo shard key. Nó tăng capacity nhưng đưa thêm vấn đề phân bố lệch, cross-shard join/transaction, re-sharding, uniqueness và vận hành nhiều node. Sharding là một cách triển khai horizontal partitioning, không phải lựa chọn thay thế đơn giản cho mọi partition.
 
 </details>
 
@@ -21,8 +21,8 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
   <summary>Q2: Load Balancer tầng 4 (L4) và tầng 7 (L7) khác nhau như thế nào?</summary>
 
   **Trả lời:**
-  - **L4 (Transport Layer):** Điều hướng dựa trên địa chỉ IP và Port. Nó không đọc nội dung gói tin (như Header, Cookie). Cực nhanh, hiệu năng cao (ví dụ: HAProxy, AWS NLB).
-  - **L7 (Application Layer):** Điều hướng dựa trên nội dung HTTP (URL path, Header, Cookie). Chậm hơn L4 một chút vì phải parse gói tin nhưng linh hoạt hơn (ví dụ: Nginx, AWS ALB).
+  - **L4:** Quyết định dựa trên thông tin transport/network như IP, port và protocol; không cần hiểu HTTP path/cookie. Phù hợp forwarding hiệu quả và giao thức không phải HTTP, nhưng policy routing theo request bị giới hạn.
+  - **L7:** Hiểu application protocol (ví dụ HTTP) nên có thể route theo host/path/header, terminate TLS, áp dụng auth/rate limit hoặc retry policy. Việc parse/terminate và các tính năng bổ sung có cost; không thể kết luận mọi L4 luôn nhanh hơn mọi L7 nếu chưa benchmark cùng topology/config.
 
 </details>
 
@@ -30,8 +30,8 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
   <summary>Q3: Giải thích hiện tượng 'Thundering Herd' khi sử dụng Cache.</summary>
 
   **Trả lời:**
-  Xảy ra khi một Key cực kỳ "hot" bị hết hạn (expire). Hàng vạn request cùng lúc thấy Cache Miss và đồng loạt đổ bộ vào Database để nạp lại dữ liệu. Kết quả: Database bị sập ngay lập tức.
-  **Giải pháp:** Sử dụng **Mutex Lock** (chỉ cho 1 request đi vào DB nạp cache) hoặc **Soft Expiration** (trả về dữ liệu cũ trong lúc 1 process ngầm nạp lại dữ liệu mới).
+  Cache stampede xảy ra khi nhiều caller cùng miss một key và đồng thời chạy phép tính nguồn. Mức ảnh hưởng phụ thuộc arrival rate, thời gian rebuild và capacity của origin; không phải mọi hot-key expiry đều làm DB sập.
+  **Giải pháp:** request coalescing/single-flight hoặc lock có TTL để giới hạn rebuild; stale-while-revalidate khi stale data được phép; TTL jitter để giảm synchronized expiry. Xác định lock timeout, lỗi rebuild, fallback và cách tránh owner lock chết làm key bị khóa lâu. Lock phân tán cần tính đến lease expiry/fencing nếu stale worker có thể ghi đè kết quả mới.
 
 </details>
 
@@ -39,9 +39,10 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
   <summary>Q4: CAP Theorem và sự đánh đổi giữa Consistency (C) và Availability (A)?</summary>
 
   **Trả lời:**
-  CAP nói rằng trong một hệ thống phân tán có rủi ro đứt mạng (P - Partition Tolerance), bạn chỉ được chọn C hoặc A.
-  - **CP (Ưu tiên nhất quán):** Nếu mạng lỗi, hệ thống thà báo lỗi cho người dùng chứ không trả về dữ liệu sai (ví dụ: Ngân hàng).
-  - **AP (Ưu tiên sẵn sàng):** Nếu mạng lỗi, hệ thống trả về bất cứ dữ liệu gì nó có, dù có thể cũ (ví dụ: Facebook Feed).
+  CAP nói về một operation đọc/ghi tuyến tính hóa trong lúc network partition: hệ thống không thể đồng thời bảo đảm mọi request hoàn tất (availability theo định nghĩa) và consistency tuyến tính hóa. Partition tolerance là điều kiện failure model, không phải lựa chọn có thể bỏ trong mạng phân tán.
+  - **CP behavior:** một số request bị từ chối/chờ để không trả kết quả vi phạm consistency.
+  - **AP behavior:** request tiếp tục được phục vụ nhưng replica/operation có thể trả về hoặc tạo state chưa hội tụ.
+  Đây không phải nhãn cố định cho cả database, cũng không có nghĩa AP được trả "bất cứ dữ liệu gì". Nêu rõ operation, consistency model, read/write path và hành vi khi partition; phần lớn quyết định thực tế là theo từng API/operation và thời điểm lỗi.
 
 </details>
 
@@ -49,12 +50,12 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
   <summary>Q5: Thiết kế hệ thống 'Distributed ID Generator' (như Snowflake của Twitter).</summary>
 
   **Trả lời:**
-  Trong hệ thống phân tán, dùng Auto-increment ID là thảm họa vì gây tranh chấp. Snowflake ID gồm 64 bit:
+  Auto-increment vẫn phù hợp trong một database hoặc khi ID được cấp bởi một sequence authority; nó không phải mặc định "thảm họa". Snowflake-style ID cho phép node sinh ID cục bộ theo một bit layout, thường gồm:
   - 1 bit dự phòng.
   - 41 bit Timestamp (ms).
   - 10 bit Machine ID (phân biệt các server).
   - 12 bit Sequence (số thứ tự sinh ra trong cùng 1 ms).
-  Kết quả: ID duy nhất, không trùng lặp, có tính sắp xếp theo thời gian và sinh ra cực nhanh tại chỗ mà không cần gọi DB.
+  Tính duy nhất chỉ được giữ nếu worker ID không trùng trong cùng epoch/namespace và clock/sequence được xử lý đúng. Clock rollback, sequence cạn trong một millisecond, worker restart và timestamp rollover cần policy rõ (wait, reject, reserve range hoặc coordinator). ID gần sắp theo thời gian nhưng không phải thứ tự toàn cục tuyệt đối. Chọn layout/epoch theo retention horizon và yêu cầu privacy; ID có timestamp có thể lộ metadata.
 
 </details>
 
@@ -62,15 +63,16 @@ image: /prezet/img/ogimages/knowledge-advanced-system-design.webp
 
 **S1: Hệ thống của bạn đang bị DDOS ở tầng ứng dụng (L7). Bạn xử lý thế nào?**
 **Xử lý:**
-1. Bật **Rate Limiting** gắt gao theo IP và UserID.
-2. Sử dụng WAF (Cloudflare/AWS WAF) để chặn các pattern request bất thường.
-3. Chuyển các trang tĩnh sang CDN hoàn toàn.
-4. Implement cơ chế **Proof-of-Work** (như CAPTCHA) để làm nản lòng botnet.
+1. Xác định traffic vector và bảo vệ origin trước: upstream DDoS mitigation/CDN/WAF, autoscaling có giới hạn và network controls.
+2. Rate limit theo nhiều tín hiệu (IP/prefix, account, token, endpoint) với quota phù hợp; IP-only dễ gây collateral damage và attacker có thể phân tán nguồn.
+3. Cache/serve static và idempotent read ở edge; giữ dependency thiết yếu và đặt timeout/admission control cho backend.
+4. Quan sát request rate, saturation, error/latency và false positive; chuẩn bị rule rollback/runbook. CAPTCHA/Proof-of-Work chỉ là friction cho một số abuse flow, không thay thế mitigation volumetric ở upstream.
 
 **S2: Làm thế nào để thực hiện chuyển đổi Database từ MySQL sang PostgreSQL mà không làm gián đoạn hệ thống (Zero Downtime)?**
 **Xử lý:**
-1. Thiết lập **Dual-Write**: Code ghi dữ liệu vào cả 2 DB cùng lúc.
-2. Chạy script **Backfill**: Copy dữ liệu cũ từ MySQL sang PostgreSQL ngầm.
-3. So sánh dữ liệu (Data Verification) để đảm bảo khớp 100%.
-4. Chuyển hướng Đọc (Read) sang PostgreSQL.
-5. Ngắt kết nối MySQL.
+1. Inventory schema, SQL semantics, collation/timezone/identity, constraints, stored procedures và workload; chọn source of truth và tiêu chí parity.
+2. Tạo schema đích và backfill theo key range/checkpoint; job phải resumable, idempotent và kiểm soát replica/production load.
+3. Đồng bộ các thay đổi phát sinh trong backfill bằng CDC/logical replication hoặc dual-write có outbox/reconciliation. Hai write độc lập không atomic; định nghĩa partial failure, retry, ordering và conflict resolution.
+4. So sánh row counts/checksum theo partition và business invariants; chạy shadow reads/differential queries nếu rủi ro phù hợp.
+5. Cut over theo cohort hoặc endpoint, theo dõi error/latency/replication lag; giữ rollback window và đường đồng bộ ngược nếu cần.
+6. Chỉ ngừng nguồn cũ sau khi xác nhận consumer, backup/restore và retention requirements.

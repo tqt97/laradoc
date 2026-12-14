@@ -35,7 +35,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q4: Monolith Architecture (Kiến trúc đơn khối) là gì?</summary>
   
   **Trả lời:**
-  Toàn bộ ứng dụng nằm chung trong một source code duy nhất và chạy trên một server duy nhất.
+  Monolith là một deployment unit/application boundary, không đồng nghĩa một server: có thể chạy nhiều replicas sau load balancer và dùng managed DB/queue. Monolith giữ transaction/debug đơn giản trong một process nhưng module coupling vẫn có thể lớn; modular monolith đặt boundary nội bộ rõ mà vẫn giữ deploy đơn giản.
 </details>
 
 <details>
@@ -56,7 +56,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q7: Stateless ứng dụng nghĩa là gì?</summary>
   
   **Trả lời:**
-  Ứng dụng không lưu giữ dữ liệu phiên làm việc của người dùng trên bộ nhớ máy chủ, giúp dễ dàng mở rộng bằng cách thêm nhiều server.
+  Stateless request handling nghĩa là replica tiếp theo xử lý request mà không phụ thuộc mutable session state chỉ có ở process trước; session/data thường externalize vào DB/cache/token. App vẫn có thể giữ immutable config/cache cục bộ. External state thêm consistency/availability dependency, còn sticky session không tự giải quyết state lifecycle.
 </details>
 
 <details>
@@ -114,7 +114,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q5: Phân biệt Authentication và Authorization trong hệ thống phân tán.</summary>
   
   **Trả lời:**
-  AuthN xác định bạn là ai (Login). AuthZ xác định bạn được làm gì (Permissions). Trong hệ thống phân tán thường dùng JWT để truyền thông tin AuthZ.
+  AuthN xác nhận principal; AuthZ đánh giá principal được làm gì trên resource/context. JWT là một token format, không bắt buộc cho distributed authorization; opaque token/introspection hoặc workload identity có thể phù hợp hơn. Validate issuer/audience/expiry/scope và permission freshness; token claim cũ không thay policy enforcement ở resource owner.
 </details>
 
 <details>
@@ -221,7 +221,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q10: CAP Theorem - Tại sao bạn không thể có cả 3?</summary>
   
   **Trả lời:**
-  Consistency, Availability, Partition Tolerance. Trong hệ thống phân tán luôn có rủi ro đứt mạng (P), nên bạn buộc phải chọn giữa sự nhất quán (C) hoặc tính sẵn sàng (A).
+  CAP nói trong lúc network partition, distributed operation không thể cùng bảo đảm consistency tuyến tính hóa và availability (mọi request hoàn tất) theo định nghĩa theorem. P là failure condition, không phải lựa chọn cấu hình. CP/AP mô tả behavior khi partition; nêu operation/read-write path và consistency model thay vì gắn nhãn cho toàn database.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -230,7 +230,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q1: Thiết kế hệ thống xử lý 1 triệu giao dịch mỗi giây.</summary>
   
   **Trả lời:**
-  Dùng kiến trúc **Distributed & Scalable**. Load Balancer tầng 4/7. Microservices stateless. Message Queue (Kafka) để buffer dữ liệu. In-memory DB (Redis) cho hot data. Database sharding.
+  Định nghĩa read/write ratio, payload, latency SLO, consistency, burst, hot-key/tenant skew và failure budget trước. Dựng capacity model và benchmark từng dependency; theo dõi queue lag/backpressure và DB write path, rồi scale bottleneck cụ thể. Kafka/Redis/sharding/microservices chỉ được chọn khi semantics/measurement cần chúng, không phải checklist mặc định.
 </details>
 
 <details>
@@ -272,7 +272,7 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
   <summary>Q7: Thiết kế kiến trúc "Multi-tenant" cho ứng dụng SaaS (Shared vs Isolated DB).</summary>
   
   **Trả lời:**
-  Shared DB: Tiết kiệm, dễ quản lý nhưng rủi ro lộ dữ liệu chéo. Isolated DB: Bảo mật tuyệt đối, dễ scale riêng từng khách hàng nhưng chi phí hạ tầng cao.
+  Shared schema/table giảm cost nhưng tenant isolation phải enforce ở mọi query/write, unique key, background job, cache key, export và operator tooling; app-only filter có thể bị bypass. Database-per-tenant tăng isolation/per-tenant control nhưng migration, connection pooling, backup/restore và fleet management phức tạp hơn; không bảo mật tuyệt đối. Chọn theo compliance, tenant size, noisy-neighbor và RPO/RTO.
 </details>
 
 <details>
@@ -324,5 +324,5 @@ image: /prezet/img/ogimages/knowledge-architecture-system-design.webp
 
 ## Mẹo và thủ thuật
 
-* Luôn thiết kế hệ thống theo hướng **Stateless** ngay từ đầu.
+* Tách request state khỏi process khi cần scale/failover; chỉ externalize với consistency, latency, availability và cost trade-off đã rõ.
 * Sử dụng **Feature Flags** để bật/tắt tính năng mới mà không cần deploy lại.

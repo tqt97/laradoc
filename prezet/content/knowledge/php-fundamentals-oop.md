@@ -194,16 +194,16 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q2: Giải thích cơ chế Memory Management trong PHP (Reference Counting & Garbage Collection).</summary>
   
   **Trả lời:**
-  PHP dùng Reference Counting: mỗi object có một bộ đếm số lượng tham chiếu. Khi đếm về 0, bộ nhớ được giải phóng.
+  PHP dùng reference counting cho nhiều refcounted values (như object/array/string trong engine); khi refcount về 0, allocation có thể được giải phóng. Không phải mọi PHP value là object hoặc có cùng memory layout.
   
-  **Garbage Collection:** Xử lý các "vòng lặp tham chiếu" (Cyclic References) - nơi Object A trỏ tới B và B trỏ tới A, khiến bộ đếm không bao giờ về 0.
+  **Cycle collector:** tìm cycle không còn reachable bên ngoài cycle để thu hồi. Nó không thay thế việc đóng file/socket/cursor hoặc giải phóng resource ngoài memory bằng lifecycle rõ ràng.
 </details>
 
 <details>
   <summary>Q3: Generators trong PHP là gì? Tại sao chúng giúp tiết kiệm bộ nhớ?</summary>
   
   **Trả lời:**
-  Generators sử dụng từ khóa `yield`. Thay vì tạo ra một mảng khổng lồ trong bộ nhớ, Generator trả về từng giá trị một khi được yêu cầu. Thích hợp để xử lý các file log hàng GB hoặc hàng triệu dòng DB.
+  Generator dùng `yield` để cung cấp iterable lazy, giữ state giữa các lần resume và tránh tạo cả output array trước. Nó chỉ giảm memory nếu consumer không materialize kết quả; DB driver có thể buffer result, nên export lớn cần kiểm tra cursor/batch semantics, connection lifetime và backpressure.
 </details>
 
 <details>
@@ -235,7 +235,7 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q7: Giải thích về Fiber trong PHP 8.1.</summary>
   
   **Trả lời:**
-  Fiber là các "luồng" nhẹ (lightweight threads) cho phép lập trình bất đồng bộ (concurrency) ở mức thấp. Nó cho phép tạm dừng và tiếp tục thực thi mã nguồn mà không làm block luồng chính.
+  Fiber là primitive để suspend/resume một call stack đồng bộ tại điểm do code/runtime xác định. Fiber tự nó không phải OS thread, không tự chạy song song và không cung cấp event loop/scheduler; library/framework phải điều phối I/O và switching. Không yield thì một fiber có thể block execution context hiện tại.
 </details>
 
 <details>
@@ -249,15 +249,14 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q9: Phân tích hiệu năng giữa mảng (Array) và Object trong PHP.</summary>
   
   **Trả lời:**
-  Mảng trong PHP thực chất là Hash Map. Object (đặc biệt là StdClass) tốn nhiều bộ nhớ hơn một chút nhưng từ PHP 7+, object có cấu trúc cố định (Typed properties) cực kỳ tối ưu về tốc độ truy cập.
+  PHP array là ordered map linh hoạt, thường có overhead cao hơn packed vector trong native languages; object representation/access cost phụ thuộc class shape, properties, runtime version và workload. Không kết luận object luôn nhanh hơn vì typed properties hay array luôn tốn memory gấp một hệ số cố định; benchmark memory/time với data shape thực tế.
 </details>
 
 <details>
   <summary>Q10: Kỹ thuật Serialization và các rủi ro bảo mật liên quan?</summary>
   
   **Trả lời:**
-  Serialization chuyển object thành chuỗi để lưu trữ.
-  **Rủi ro:** PHP Object Injection. Nếu `unserialize()` dữ liệu từ người dùng, kẻ tấn công có thể tạo ra các object độc hại kích hoạt các magic methods (`__destruct`, `__wakeup`) để thực thi mã từ xa.
+  Serialization chuyển state thành representation để lưu/truyền; format phải được xem như data contract có version/lifecycle. `unserialize()` trên dữ liệu không tin cậy có thể tạo PHP Object Injection nếu class/gadget trong process kích hoạt behavior nguy hiểm qua magic methods hoặc call chain. Hậu quả phụ thuộc gadget, không phải payload nào cũng tự chạy code. Tránh PHP object serialization qua trust boundary; ưu tiên schema data (JSON/DTO) có validation và version.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -273,7 +272,7 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q2: Tại sao PHP truyền thống lại khó scale theo chiều dọc (Vertical) hơn so với Node.js hay Go?</summary>
   
   **Trả lời:**
-  Do mô hình "Synchronous & Blocking". Mỗi request chiếm dụng 1 worker process. Giải pháp kiến trúc hiện đại là dùng **Laravel Octane** với Swoole hoặc RoadRunner để giữ ứng dụng luôn trong bộ nhớ (Boot một lần, dùng nhiều lần).
+  PHP web deployments có nhiều runtime/concurrency model; PHP-FPM thường gán request cho worker process và synchronous I/O có thể giữ worker trong lúc chờ. Đây không phải giới hạn cố hữu của PHP so với mọi Node/Go app. Octane/RoadRunner/Swoole giữ worker/application state qua requests để giảm bootstrap cost nhưng cần tránh mutable singleton/request state leak và reset lifecycle. Chỉ áp dụng sau khi profile chứng minh bootstrap là bottleneck.
 </details>
 
 <details>
@@ -287,7 +286,7 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q4: Khi nào bạn nên chọn thiết kế Microservices bằng PHP thay vì Monolith?</summary>
   
   **Trả lời:**
-  Chỉ khi team quá lớn (50+ dev), cần scale độc lập các module (ví dụ: module xử lý ảnh cần nhiều CPU), hoặc cần dùng các công nghệ khác nhau. PHP rất mạnh cho Microservices khi kết hợp với gRPC và Swoole.
+  Không có ngưỡng headcount cố định. Tách service khi bounded context/ownership, release cadence, scaling/fault isolation hoặc compliance cần độc lập và chi phí network/operations chấp nhận được. Trước đó cân nhắc modular monolith. PHP có thể chạy microservices; chọn protocol/runtime theo interoperability, latency, observability và failure handling, không cần gRPC/Swoole mặc định.
 </details>
 
 <details>
@@ -302,9 +301,10 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   
   **Trả lời:**
 
-  1. Hạn chế dùng biến toàn cục.
-  2. Giải phóng các object lớn sau khi dùng (`unset`).
-  3. Khởi động lại worker sau một số lượng request nhất định (ví dụ: `--max-requests=1000` trong Laravel Queue).
+  1. Dựng memory baseline theo worker/job; kiểm tra growth sau từng batch và giữ metrics/heap profiling phù hợp.
+  2. Rút ngắn lifetime reference, giải phóng resource/large buffer; `unset()` không bảo đảm process RSS giảm ngay vì allocator có thể giữ pages.
+  3. Kiểm tra static/global/singleton/container state, cyclic references và ORM collections giữa requests/jobs.
+  4. Worker recycling là containment, không thay root-cause fix; chọn ngưỡng theo memory budget/startup cost và retry/idempotency policy của runtime.
 
 </details>
 
@@ -312,14 +312,14 @@ image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp
   <summary>Q7: So sánh mô hình Shared-Nothing của PHP với mô hình Multi-threading của Java.</summary>
   
   **Trả lời:**
-  Shared-Nothing: An toàn tuyệt đối, không lo race condition giữa các request, dễ deploy. Multi-threading: Tận dụng bộ nhớ tốt hơn nhưng cực kỳ phức tạp để quản lý trạng thái chia sẻ và khóa (lock).
+  Shared-nothing giảm shared mutable memory giữa worker/request nhưng không an toàn tuyệt đối: race vẫn xảy ra qua database, Redis, file, queue và external APIs; long-lived worker còn giữ process state. Multithreading/shared memory có coordination cost nhưng không mặc định dùng RAM tốt hơn; so sánh runtime, workload và consistency boundary.
 </details>
 
 <details>
   <summary>Q8: Thiết kế cấu trúc dữ liệu cho một hệ thống phân quyền (RBAC) phức tạp.</summary>
   
   **Trả lời:**
-  Dùng mô hình 5 bảng: Users, Roles, Permissions, role_user (pivot), role_permission (pivot). Để tối ưu, có thể dùng bitmask hoặc lưu cached permissions vào Redis dưới dạng mảng để kiểm tra O(1).
+  RBAC schema phụ thuộc permission ownership: user-role và role-permission là nền tảng, tenant/resource scope có thể cần quan hệ/context bổ sung. Bitmask phù hợp tập quyền đóng, nhỏ, versioned; cache cần invalidation/versioning và tenant key. Lookup không mặc định O(1) end-to-end.
 </details>
 
 <details>

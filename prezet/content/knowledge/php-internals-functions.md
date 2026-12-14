@@ -6,7 +6,7 @@ tags: [php, internals, zend-engine, c, performance, programming]
 image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
 ---
 
-> Nếu bạn muốn thực sự làm chủ một ngôn ngữ, bạn phải hiểu cách nó được tạo ra." Đi sâu vào PHP Internals giúp bạn viết code không chỉ chạy được, mà còn tối ưu hóa đến từng byte bộ nhớ.
+> Hiểu PHP internals giúp giải thích behavior, memory và performance; chỉ tối ưu sau khi đo trên đúng PHP version, SAPI và workload.
 
 ## Người mới bắt đầu (Beginner)
 
@@ -37,20 +37,14 @@ image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
   <summary>Q1: Giải thích cấu trúc của `zval`.</summary>
 
   **Trả lời:**
-  `zval` (Zend Value) là cấu trúc dữ liệu cơ bản nhất lưu trữ mọi biến trong PHP. Nó gồm:
-  1. **Value:** Giá trị thực tế (union của int, float, string...).
-  2. **Type:** Loại dữ liệu (IS_STRING, IS_ARRAY...).
-  3. **Refcount:** Bộ đếm số lượng biến đang trỏ tới giá trị này.
+  `zval` là tagged value: phần dữ liệu và type tag mô tả giá trị mà biến PHP đang giữ. Với kiểu refcounted (string, array, object...), metadata refcount/GC nằm trong header của allocation được tham chiếu, không phải một refcount độc lập có trong mọi zval. Struct/layout cụ thể là chi tiết engine và thay đổi theo PHP version/build; không suy ra rằng mọi phép gán đều copy toàn bộ giá trị.
 </details>
 
 <details>
   <summary>Q2: Một lời gọi hàm (Function Call) diễn ra như thế nào bên dưới Zend Engine?</summary>
 
   **Trả lời:**
-  1. Tìm tên hàm trong **Function Table** (một hash table khổng lồ).
-  2. Kiểm tra tham số và đẩy vào **Stack**.
-  3. Zend VM chuyển con trỏ lệnh tới vùng nhớ chứa Opcode của hàm đó.
-  4. Thực thi và trả về giá trị qua `return_value`.
+  PHP source được tokenize/parse/compile thành op array; OPcache có thể giữ bytecode đã compile giữa request tùy SAPI/config. Khi gọi, engine tạo call frame, resolve callable (nhiều symbol được resolve lúc compile, dynamic callable cần runtime lookup), kiểm tra/chuẩn bị argument theo signature rồi thực thi userland opcode hoặc internal handler. Kết quả/lỗi đi qua return/exception mechanism. Đây là mô hình khái niệm; không nên mô tả mọi call như lookup tên trong một bảng rồi nhảy thẳng đến opcode.
 </details>
 
 <details>
@@ -58,7 +52,7 @@ image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
 
   **Trả lời:**
   - **User-land:** Hàm do bạn viết bằng PHP (ví dụ: `function mySum() { ... }`).
-  - **Internal:** Hàm có sẵn trong PHP core được viết bằng C (ví dụ: `strlen()`, `array_map()`). Hàm internal luôn nhanh hơn vì không tốn bước biên dịch Opcode và chạy trực tiếp mã máy.
+  - **Internal:** Function được cung cấp bởi core/extension, thường có handler C (ví dụ `strlen()`); userland function được compile thành opcode. Internal function không mặc định nhanh hơn: conversion/copy, callback userland, allocation và thuật toán có thể chi phối. Đo end-to-end workload; ưu tiên built-in khi semantics phù hợp, không thay readability bằng micro-optimization không đo được.
 </details>
 
 ## Nâng cao (Advanced)
@@ -67,24 +61,21 @@ image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
   <summary>Q1: Cơ chế "Symbol Table" hoạt động như thế nào?</summary>
 
   **Trả lời:**
-  Zend Engine dùng Hash Table để quản lý các biến. 
-  - **Global Symbol Table:** Lưu các biến toàn cục.
-  - **Active Symbol Table:** Lưu các biến cục bộ trong hàm hiện tại. 
-  Mỗi khi bạn gọi `$a`, PHP phải thực hiện một phép lookup trong Hash Table này.
+  Global/dynamic variable access có thể đi qua symbol table, nhưng biến local thông thường được compiler gán compiled-variable (CV) slot trong call frame; đọc `$a` không đồng nghĩa luôn hash-lookup tên biến. `global`, variable variables, `extract()` và dynamic behavior có thể yêu cầu symbol-table semantics, làm tối ưu và reasoning khó hơn.
 </details>
 
 <details>
-  <summary>Q2: Giải thích về "Immutable Strings" trong PHP 7+.</summary>
+  <summary>Q2: Copy-on-write và interned strings trong PHP hoạt động khác nhau thế nào?</summary>
 
   **Trả lời:**
-  Từ PHP 7, các chuỗi ký tự (string) được đánh dấu là `IS_STR_INTERNED`. Các chuỗi này (như tên class, tên hàm, chuỗi cố định) chỉ được lưu 1 bản duy nhất trong bộ nhớ và không bao giờ bị giải phóng cho đến khi tắt tiến trình. Giúp tiết kiệm RAM và so sánh chuỗi cực nhanh bằng địa chỉ vùng nhớ.
+  Không phải mọi PHP string đều immutable/interned. PHP string có semantics value với copy-on-write; ghi vào một biến có thể tách buffer khi còn alias. Engine có interned strings cho một số identifier/literal tùy version/context, cho phép chia sẻ storage; lifetime có thể khác giữa request-local và persistent interned table. Không dựa vào pointer identity hoặc giả định mọi chuỗi chỉ có một bản.
 </details>
 
 <details>
   <summary>Q3: Tối ưu hóa Hash Table trong PHP internals.</summary>
 
   **Trả lời:**
-  Hash Table của PHP cực kỳ phức tạp để cân bằng giữa tốc độ lookup O(1) và khả năng lặp qua mảng theo thứ tự thêm vào (Linked List). Nó sử dụng mảng các `Bucket` và thuật toán băm `DJB2`.
+  PHP array dùng Zend HashTable: ordered map hỗ trợ integer/string keys, có layout tối ưu dạng packed cho key liên tiếp và general hash layout khi cần. Lookup thường O(1) trung bình nhưng phụ thuộc collisions, resize và workload; iteration giữ thứ tự chèn theo semantics array. Tránh khẳng định một thuật toán hash/layout là bất biến giữa các PHP version/build; nếu cần internals chi tiết, đối chiếu source release đang chạy.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -100,10 +91,10 @@ image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
 </details>
 
 <details>
-  <summary>Q2: Phân tích hiệu năng của "Variadic functions" (`...$args`) ở mức engine.</summary>
+  <summary>Q2: Variadic parameters và `func_get_args()` khác nhau thế nào về contract và cost?</summary>
 
   **Trả lời:**
-  Thay vì tạo một mảng tạm thời như `func_get_args()`, variadic gán trực tiếp các tham số từ Stack vào biến mảng. Điều này giúp giảm overhead và tránh copy dữ liệu không cần thiết.
+  Variadic parameter (`function f(...$args)`) cung cấp đối số dư dưới dạng array cho userland; `func_get_args()` cũng trả array đối số. Không nên khẳng định variadic tránh tạo mảng/copy hoặc luôn giảm overhead. Chọn variadic vì contract linh hoạt và type/named-argument semantics; benchmark nếu call path thực sự nóng.
 </details>
 
 ## Câu hỏi Phỏng vấn (Interview Style)
@@ -112,17 +103,18 @@ image: /prezet/img/ogimages/knowledge-php-internals-functions.webp
   <summary>Q: Tại sao `count($array)` trong PHP lại có độ phức tạp O(1)?</summary>
 
   **Trả lời:**
-  Vì trong cấu trúc dữ liệu `HashTable` (lõi của mảng PHP), luôn có một biến `nNumOfElements` lưu sẵn số lượng phần tử hiện tại. Hàm `count()` chỉ việc lấy giá trị của biến này ra mà không cần đếm lại từ đầu.
+  `count()` trên PHP array thường O(1) vì HashTable theo dõi số phần tử. Nhưng `count()` nhận `Countable` có thể gọi user code với cost bất kỳ; complexity claim phải gắn với loại input, không phải mọi lần gọi hàm.
 </details>
 
 <details>
   <summary>Q: "Reference counting" có nhược điểm gì? GC giải quyết nó như thế nào?</summary>
 
   **Trả lời:**
-  Nhược điểm là "Circular References" (A trỏ B, B trỏ A). Refcount của cả 2 luôn >= 1 nên không bao giờ được giải phóng tự động. PHP GC (Garbage Collector) định kỳ chạy thuật toán tìm các "cụm" object độc lập với Symbol Table và giải phóng chúng.
+  Refcount thuần không thu hồi được cycle mà các node chỉ giữ tham chiếu lẫn nhau. PHP có cycle collector cho refcounted values; nó theo dõi candidate roots và phân tích reachability để thu hồi cycle không còn reachable, không phải quét "cụm độc lập với Symbol Table" theo mô tả đơn giản. GC cũng không tự giải phóng mọi external resource; dùng `finally`/resource lifecycle phù hợp.
 </details>
 
 ## Mẹo và thủ thuật
 
-- **Sử dụng Type Hinting:** Giúp Zend Engine chuẩn bị sẵn kiểu dữ liệu trong zval, giảm thiểu bước kiểm tra kiểu lúc runtime (Type checking).
-- **Hạn chế dùng References (`&$var`):** Trong PHP 7+, references làm hỏng cơ chế tối ưu "Copy-on-Write" và thường làm code chậm hơn thay vì nhanh hơn.
+- **Type declarations:** Dùng để diễn đạt contract và bắt lỗi sớm; không xem type hint là thủ thuật tăng tốc. `strict_types` chủ yếu ảnh hưởng scalar coercion tại call boundary, không biến PHP thành static typing.
+- **References (`&`):** Dùng khi semantics alias/mutation cần thiết. Reference ảnh hưởng reasoning và có thể tương tác phức tạp với copy-on-write; không có quy tắc mọi reference đều chậm hoặc luôn vô hiệu hóa COW.
+- **Performance:** Benchmark trên cùng PHP minor, OPcache/JIT/SAPI, input distribution và concurrency; microbenchmark riêng lẻ không dự đoán chắc production latency.

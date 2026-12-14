@@ -93,7 +93,7 @@ image: /prezet/img/ogimages/knowledge-data-structures-algorithms-php.webp
   <summary>Q2: Hash Table (Bảng băm) giải quyết vấn đề gì?</summary>
   
   **Trả lời:**
-  Giúp tìm kiếm, thêm, xóa dữ liệu với độ phức tạp trung bình O(1) bằng cách sử dụng hàm băm (Hash function) để biến Key thành chỉ số mảng.
+  Hash table cho expected/average lookup gần O(1) dưới phân bố hash phù hợp; collisions và resize có cost, worst case không phải O(1). Với PHP, array là ordered map chứ không phải set chuyên dụng; memory cost có thể đáng kể. Chọn cấu trúc theo key semantics, operation mix và data size.
 </details>
 
 <details>
@@ -107,7 +107,7 @@ image: /prezet/img/ogimages/knowledge-data-structures-algorithms-php.webp
   <summary>Q4: Sự khác biệt giữa Set và Array?</summary>
   
   **Trả lời:**
-  Set chỉ chứa các phần tử **duy nhất** (không trùng lặp) và thường không đảm bảo thứ tự. Array cho phép trùng lặp và có thứ tự.
+  Set giữ phần tử duy nhất theo equality/hash semantics của implementation; order guarantees phụ thuộc ngôn ngữ/container. PHP array cho phép duplicate values nhưng key là duy nhất; `array_flip` hoặc map không tự tạo set đúng cho mọi type/equality.
 </details>
 
 <details>
@@ -190,7 +190,7 @@ image: /prezet/img/ogimages/knowledge-data-structures-algorithms-php.webp
   <summary>Q5: Giải thích về Cân bằng cây (AVL Tree, Red-Black Tree).</summary>
   
   **Trả lời:**
-  Các loại cây tự cân bằng để đảm bảo chiều cao luôn là log n, giúp các thao tác tìm kiếm/thêm/xóa luôn duy trì được tốc độ O(log n) ngay cả trong trường hợp xấu nhất.
+  AVL/Red-Black trees duy trì height O(log n) qua rotation/rebalancing; lookup/insert/delete có O(log n) worst-case trong cấu trúc chuẩn, nhưng rotation count, constant factors, allocation và comparator cost vẫn phụ thuộc workload/implementation.
 </details>
 
 <details>
@@ -276,7 +276,7 @@ image: /prezet/img/ogimages/knowledge-data-structures-algorithms-php.webp
   <summary>Q7: Phân tích kiến trúc của mảng PHP (Zend HashTable) dưới góc độ DSA.</summary>
   
   **Trả lời:**
-  Mảng PHP là sự kết hợp của: 1. Hash Table (truy cập key O(1)). 2. Doubly Linked List (duy trì thứ tự thêm vào). Nó cực kỳ linh hoạt nhưng tốn bộ nhớ gấp nhiều lần so với mảng thuần của C/Java.
+  PHP array là ordered hash map với packed representation cho một số integer-key layouts và general hash representation cho key/value patterns khác; nội bộ không nên khái niệm hóa cứng như linked list riêng cho mọi entry. Key lookup thường O(1) trung bình, không worst-case guarantee. Memory overhead cao hơn contiguous typed arrays trong native languages nhưng không có hệ số cố định; đo trên PHP version/data shape thực tế.
 </details>
 
 <details>
@@ -324,7 +324,7 @@ image: /prezet/img/ogimages/knowledge-data-structures-algorithms-php.webp
 
 - Sử dụng đệ quy quá sâu mà không có đuôi (Tail call optimization không được hỗ trợ tốt trong PHP cũ).
 - Dùng mảng PHP làm Stack/Queue cho dữ liệu khổng lồ (tốn RAM không cần thiết).
-- Quên rằng `in_array()` là O(n), trong khi `isset($map[$key])` là O(1).
+- Quên rằng `in_array()` scan list thường O(n), còn hash-map lookup thường O(1) trung bình; `isset($map[$key])` trả false cả khi key tồn tại nhưng value là `null`, lúc đó dùng `array_key_exists()` nếu cần phân biệt.
 
 ## Mẹo và thủ thuật
 

@@ -6,7 +6,7 @@ tags: [php, internals, zend-engine, performance, advanced]
 image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp
 ---
 
-> Hiểu cách PHP vận hành ở mức mã máy và cách tối ưu hóa engine là bước cuối cùng để trở thành một Senior PHP Engineer thực thụ.
+> Internals giải thích trade-off của runtime, không thay profiling. Struct layout/opcode behavior thay đổi theo PHP version/build; luôn pin release khi đọc source.
 
 ## Người mới bắt đầu (Beginner)
 
@@ -21,7 +21,7 @@ image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp
   <summary>Q2: Opcache là gì? Tại sao nó giúp PHP nhanh hơn?</summary>
   
   **Trả lời:**
-  Opcache lưu trữ Opcode đã biên dịch vào RAM. Request sau không cần đọc file và biên dịch lại code nữa, giúp giảm tải CPU và tăng tốc độ phản hồi cực lớn.
+  OPcache giữ compiled opcode trong shared memory tùy SAPI/config, tránh lặp compile ở request sau; request vẫn cần load/execute application logic. Filesystem checks, timestamp validation và deployment invalidation phụ thuộc config. Lợi ích thường giảm compile work, không bảo đảm throughput tăng một hệ số cố định.
 </details>
 
 <details>
@@ -182,21 +182,21 @@ image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp
   <summary>Q2: PHP JIT (Just-In-Time) - Khi nào nó thực sự mang lại lợi ích?</summary>
   
   **Trả lời:**
-  JIT biên dịch Opcode sang mã máy CPU. Nó KHÔNG giúp ích nhiều cho các app Web thông thường (bị nghẽn bởi I/O như DB/Mạng). Nó cực kỳ mạnh cho các tác vụ tính toán nặng (CPU-bound) như xử lý ảnh, AI, hoặc Big Data bằng PHP.
+  JIT có thể compile hot code paths thành native machine code. Lợi ích phụ thuộc PHP version, JIT mode, type stability, hot-loop shape và workload; không tự tăng tốc mọi CPU-bound code, và thường không đáng kể với app bị DB/network-bound. Profile before/after với cùng build/config; không mặc định PHP phù hợp xử lý AI/image workloads chỉ nhờ JIT.
 </details>
 
 <details>
   <summary>Q3: Giải thích về Fiber (PHP 8.1) và sự khác biệt với Multi-threading.</summary>
   
   **Trả lời:**
-  Fiber là "Co-operative Concurrency". Nó cho phép tạm dừng hàm và trả lại quyền điều khiển cho luồng chính. Khác với thread, Fiber không chạy song song thật sự (parallel), nên không bị race condition nhưng vẫn xử lý được bất đồng bộ.
+  Fiber là primitive suspend/resume cho cooperative concurrency; scheduler/library phải quyết định khi nào switch và I/O cần API non-blocking để không block execution context. Fiber không tạo CPU parallelism như nhiều OS threads, nhưng shared state vẫn có thể gặp race/logical interleaving nếu execution yield giữa read-modify-write steps.
 </details>
 
 <details>
   <summary>Q4: Phân tích cơ chế "Cycle Collector" của Garbage Collector PHP.</summary>
   
   **Trả lời:**
-  Nó tìm kiếm các cấu trúc dữ liệu trỏ vòng tròn (A->B->A). GC sẽ thử giả định giảm refcount của các node và xem có node nào về 0 không để giải phóng toàn bộ cụm đó.
+  Cycle collector theo dõi candidate roots của refcounted values và thực hiện trial-deletion/reachability analysis để phát hiện cycle không còn reachable từ root bên ngoài. Không phải cứ thấy A→B→A là có thể giải phóng; nếu cycle còn reachable thì phải giữ. Chi tiết thuật toán là implementation/version-specific.
 </details>
 
 <details>
@@ -212,14 +212,14 @@ image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp
   <summary>Q6: Giải thích về "Preloading" trong PHP 7.4+.</summary>
   
   **Trả lời:**
-  Opcache sẽ load và compile toàn bộ file code vào RAM ngay khi Server khởi động và giữ nó ở đó vĩnh viễn (không check file đổi). Giúp ứng dụng nhanh hơn nhưng mỗi lần sửa code phải restart server (FPM/Nginx).
+  Preloading chạy script cấu hình lúc PHP process khởi động để compile/load một tập class/function vào persistent process memory; nó không tự load toàn bộ project. Preloaded code không được thay thế như request-scoped opcode khi file đổi; deployment thường cần reload/restart PHP workers theo plan. Chọn tập preload sau profiling vì tăng startup/shared memory và làm deploy lifecycle phức tạp.
 </details>
 
 <details>
   <summary>Q7: Phân tích cấu trúc bộ nhớ của mảng PHP (Zend HashTable) - Tại sao nó tốn RAM?</summary>
   
   **Trả lời:**
-  Vì mảng PHP là sự kết hợp của Hash Table (để search nhanh) và Linked List (để giữ thứ tự). Mỗi phần tử tốn dung lượng cho: bucket, zval, key, và các con trỏ trỏ tới phần tử trước/sau.
+  PHP array là ordered hash map, có packed representation cho một số key layouts và general hash representation cho trường hợp khác. Nó linh hoạt với key/type/iteration semantics nhưng có metadata/allocator overhead so với contiguous typed vector; không nên mô tả như linked list pointer trước/sau cho mọi element hoặc gán hệ số memory cố định.
 </details>
 
 <details>
@@ -265,7 +265,7 @@ image: /prezet/img/ogimages/knowledge-php-advanced-internals.webp
   <summary>Q3: Phân tích kiến trúc của "Laravel Octane" - Tại sao nó nhanh gấp nhiều lần FPM?</summary>
   
   **Trả lời:**
-  Octane chạy ứng dụng dưới dạng 1 process duy nhất (Worker) luôn nằm trong RAM qua Swoole/RoadRunner. Nó loại bỏ hoàn toàn chi phí "Boot Framework" (load config, providers...) cho mỗi request.
+  Octane quản lý worker processes sống lâu để giữ application booted qua requests, giảm một phần bootstrap cost; không phải một process duy nhất và không loại bỏ middleware/routing/business work. Mutable singleton, static state, request-bound data và resource cần reset/isolated giữa requests. Throughput gain phụ thuộc profile; load test concurrency/memory/state isolation trước production.
 </details>
 
 <details>

@@ -6,7 +6,7 @@ tags: [security, hacking, cyber-security, laravel, xss, sql-injection, owasp]
 image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
 ---
 
-> Muốn phòng thủ giỏi, bạn phải hiểu cách tấn công." Bảo mật không phải là một đích đến, mà là một hành trình liên tục của sự cảnh giác.
+> Học cách tấn công để nhận diện trust boundary và failure mode; chỉ thực hành trên hệ thống bạn sở hữu hoặc được ủy quyền. Phòng thủ cần nhiều lớp và được kiểm chứng bằng threat model, logs và kiểm thử phù hợp.
 
 ## Người mới bắt đầu (Beginner)
 
@@ -26,7 +26,7 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q2: Lỗ hổng SQL Injection (SQLi) là gì?</summary>
 
   **Trả lời:**
-  Là lỗi khi ứng dụng ghép trực tiếp input của người dùng vào câu lệnh SQL. Hacker có thể nhập các đoạn mã SQL độc hại để xem, xóa hoặc sửa đổi toàn bộ database.
+  SQLi xảy ra khi input không tin cậy bị diễn giải như một phần của SQL syntax thay vì chỉ là data. Parameterized queries tách value khỏi câu lệnh, nhưng không bind được identifier như tên cột/table; dynamic sort/filter cần allowlist mapping. Prepared statement cũng không thay thế least-privilege DB account và kiểm soát quyền theo tenant/row.
 </details>
 
 <details>
@@ -42,11 +42,11 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q1: XSS (Cross-Site Scripting) hoạt động như thế nào? Phân biệt Stored và Reflected XSS.</summary>
 
   **Trả lời:**
-  Hacker chèn mã Javascript độc hại vào trang web.
+  XSS là việc dữ liệu không tin cậy được đưa vào execution context của browser mà không được encode/sanitize theo context.
 
 - **Reflected XSS:** Mã độc nằm trong URL (ví dụ `?search=<script>...`).
 - **Stored XSS:** Mã độc được lưu vào DB (ví dụ trong comment) và hiện ra cho mọi người xem.
-  **Hậu quả:** Hacker có thể đánh cắp Cookie/Session của người dùng.
+  **Hậu quả:** Script có thể thao tác DOM, gửi request dưới quyền phiên hiện tại hoặc lấy dữ liệu mà trang được phép đọc. `HttpOnly` chặn JS đọc cookie trực tiếp nhưng không chặn script XSS sử dụng phiên để thực hiện hành động. Phòng thủ chính là context-aware output encoding, template auto-escape và sanitizer allowlist cho HTML chủ động cho phép; CSP là defense-in-depth.
 
 </details>
 
@@ -54,7 +54,7 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q2: Giải thích cơ chế tấn công CSRF (Cross-Site Request Forgery).</summary>
 
   **Trả lời:**
-  Lừa người dùng đã login vào site A nhấn vào 1 link/nút ở site B độc hại. Link này gửi 1 request tới site A (ví dụ đổi mật khẩu). Vì trình duyệt tự đính kèm Cookie của site A, server A tin rằng đây là yêu cầu thật từ user.
+  Kẻ tấn công khiến browser gửi một state-changing request tới origin mà người dùng đã đăng nhập; browser có thể tự đính kèm cookie ambient. Anti-CSRF token/custom request validation xác nhận caller có token gắn với session/origin flow; SameSite cookie là lớp bổ sung nhưng không thay thế đánh giá mọi browser, subdomain và flow. CSRF khác XSS: XSS chạy trong origin tin cậy và có thể đọc token trên trang.
 </details>
 
 <details>
@@ -70,21 +70,21 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q1: Tấn công RCE (Remote Code Execution) qua Unserialization nguy hiểm như thế nào?</summary>
 
   **Trả lời:**
-  Nếu bạn dùng hàm `unserialize()` trên dữ liệu do user cung cấp, hacker có thể tạo ra các "Object lạ" kích hoạt các Magic Methods của PHP (`__destruct`, `__wakeup`) để thực thi mã PHP tùy ý trên server của bạn.
+  PHP Object Injection xảy ra khi deserialize dữ liệu không tin cậy thành object và ứng dụng/dependency có gadget chain tận dụng magic methods hoặc behavior khác. Điều này có thể dẫn đến file operation, SSRF, data tampering hoặc RCE tùy gadget; `unserialize()` không tự động cho mọi payload quyền thực thi mã. Tránh PHP serialization ở trust boundary; nếu buộc phải dùng, giới hạn class nghiêm ngặt và xác thực nguồn/integrity, nhưng không coi `allowed_classes` là thay thế cho schema an toàn.
 </details>
 
 <details>
   <summary>Q2: Giải thích về "SSRF" (Server-Side Request Forgery).</summary>
 
   **Trả lời:**
-  Hacker lừa server thực hiện một request tới một địa chỉ nội bộ mà hacker không thể truy cập trực tiếp (ví dụ: gọi tới `http://localhost:8080/admin` hoặc AWS metadata server).
+  SSRF khiến backend fetch một target do attacker ảnh hưởng, có thể chạm loopback/private/link-local/metadata hoặc service nội bộ. Chặn theo allowlist scheme/host khi có thể; sau DNS resolution phải kiểm tra IP đã resolve, xử lý IPv4/IPv6/redirect và DNS rebinding, đồng thời áp dụng egress firewall/proxy policy. Chỉ validate chuỗi URL hoặc chặn `localhost` là chưa đủ.
 </details>
 
 <details>
   <summary>Q3: Kỹ thuật "SQL Injection blind" là gì?</summary>
 
   **Trả lời:**
-  Khi server không hiện lỗi SQL ra màn hình, hacker hỏi các câu hỏi Yes/No qua SQL (ví dụ: `IF(substr(password,1,1)='a', sleep(5), 1)`). Nếu server phản hồi chậm 5s, hacker biết ký tự đầu là 'a'.
+  Blind SQLi khai thác khác biệt quan sát được dù response không hiện query result: boolean response, timing hoặc side channel khác. Phòng thủ vẫn là parameter binding, allowlist cho identifiers, least privilege và test trên staging có kiểm soát; không bật verbose SQL errors ở public response. Log có thể ghi truy vấn an toàn ở server-side nhưng cần redact secrets/PII.
 </details>
 
 ## Kiến trúc sư (Architect)
@@ -106,7 +106,7 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q2: Làm thế nào để lưu trữ mật khẩu an toàn tuyệt đối?</summary>
 
   **Trả lời:**
-  Dùng thuật toán băm mạnh (Argon2id hoặc Bcrypt). Luôn kèm theo **Salt** (chuỗi ngẫu nhiên cho từng user) và **Pepper** (chuỗi bí mật chung lưu ở file config/environment).
+  Dùng password hashing function thích hợp (Argon2id hoặc bcrypt với cost được benchmark trên production-class hardware). Salt riêng được thuật toán/library sinh và lưu trong encoded hash. Pepper là tùy chọn, phải giữ ngoài password DB qua secret manager/KMS, có kế hoạch rotation/recovery và không được hard-code; không có cách lưu mật khẩu "an toàn tuyệt đối".
 </details>
 
 ## Câu hỏi Phỏng vấn (Interview Style)
@@ -115,7 +115,7 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
   <summary>Q: JWT có an toàn hơn Session không?</summary>
 
   **Trả lời:**
-  Không hẳn. JWT giúp Stateless (dễ scale) nhưng khó thu hồi (revoke) hơn Session. Nếu lộ Secret Key, toàn bộ hệ thống sụp đổ. JWT thường bị lỗi cấu hình `alg: none` cho phép hacker giả mạo chữ ký.
+  Không loại nào an toàn hơn tự thân. Signed JWT thường stateless ở phần xác minh nhưng vẫn cần expiry, issuer/audience validation, key rotation và cơ chế revoke khi nghiệp vụ cần; session cần state store nhưng dễ invalidate tập trung. Verifier phải pin thuật toán/key theo cấu hình tin cậy, không chọn thuật toán chỉ từ untrusted header; `alg=none` là rủi ro khi implementation chấp nhận cấu hình không an toàn, không phải hành vi mặc định của mọi JWT library.
 </details>
 
 <details>
@@ -123,15 +123,16 @@ image: /prezet/img/ogimages/knowledge-web-security-hacking.webp
 
   **Xử lý:**
 
-  1. Cô lập và chặn lỗ hổng ngay lập tức.
-  2. Đổi toàn bộ Secret Keys, API Keys.
-  3. Thông báo cho người dùng và yêu cầu đổi mật khẩu.
-  4. Thực hiện audit lại toàn bộ hệ thống để tìm vết chân hacker.
+  1. Kích hoạt incident response, preserve logs/evidence và giới hạn phạm vi truy cập; tránh phá hủy bằng chứng khi cô lập.
+  2. Xác định dữ liệu/credential bị ảnh hưởng và containment, thu hồi/rotate credential có bằng chứng hoặc khả năng bị lộ theo thứ tự ưu tiên.
+  3. Kiểm tra persistence, exfiltration, lateral movement và blast radius; vá root cause rồi xác nhận recovery.
+  4. Thông báo người dùng/cơ quan liên quan theo nghĩa vụ và risk đã xác định; bắt reset credential khi credential/password data có thể bị ảnh hưởng.
+  5. Ghi timeline, quyết định, owner và follow-up controls; diễn tập runbook định kỳ.
 
 </details>
 
 ## Mẹo và thủ thuật bảo mật
 
-- **Content Security Policy (CSP):** Header cực mạnh giúp chặn đứng 90% các vụ tấn công XSS.
-- **Strict-Transport-Security (HSTS):** Ép trình duyệt luôn dùng HTTPS.
-- **HttpOnly & Secure Flags:** Luôn bật cho Cookie để ngăn JS đánh cắp token.
+- **Content Security Policy (CSP):** Defense-in-depth; nonce/hash-based strict policy có thể giảm khả năng khai thác một số XSS, nhưng không thay output encoding/sanitization và policy yếu (`unsafe-inline`, broad allowlist) giảm hiệu quả. Triển khai report-only, inventory scripts rồi enforce để hạn chế breakage.
+- **Strict-Transport-Security (HSTS):** Trình duyệt ép HTTPS trong thời hạn khai báo. Chỉ bật sau khi xác minh toàn bộ host/subdomain, TLS và rollback expectations; preload/includeSubDomains có blast radius dài.
+- **Cookie flags:** `HttpOnly` ngăn script đọc cookie; `Secure` chỉ gửi qua HTTPS; `SameSite` giảm một số cross-site request. Chọn theo transport/SPA flow, cookie flags không ngăn XSS dùng session để gọi endpoint.

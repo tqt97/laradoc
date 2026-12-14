@@ -248,21 +248,21 @@ image: /prezet/img/ogimages/knowledge-aws-devops-cloud.webp
   <summary>Q2: Làm thế nào để xử lý việc "Stateful" trong môi trường Container (K8s)?</summary>
   
   **Trả lời:**
-  Dùng **StatefulSet** thay vì Deployment. Kết hợp với **Persistent Volumes** (EBS, EFS) để dữ liệu không bị mất khi Pod bị xóa và được mount lại đúng vào Pod mới.
+  StatefulSet cung cấp stable identity/ordering và volume claim templates cho stateful pods; nó không tự làm dữ liệu bền vững/backup. PersistentVolume lifecycle/access mode, zone/replication, snapshot/restore, fencing và application consistency phải được thiết kế riêng. Nếu service managed/externalize state phù hợp hơn, không dùng StatefulSet chỉ vì tên "stateful".
 </details>
 
 <details>
   <summary>Q3: Thiết kế quy trình Disaster Recovery (DR) cho hệ thống tài chính.</summary>
   
   **Trả lời:**
-  Chiến lược **Pilot Light** hoặc **Warm Standby**. Database liên tục replication sang Region khác. Backup định kỳ lên S3 Glacier. Có kịch bản tự động chuyển đổi DNS và hạ tầng khi Region chính sập.
+  Chọn Pilot Light/Warm Standby theo RTO/RPO và cost; replication không thay thế backup vì corruption/deletion có thể replicate. Xác định data-plane/control-plane dependencies, key/secret, quota, DNS/client cache behavior, runbook, fencing/split-brain avoidance và restore point. Diễn tập failover/failback định kỳ; auto DNS switch chỉ hữu ích nếu health/authority/client TTL và data consistency đã được chứng minh.
 </details>
 
 <details>
   <summary>Q4: Phân tích chi phí (FinOps) khi sử dụng On-demand vs Reserved vs Spot Instances trên AWS.</summary>
   
   **Trả lời:**
-  On-demand: Đắt nhất, linh hoạt. Reserved: Rẻ hơn 40-60%, cam kết dùng 1-3 năm. Spot: Rẻ nhất (giảm 90%), nhưng có thể bị AWS thu hồi bất cứ lúc nào (phù hợp cho worker xử lý job không gấp).
+  On-Demand tránh commitment nhưng giá phụ thuộc instance/region/OS. Savings Plans/Reserved Instances đổi commitment term/usage flexibility lấy mức giá khác; không có mức tiết kiệm cố định, cần tính utilization, scope và break-even theo pricing hiện hành. Spot tận dụng spare capacity và có thể bị interrupt với thông báo ngắn; dùng cho workload checkpointable/retry-safe có capacity fallback, không dùng cho critical singleton/uncopyable state.
 </details>
 
 <details>

@@ -114,14 +114,14 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   <summary>Q5: Giải thích khái niệm Idempotency trong HTTP.</summary>
   
   **Trả lời:**
-  Một method là lũy đẳng nếu thực hiện 1 lần hay nhiều lần kết quả vẫn như nhau (GET, PUT, DELETE). POST không lũy đẳng.
+  Idempotency là hiệu ứng nghiệp vụ của cùng một request lặp lại như được thực hiện một lần; response/status có thể khác. GET/PUT/DELETE có idempotent semantics theo HTTP, nhưng implementation phải tuân thủ; POST thường không idempotent, song payment API có thể hỗ trợ idempotency key để retry an toàn. Key cần scope, TTL, payload consistency và concurrent duplicate handling.
 </details>
 
 <details>
   <summary>Q6: JWT (JSON Web Token) cấu tạo gồm những phần nào?</summary>
   
   **Trả lời:**
-  3 phần: Header (thuật toán), Payload (dữ liệu), Signature (chữ ký để kiểm tra tính toàn vẹn).
+  JWS compact thường có 3 phần Base64URL: protected header, payload, signature/MAC. Base64URL không mã hóa; payload thường đọc được. Signature kiểm tra integrity/authenticity theo key/algorithm nhưng không confidentiality; JWE là cấu trúc mã hóa khác. Verifier phải pin thuật toán/key và kiểm issuer/audience/expiry theo contract.
 </details>
 
 <details>
@@ -135,21 +135,21 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   <summary>Q8: Tại sao dùng mã 301 tốt hơn 302 cho SEO?</summary>
   
   **Trả lời:**
-  301 (Vĩnh viễn) giúp chuyển sức mạnh (link juice) từ URL cũ sang URL mới. 302 (Tạm thời) không làm điều này.
+  Chọn 301/308 khi resource được chuyển vĩnh viễn và 302/307 khi chuyển tạm thời; 307/308 giữ method/body semantics, còn 301/302 có thể được client chuyển POST thành GET theo lịch sử/browser behavior. Search engines thường xử lý permanent redirect như canonical signal, nhưng "link juice" không phải cam kết truyền giá trị cố định. Redirect sai có thể cache lâu; đặt status theo intent và validate destination.
 </details>
 
 <details>
   <summary>Q9: Keep-Alive trong HTTP là gì?</summary>
   
   **Trả lời:**
-  Cơ chế giữ cho kết nối TCP luôn mở để gửi nhiều request/response trên cùng một kết nối, giảm overhead tạo kết nối mới.
+  Persistent connection cho phép tái sử dụng TCP connection. HTTP/1.1 bật persistence mặc định trừ khi đóng; HTTP/2/3 multiplex nhiều streams và connection lifecycle khác, nên không dùng HTTP/1.1 keep-alive như một cơ chế duy nhất để giải thích reuse.
 </details>
 
 <details>
   <summary>Q10: XSS và CSRF là gì? Cách phòng chống cơ bản?</summary>
   
   **Trả lời:**
-  XSS: Chèn script độc hại vào trang web (Fix: escape output). CSRF: Giả mạo request từ người dùng (Fix: dùng CSRF Token).
+  XSS là data đi vào browser execution context không an toàn (defense: context-aware output encoding, sanitizer cho HTML được phép, CSP defense-in-depth). CSRF lợi dụng credential browser tự gửi (defense: anti-CSRF validation, SameSite phù hợp và kiểm soát state-changing endpoint). Hai lỗ hổng khác nhau; XSS có thể vượt qua nhiều CSRF control cùng origin.
 </details>
 
 ## Nâng cao (Advanced)
@@ -158,21 +158,21 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   <summary>Q1: HTTP/2 khác gì HTTP/1.1? Giải thích về Multiplexing.</summary>
   
   **Trả lời:**
-  HTTP/2 hỗ trợ Multiplexing (gửi nhiều request/response đồng thời trên 1 TCP connection), Header Compression (HPACK) và Server Push.
+  HTTP/2 multiplex streams và dùng HPACK header compression trên một TCP connection. Multiplexing giảm application-level blocking giữa request nhưng TCP packet loss vẫn có thể block delivery của bytes trên connection. Server Push không nên được coi là capability phổ biến/đáng dựa cứng; browser/CDN support và deployment behavior khác nhau.
 </details>
 
 <details>
   <summary>Q2: Giải thích cơ chế hoạt động của HTTPS (Handshake SSL/TLS).</summary>
   
   **Trả lời:**
-  Client chào hỏi -> Server gửi Certificate -> Client kiểm tra và gửi Pre-master secret (mã hóa bằng Public Key của Server) -> Cả hai tạo Session Key (Symmetric) để trao đổi dữ liệu sau đó.
+  TLS có nhiều version/key-exchange mode. Với TLS 1.3 điển hình, ClientHello/ServerHello thương lượng parameters và ephemeral key shares; server certificate/signature được client xác thực theo chain, hostname, validity/policy; hai bên derive traffic keys từ shared secret/transcript rồi exchange Finished. TLS 1.2 ECDHE flow khác; RSA key transport là legacy, không mô tả mọi handshake bằng pre-master secret gửi mã hóa bằng public key server.
 </details>
 
 <details>
   <summary>Q3: HTTP/3 và QUIC protocol giải quyết vấn đề gì của TCP?</summary>
   
   **Trả lời:**
-  Giải quyết vấn đề Head-of-line blocking của TCP. QUIC chạy trên UDP, giúp kết nối nhanh hơn và ổn định hơn khi mạng chập chờn.
+  QUIC/HTTP/3 chạy trên UDP và tránh TCP-level head-of-line giữa streams; một stream vẫn giữ ordering riêng. Connection migration và handshake behavior phụ thuộc state/path. 0-RTT early data có replay risk, chỉ dùng cho thao tác replay-safe/idempotent; không khẳng định HTTP/3 luôn nhanh hơn HTTP/2.
 </details>
 
 <details>
@@ -180,8 +180,8 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   
   **Trả lời:**
 
-- HSTS: Ép trình duyệt luôn dùng HTTPS.
-- CSP: Quy định những nguồn script/ảnh nào được phép load.
+- HSTS: Browser nhớ HTTPS cho host trong max-age; triển khai sau khi HTTPS ổn định, cẩn trọng `includeSubDomains`/preload vì rollback có thể khó.
+- CSP: Restrict resource/execution policy; nonce/hash policy có thể giảm XSS risk nhưng không thay output encoding/sanitization.
 - X-Frame-Options: Ngăn chặn Clickjacking bằng cách không cho phép site bị nhúng vào `<iframe>`.
 
 </details>
@@ -256,14 +256,14 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   <summary>Q4: Tại sao gRPC lại dần thay thế REST trong giao tiếp nội bộ Microservices?</summary>
   
   **Trả lời:**
-  Dùng Protocol Buffers (Binary) nhỏ gọn hơn JSON. Chạy trên HTTP/2 mặc định. Hỗ trợ Strong Typing và Streaming 2 chiều.
+  gRPC là lựa chọn cho typed RPC contract, protobuf, streaming và generated clients; có thể hợp service-to-service. REST/HTTP vẫn phù hợp resource-oriented/public APIs và browser ecosystem. Không có quy luật gRPC "thay thế" REST; cân nhắc browser/proxy support, schema evolution, observability, debugging, compatibility và measured payload/latency.
 </details>
 
 <details>
   <summary>Q5: Thiết kế giải pháp Rate Limiting cho một API Gateway chịu tải cao.</summary>
   
   **Trả lời:**
-  Dùng thuật toán **Token Bucket** hoặc **Leaky Bucket**. Lưu trữ trạng thái trong cụm Redis Cluster để đảm bảo hiệu năng và tính nhất quán.
+  Chọn fixed/sliding window, token/leaky bucket theo burst/fairness semantics. Distributed counter cần atomic update, consistent keying/clock và policy khi cache/backend unavailable; Redis Cluster không tự đảm bảo global strict limit nếu key distribution/replication semantics không phù hợp. Trả quota headers/retry guidance và không dựa IP đơn lẻ.
 </details>
 
 <details>
@@ -298,7 +298,7 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
   <summary>Q10: Sự khác biệt giữa Horizontal Scaling và Vertical Scaling trong kiến trúc Web?</summary>
   
   **Trả lời:**
-  Vertical: Tăng RAM/CPU cho 1 máy (có giới hạn). Horizontal: Thêm nhiều máy chạy song song (vô hạn, cần Load Balancer và Stateless app).
+  Vertical tăng resource của node đến giới hạn capacity/cost. Horizontal thêm replicas nhưng không scale vô hạn: shared DB/queue, coordination, data partitioning, network và operational overhead có thể trở thành bottleneck. Stateless application giúp routing/failover nhưng state external vẫn cần consistency/availability design.
 </details>
 
 ## Tình huống thực tế (Practical Scenarios)
@@ -329,4 +329,4 @@ image: /prezet/img/ogimages/knowledge-http-web-fundamentals.webp
 ## Mẹo và thủ thuật
 
 - Dùng `Vary: Accept-Encoding` header để tránh lỗi cache file nén cho trình duyệt không hỗ trợ.
-- Sử dụng `Brotli` compression thay cho `Gzip` để đạt tỷ lệ nén tốt hơn 15-20%.
+- Benchmark Brotli/gzip theo content, quality level, CPU budget và client support; tỷ lệ/latency improvement không cố định. Cache variant phải dùng `Vary: Accept-Encoding` phù hợp và tránh double compression.
