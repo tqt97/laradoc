@@ -9,20 +9,21 @@ image: /prezet/img/ogimages/series-php-best-practices-index.webp
 
 Viết code PHP chạy được thì dễ, nhưng viết code để **dễ bảo trì (maintainable)**, **dễ mở rộng (scalable)** và **an toàn (secure)** là một hành trình đòi hỏi sự thấu hiểu sâu sắc về ngôn ngữ và các nguyên lý thiết kế.
 
-Series **PHP Best Practices** này được thiết kế để giúp bạn lấp đầy khoảng trống từ một lập trình viên biết viết code sang một software engineer chuyên nghiệp. Chúng ta sẽ đi qua các khía cạnh quan trọng nhất của PHP hiện đại.
+Series **PHP Best Practices** này không phải danh sách luật kiểu “cứ làm X là an toàn/nhanh”. Một quyết định tốt phải nêu rõ threat model, workload, runtime, database/driver và ràng buộc vận hành; phải biết kỹ thuật bảo vệ điều gì, không bảo vệ điều gì, chi phí nào phát sinh và cách kiểm chứng. Các bài đi từ semantics của PHP tới boundary bảo mật, tính đúng đắn, hiệu năng và kiến trúc có thể tiến hóa.
 
 ## Nội dung chính của Series
 
-Series này được chia thành 4 trụ cột chính:
+Series hiện có 5 trụ cột chính:
 
 1. **Xử lý lỗi (Error Handling):** Không chỉ là `try-catch`, mà là cách thiết kế hệ thống exception phân tầng, đảm bảo cleanup tài nguyên và xử lý lỗi chuẩn production.
 2. **PHP Hiện đại & Hiệu năng:** Tận dụng sức mạnh của các tính năng mới như Arrow Functions, Generators và các hàm built-in để viết code ngắn gọn, chạy nhanh và tốn ít RAM.
-3. **Bảo mật (Security):** Các kỹ thuật phòng chống SQL Injection, XSS, RCE và cách lưu trữ mật khẩu an toàn – những kỹ năng sống còn của mọi backend developer.
-4. **Nguyên lý SOLID:** Áp dụng 5 nguyên lý thiết kế hướng đối tượng giúp code của bạn linh hoạt, dễ test và tránh được tình trạng "if/else hell" hay "God class".
+3. **Bảo mật (Security):** SQL injection, XSS, upload và password hashing được nhìn theo boundary, attacker capability và lớp phòng thủ; không kỹ thuật riêng lẻ nào thay thế authorization.
+4. **Session, cookie và CSRF:** Credential browser tự gửi, session lifecycle và request có side effect cần được thiết kế xuyên suốt request.
+5. **Nguyên lý SOLID:** Áp dụng 5 nguyên lý thiết kế hướng đối tượng giúp code của bạn linh hoạt, dễ test và tránh được tình trạng "if/else hell" hay "God class".
 
 ## Danh sách bài viết trong Series
 
-Dưới đây là lộ trình học tập được sắp xếp theo trình tự tối ưu:
+Danh sách dưới đây là lộ trình theo chủ đề; thứ tự không thay thế việc kiểm tra phiên bản PHP, driver, framework và cấu hình triển khai của dự án.
 
 ### I. Xử lý lỗi chuyên nghiệp
 
@@ -35,7 +36,7 @@ Dưới đây là lộ trình học tập được sắp xếp theo trình tự 
 
 * [Arrow Functions – Viết closure ngắn gọn, sạch và hiện đại](modern-arrow-functions)
 * [Native Array Functions – Viết code nhanh hơn, sạch hơn](perf-array-functions)
-* [Generators – Xử lý dữ liệu lớn không tốn RAM](perf-generators)
+* [Generators – Xử lý dữ liệu lớn theo luồng trong PHP](perf-generators)
 * [Lazy Loading – Tối ưu hiệu năng và memory](perf-lazy-loading)
 * [Native String Functions – Nhanh và rõ ràng hơn regex](perf-string-functions)
 
@@ -45,7 +46,8 @@ Dưới đây là lộ trình học tập được sắp xếp theo trình tự 
 * [Input Validation – Nền tảng bảo mật backend](sec-input-validation)
 * [Output Escaping – Chống XSS trong PHP đúng cách](sec-output-escaping)
 * [Password Hashing – Lưu mật khẩu an toàn với Argon2id](sec-password-hashing)
-* [Prepared Statements – Chống SQL Injection tuyệt đối](sec-sql-prepared)
+* [Prepared Statements – Phân biệt parameter với cấu trúc SQL](sec-sql-prepared)
+* [Session, Cookie và CSRF – Bảo vệ trạng thái đăng nhập trên web](sec-session-csrf)
 
 ### IV. Nguyên lý thiết kế SOLID
 
@@ -54,6 +56,10 @@ Dưới đây là lộ trình học tập được sắp xếp theo trình tự 
 * [Liskov Substitution Principle – Thiết kế kế thừa đúng cách](solid-lsp)
 * [Interface Segregation Principle – Tránh fat interface](solid-isp)
 * [Dependency Inversion Principle – Viết code linh hoạt, dễ test](solid-dip)
+
+## Cách đọc và áp dụng
+
+Ở mỗi bài, hãy tự hỏi: input/sink nằm ở đâu; invariant nào phải giữ; lỗi nào có thể retry; dữ liệu nào được giữ trong RAM; thay đổi nào cần migration; và phép đo/test nào chứng minh giải pháp đúng trên môi trường đích. Không áp dụng pattern chỉ vì nó được gắn nhãn “senior”; độ phức tạp phải mua được một lợi ích cụ thể.
 
 ## Đối tượng của series này
 
