@@ -1,57 +1,68 @@
 ---
-title: Clean Code Principles - Hướng dẫn Chuyên sâu cho Developer
-excerpt: Tổng quan về các nguyên tắc Clean Code cốt lõi, SOLID và Design Pattern giúp viết mã nguồn sạch, dễ bảo trì và mở rộng.
+title: Clean Code Principles – Thiết kế code dễ thay đổi và kiểm chứng
+excerpt: Lộ trình thực hành KISS, DRY, YAGNI, encapsulation, cohesion, SOLID và Repository theo change scenario, boundary và trade-off trong PHP/Laravel.
 category: Clean Code Principles
 date: 2026-03-08
 order: 1
 image: /prezet/img/ogimages/series-clean-code-principles-index.webp
 ---
 
-# Clean Code Principles: Từ Cơ Bản Đến Chuyên Sâu
+# Clean Code Principles: nguyên tắc để giảm chi phí thay đổi
 
-Chào mừng bạn đến với series bài viết về **Clean Code Principles**. Series này được thiết kế để giúp các lập trình viên (đặc biệt là trong hệ sinh thái PHP & Laravel) nắm vững các nguyên tắc thiết kế phần mềm quan trọng, từ những quy tắc cốt lõi đến các nguyên lý SOLID và Design Pattern nâng cao.
+Clean Code không phải phong cách code ngắn, nhiều class, hay áp dụng đủ acronym. Mục tiêu là giúp team thay đổi behavior mà vẫn hiểu được contract, bảo toàn invariant và phát hiện regression với chi phí hợp lý.
 
-Viết code chạy được là chưa đủ. Viết code mà đồng nghiệp (và chính bạn trong tương lai) có thể đọc, hiểu và bảo trì một cách dễ dàng mới là mục tiêu của một lập trình viên chuyên nghiệp.
+Mỗi nguyên tắc trong series là một lăng kính, không phải lệnh tuyệt đối. Trước khi refactor, hãy nêu change scenario cụ thể: rule nào đang đổi, ai sở hữu nó, boundary nào bị ảnh hưởng, failure nào cần giữ an toàn và test nào chứng minh hành vi. Nếu chỉ thêm abstraction mà không giảm một chi phí có thể chỉ ra, abstraction đó chưa có luận cứ.
 
-## Lộ trình học tập
+## Lộ trình học
 
-Series được chia thành 3 phần chính:
+### 1. Core principles: làm rõ behavior và change boundary
 
-### 1. Nguyên Tắc Cốt Lõi (Core Principles)
-Những nguyên tắc "vỡ lòng" nhưng cực kỳ mạnh mẽ, giúp bạn giảm độ phức tạp của mã nguồn ngay lập tức.
+- [KISS – Readability](core-kiss-readability): biểu đạt flow, contract và side effect sao cho người maintain theo được.
+- [KISS – Simplicity](core-kiss-simplicity): giảm tổng khái niệm/chi phí sở hữu; không hy sinh security hay correctness để giảm số dòng.
+- [DRY – Nguyên tắc](core-dry): phân biệt lặp cú pháp với lặp knowledge/rule và intentional duplication.
+- [DRY – Extraction](core-dry-extraction): refactor behavior an toàn bằng characterization tests và trích xuất đúng semantics.
+- [Single Source of Truth](core-dry-single-source): xác định owner, authority, replica và consistency policy.
+- [YAGNI – Features](core-yagni-features): kiểm chứng nhu cầu, scope và outcome trước khi build.
+- [YAGNI – Abstractions](core-yagni-abstractions): chọn thời điểm và chủ sở hữu abstraction theo change cost.
+- [Composition over Inheritance](core-composition): phối hợp behavior; phân biệt composition, DI, Strategy và DIP.
+- [Encapsulation](core-encapsulation): bảo vệ invariant trong object và nhận diện giới hạn của process boundary.
+- [Separation of Concerns](core-separation-concerns): chia trách nhiệm theo policy, ownership và biến động.
+- [Law of Demeter](core-law-demeter): kiểm soát knowledge/coupling; không đếm dấu chấm máy móc.
+- [Cohesion & Coupling](core-cohesion-coupling): đánh giá nhóm module, dependency direction và blast radius.
+- [Fail Fast](core-fail-fast): dừng trước side effect khi contract sai; phân biệt validation, rejection và transient failure.
 
-*   [**KISS (Readability)**](core-kiss-readability) - Ưu tiên sự đơn giản và dễ đọc.
-*   [**KISS (Simplicity)**](core-kiss-simplicity) - Tránh Over-engineering và phức tạp hóa vấn đề.
-*   [**DRY (Don't Repeat Yourself)**](core-dry) - Loại bỏ sự lặp lại của logic và tri thức.
-*   [**DRY (Extraction)**](core-dry-extraction) - Kỹ thuật tách code để tái sử dụng hiệu quả.
-*   [**Single Source of Truth (SSOT)**](core-dry-single-source) - Quản lý sự thật duy nhất trong hệ thống.
-*   [**YAGNI (Features)**](core-yagni-features) - Đừng xây dựng những tính năng bạn chưa thực sự cần.
-*   [**YAGNI (Abstractions)**](core-yagni-abstractions) - Tránh tạo ra những lớp trừu tượng quá sớm.
-*   [**Composition Over Inheritance**](core-composition) - Ưu tiên lắp ghép thay vì kế thừa.
-*   [**Encapsulation**](core-encapsulation) - Bảo vệ dữ liệu và thực thi các quy tắc nghiệp vụ.
-*   [**Fail Fast**](core-fail-fast) - Phát hiện lỗi sớm để bảo vệ tính nhất quán của hệ thống.
-*   [**Separation of Concerns (SoC)**](core-separation-concerns) - Tách biệt các mối quan tâm khác nhau trong kiến trúc.
-*   [**Law of Demeter**](core-law-demeter) - Giảm thiểu sự hiểu biết về cấu trúc bên trong của đối tượng khác.
+### 2. SOLID: contract cho module hướng đối tượng
 
-### 2. Nguyên Lý SOLID
-Năm nguyên lý vàng trong lập trình hướng đối tượng giúp hệ thống linh hoạt và dễ mở rộng.
+- [SRP – Class](solid-srp-class): xác định responsibility theo actor, policy và lý do thay đổi.
+- [SRP – Function](solid-srp-function): giữ function cohesive, làm rõ orchestration và side effects.
+- [OCP – Abstraction](solid-ocp-abstraction): bảo vệ change axis đã biết bằng extension point có contract.
+- [OCP – Extension](solid-ocp-extension): plugin/versioning/security và chi phí vận hành extensibility.
+- [LSP – Contracts](solid-lsp-contracts): behavioral substitutability vượt ra ngoài chữ ký type.
+- [LSP – Preconditions & Postconditions](solid-lsp-preconditions): phân biệt precondition, validation, domain rejection và outcome.
+- [ISP – Client perspective](solid-isp-clients): thiết kế contract theo consumer và nhóm client.
+- [ISP – Cohesive interfaces](solid-isp-interfaces): tách capability nhưng tránh interface vụn hoặc mất invariant.
+- [DIP – Abstractions](solid-dip-abstractions): đặt port theo nhu cầu policy và đảo source dependency.
+- [DI – Injection](solid-dip-injection): wiring, container và lifecycle; DI không tự chứng minh DIP.
 
-*   [**Single Responsibility (SRP - Class)**](solid-srp-class) - Một lớp chỉ nên có một lý do duy nhất để thay đổi.
-*   [**Single Responsibility (SRP - Function)**](solid-srp-function) - Thiết kế hàm tập trung vào một nhiệm vụ duy nhất.
-*   [**Open/Closed (OCP - Abstraction)**](solid-ocp-abstraction) - Mở rộng hệ thống thông qua trừu tượng hóa.
-*   [**Open/Closed (OCP - Extension)**](solid-ocp-extension) - Thiết kế kiến trúc plugin và extension.
-*   [**Liskov Substitution (LSP - Contracts)**](solid-lsp-contracts) - Đảm bảo tính đúng đắn về hành vi khi thay thế lớp con.
-*   [**Liskov Substitution (LSP - Preconditions)**](solid-lsp-preconditions) - Quản lý điều kiện đầu vào và đầu ra đúng chuẩn.
-*   [**Interface Segregation (ISP - Clients)**](solid-isp-clients) - Thiết kế interface từ góc nhìn của người sử dụng.
-*   [**Interface Segregation (ISP - Interfaces)**](solid-isp-interfaces) - Tạo ra các interface nhỏ gọn và tập trung.
-*   [**Dependency Inversion (DIP - Abstractions)**](solid-dip-abstractions) - Phụ thuộc vào trừu tượng thay vì chi tiết cài đặt.
-*   [**Dependency Injection (DI)**](solid-dip-injection) - Kỹ thuật triển khai DIP để tăng tính kiểm thử và linh hoạt.
+### 3. Application boundary
 
-### 3. Design Patterns
-Các mẫu thiết kế phổ biến giải quyết các bài toán kiến trúc thực tế.
+- [Repository](pattern-repository): quyết định khi nào cần query/persistence contract và khi nào Eloquent trực tiếp đơn giản hơn.
 
-*   [**Repository Pattern**](pattern-repository) - Tách biệt logic nghiệp vụ khỏi tầng lưu trữ dữ liệu.
+## Cách đọc các cặp bài
 
----
+Một số chủ đề được chia bài để đào sâu từng câu hỏi thay vì nhắc lại cùng một định nghĩa:
 
-Hy vọng series này sẽ giúp bạn nâng tầm kỹ năng lập trình và xây dựng được những hệ thống chất lượng cao. Chúc bạn học tập tốt!
+- **DRY:** nguyên tắc → extraction an toàn → authority/replication của dữ liệu.
+- **KISS:** cách đọc behavior → cách chọn mức phức tạp.
+- **YAGNI:** nhu cầu sản phẩm → thời điểm tạo abstraction.
+- **SRP:** boundary class → cohesion của function/orchestration.
+- **OCP:** abstraction theo trục thay đổi → vận hành plugin/extension.
+- **LSP:** contract tổng thể → phân tích điều kiện đầu vào/đầu ra.
+- **ISP:** góc nhìn client → cohesion và granularity của interface.
+- **DIP/DI:** hướng phụ thuộc → cách cung cấp dependency khi runtime.
+
+## Dùng nguyên tắc như giả thuyết có thể kiểm chứng
+
+Khi review, hỏi: thay đổi gần đây buộc sửa bao nhiêu module? Có dependency nào rò schema/vendor vào domain? Object nào sở hữu invariant? Retry có an toàn? Tách lớp có giảm blast radius hay chỉ tăng indirection? Test nào kiểm tra contract và integration thật?
+
+Không có nguyên tắc nào cấm duplication, inheritance, concrete dependency hay sửa code cũ trong mọi tình huống. Hãy chọn cấu trúc ít gây bất ngờ nhất cho change scenario hiện tại, giữ đường tiến hóa khi evidence xuất hiện, và đo cả chi phí vận hành của giải pháp.
