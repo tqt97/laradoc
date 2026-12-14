@@ -1,5 +1,5 @@
 ---
-title: KISS Principle - Viết Code Dễ Đọc, Dễ Hiểu (Best Practices cho Developer)
+title: "KISS Principle - Viết Code Dễ Đọc, Dễ Hiểu (Best Practices cho Developer)"
 excerpt: "Hiểu sâu nguyên lý KISS trong lập trình: cách viết code dễ đọc, tránh code “thông minh quá mức”, áp dụng trong PHP và Laravel với ví dụ thực tế và phân tích nâng cao."
 tags: [KISS, readability, maintainability]
 date: 2025-10-05

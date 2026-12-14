@@ -1,6 +1,6 @@
 ---
-title: Finally – Đảm bảo cleanup tài nguyên chuẩn production
-excerpt: Học cách dùng finally trong PHP để đảm bảo đóng file, release lock, rollback transaction đúng cách. Tránh memory leak, deadlock và bug khó debug.
+title: "Finally – Đảm bảo cleanup tài nguyên chuẩn production"
+excerpt: "Học cách dùng finally trong PHP để đảm bảo đóng file, release lock, rollback transaction đúng cách. Tránh memory leak, deadlock và bug khó debug."
 category: PHP Best Practices
 date: 2025-09-22
 order: 4

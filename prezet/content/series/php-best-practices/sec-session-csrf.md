@@ -1,6 +1,6 @@
 ---
-title: Session, Cookie và CSRF – Bảo vệ trạng thái đăng nhập trên web
-excerpt: Thiết kế session PHP an toàn qua cookie flags, session fixation, CSRF token, SameSite và ranh giới xác thực; kèm checklist triển khai và failure modes.
+title: "Session, Cookie và CSRF – Bảo vệ trạng thái đăng nhập trên web"
+excerpt: "Thiết kế session PHP an toàn qua cookie flags, session fixation, CSRF token, SameSite và ranh giới xác thực; kèm checklist triển khai và failure modes."
 category: PHP Best Practices
 date: 2025-09-29
 order: 16

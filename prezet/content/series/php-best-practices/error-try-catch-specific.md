@@ -1,6 +1,6 @@
 ---
-title: Catch Specific Exceptions (Bắt exception đúng loại)
-excerpt: Tìm hiểu cách catch exception đúng cách trong PHP để tránh swallow lỗi, improve debugging và thiết kế hệ thống ổn định.
+title: "Catch Specific Exceptions (Bắt exception đúng loại)"
+excerpt: "Tìm hiểu cách catch exception đúng cách trong PHP để tránh swallow lỗi, improve debugging và thiết kế hệ thống ổn định."
 category: PHP Best Practices
 date: 2025-09-23
 order: 5

@@ -1,6 +1,6 @@
 ---
-title: Active Record - Linh hồn của Laravel Eloquent
-excerpt: Tìm hiểu Active Record Pattern - cách kết hợp dữ liệu và hành vi trong một Class duy nhất, giải mã sức mạnh và sự tiện lợi của Eloquent trong Laravel.
+title: "Active Record - Linh hồn của Laravel Eloquent"
+excerpt: "Tìm hiểu Active Record Pattern - cách kết hợp dữ liệu và hành vi trong một Class duy nhất, giải mã sức mạnh và sự tiện lợi của Eloquent trong Laravel."
 category: Design pattern
 date: 2026-04-08
 order: 32

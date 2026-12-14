@@ -1,6 +1,6 @@
 ---
-title: Refactor Dead Code và Speculative Generality – Xóa đúng phần, giữ contract cần thiết
-excerpt: Xác nhận code thực sự không còn được dùng, gỡ abstraction/feature flag có kiểm soát và tránh phá dynamic caller, public API, queue payload hay compatibility.
+title: "Refactor Dead Code và Speculative Generality – Xóa đúng phần, giữ contract cần thiết"
+excerpt: "Xác nhận code thực sự không còn được dùng, gỡ abstraction/feature flag có kiểm soát và tránh phá dynamic caller, public API, queue payload hay compatibility."
 category: Refactoring
 date: 2026-12-14
 order: 13

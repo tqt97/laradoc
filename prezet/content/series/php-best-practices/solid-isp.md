@@ -1,5 +1,5 @@
 ---
-title: Interface Segregation Principle – Tránh fat interface trong PHP
+title: "Interface Segregation Principle – Tránh fat interface trong PHP"
 excerpt: "Hiểu rõ nguyên lý ISP trong SOLID: chia nhỏ interface, tránh ép class implement những thứ không cần thiết, giúp code dễ maintain và test."
 category: PHP Best Practices
 date: 2025-09-30

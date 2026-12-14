@@ -1,6 +1,6 @@
 ---
 title: "Advanced System Design: Thiết kế hệ thống chịu tải cao"
-description: Hệ thống câu hỏi về Sharding, Partitioning, Load Balancing tầng 4/7, và kiến trúc High Availability cho Senior Engineer.
+description: "Hệ thống câu hỏi về Sharding, Partitioning, Load Balancing tầng 4/7, và kiến trúc High Availability cho Senior Engineer."
 date: 2026-04-18
 tags: [system-design, high-availability, database, scalability, architect]
 image: /prezet/img/ogimages/knowledge-advanced-system-design.webp

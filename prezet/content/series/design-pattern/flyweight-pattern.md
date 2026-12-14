@@ -1,6 +1,6 @@
 ---
-title: Flyweight Pattern - Tối ưu bộ nhớ cho hệ thống lớn
-excerpt: Tìm hiểu Flyweight Pattern - bí quyết chia sẻ dữ liệu để xử lý hàng triệu đối tượng, giải mã cách Laravel tối ưu bộ nhớ thông qua cơ chế Caching.
+title: "Flyweight Pattern - Tối ưu bộ nhớ cho hệ thống lớn"
+excerpt: "Tìm hiểu Flyweight Pattern - bí quyết chia sẻ dữ liệu để xử lý hàng triệu đối tượng, giải mã cách Laravel tối ưu bộ nhớ thông qua cơ chế Caching."
 category: Design pattern
 date: 2026-04-04
 order: 28

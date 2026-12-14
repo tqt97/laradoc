@@ -1,6 +1,6 @@
 ---
-title: Refactor Feature Envy – Move Method theo ownership, không theo số lần gọi
-excerpt: Nhận diện behavior phụ thuộc dữ liệu object khác và chuyển method đúng nơi sở hữu invariant; cân nhắc transaction, lazy loading, coupling và Laravel boundaries.
+title: "Refactor Feature Envy – Move Method theo ownership, không theo số lần gọi"
+excerpt: "Nhận diện behavior phụ thuộc dữ liệu object khác và chuyển method đúng nơi sở hữu invariant; cân nhắc transaction, lazy loading, coupling và Laravel boundaries."
 category: Refactoring
 date: 2026-12-14
 order: 11

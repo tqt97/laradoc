@@ -1,6 +1,6 @@
 ---
-title: Design Patterns & Architecture
-excerpt: Tổng hợp các Design Pattern từ cơ bản đến nâng cao, hướng dẫn ứng dụng thực tế trong hệ sinh thái Laravel.
+title: "Design Patterns & Architecture"
+excerpt: "Tổng hợp các Design Pattern từ cơ bản đến nâng cao, hướng dẫn ứng dụng thực tế trong hệ sinh thái Laravel."
 category: Design pattern
 date: 2026-04-15
 order: 1

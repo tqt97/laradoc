@@ -1,6 +1,6 @@
 ---
-title: Refactoring – Cải thiện cấu trúc mà giữ contract có chủ đích
-excerpt: Lộ trình thực hành refactoring PHP/Laravel: nhận diện smell, giữ contract, thay đổi an toàn và xử lý ownership, conditionals, coupling, data types cùng API lifecycle.
+title: "Refactoring – Cải thiện cấu trúc mà giữ contract có chủ đích"
+excerpt: "Lộ trình thực hành refactoring PHP/Laravel: nhận diện smell, giữ contract, thay đổi an toàn và xử lý ownership, conditionals, coupling, data types cùng API lifecycle."
 category: Refactoring
 date: 2026-03-08
 order: 1

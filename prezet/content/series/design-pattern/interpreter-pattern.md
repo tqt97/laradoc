@@ -1,6 +1,6 @@
 ---
-title: Interpreter Pattern – Mô hình hóa và đánh giá ngôn ngữ nhỏ
-excerpt: Hiểu GoF Interpreter qua grammar, abstract syntax tree, context và trade-off giữa DSL tự xây với parser chuyên dụng; tránh dùng eval cho rule do người dùng nhập.
+title: "Interpreter Pattern – Mô hình hóa và đánh giá ngôn ngữ nhỏ"
+excerpt: "Hiểu GoF Interpreter qua grammar, abstract syntax tree, context và trade-off giữa DSL tự xây với parser chuyên dụng; tránh dùng eval cho rule do người dùng nhập."
 category: Design pattern
 date: 2026-12-14
 order: 38

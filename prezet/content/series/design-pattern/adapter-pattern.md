@@ -1,6 +1,6 @@
 ---
-title: Adapter Pattern - Bộ chuyển đổi linh hoạt
-excerpt: Tìm hiểu Adapter Pattern - giải pháp kết nối các Class không tương thích, cách Laravel sử dụng nó để hỗ trợ đa dạng driver (Storage, Mail, Socialite).
+title: "Adapter Pattern - Bộ chuyển đổi linh hoạt"
+excerpt: "Tìm hiểu Adapter Pattern - giải pháp kết nối các Class không tương thích, cách Laravel sử dụng nó để hỗ trợ đa dạng driver (Storage, Mail, Socialite)."
 category: Design pattern
 date: 2026-03-13
 order: 6

@@ -1,6 +1,6 @@
 ---
 title: "AWS, DevOps & Cloud Computing: Từ Code đến Hạ tầng"
-description: Bộ câu hỏi về AWS EC2, S3, Docker, Kubernetes, CI/CD và Infrastructure as Code.
+description: "Bộ câu hỏi về AWS EC2, S3, Docker, Kubernetes, CI/CD và Infrastructure as Code."
 date: 2026-04-18
 tags: [aws, devops, docker, cloud, cicd]
 image: /prezet/img/ogimages/knowledge-aws-devops-cloud.webp

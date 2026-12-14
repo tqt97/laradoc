@@ -1,6 +1,6 @@
 ---
-title: Singleton Pattern - Độc bản duy nhất
-excerpt: Tìm hiểu Singleton Pattern - cách đảm bảo một Class chỉ có duy nhất một thực thể trong suốt vòng đời ứng dụng, cách nó xuất hiện trong Laravel Service Container.
+title: "Singleton Pattern - Độc bản duy nhất"
+excerpt: "Tìm hiểu Singleton Pattern - cách đảm bảo một Class chỉ có duy nhất một thực thể trong suốt vòng đời ứng dụng, cách nó xuất hiện trong Laravel Service Container."
 category: Design pattern
 date: 2026-03-11
 order: 4

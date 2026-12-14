@@ -1,6 +1,6 @@
 ---
-title: Refactor Data Clumps – Gom dữ liệu đi cùng nhau mà không tạo DTO vô nghĩa
-excerpt: Nhận diện nhóm tham số/property có invariant chung, phân biệt Parameter Object với Value Object, và migrate API/storage mà giữ tương thích.
+title: "Refactor Data Clumps – Gom dữ liệu đi cùng nhau mà không tạo DTO vô nghĩa"
+excerpt: "Nhận diện nhóm tham số/property có invariant chung, phân biệt Parameter Object với Value Object, và migrate API/storage mà giữ tương thích."
 category: Refactoring
 date: 2026-12-14
 order: 12

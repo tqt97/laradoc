@@ -1,6 +1,6 @@
 ---
-title: Unit of Work - Quản lý giao dịch dữ liệu tập trung
-excerpt: Tìm hiểu Unit of Work Pattern - cách đảm bảo tính toàn vẹn dữ liệu khi thực hiện nhiều thay đổi, giải mã cơ chế Database Transactions trong Laravel.
+title: "Unit of Work - Quản lý giao dịch dữ liệu tập trung"
+excerpt: "Tìm hiểu Unit of Work Pattern - cách đảm bảo tính toàn vẹn dữ liệu khi thực hiện nhiều thay đổi, giải mã cơ chế Database Transactions trong Laravel."
 category: Design pattern
 date: 2026-04-07
 order: 31

@@ -1,6 +1,6 @@
 ---
-title: Abstract Factory - Nhà máy của những nhà máy
-excerpt: Tìm hiểu Abstract Factory Pattern - cách tạo ra các họ đối tượng liên quan mà không cần chỉ định class cụ thể, ứng dụng trong thiết kế UI đa nền tảng và Database Drivers.
+title: "Abstract Factory - Nhà máy của những nhà máy"
+excerpt: "Tìm hiểu Abstract Factory Pattern - cách tạo ra các họ đối tượng liên quan mà không cần chỉ định class cụ thể, ứng dụng trong thiết kế UI đa nền tảng và Database Drivers."
 category: Design pattern
 date: 2026-03-19
 order: 12

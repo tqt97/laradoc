@@ -1,6 +1,6 @@
 ---
-title: Service Locator - Trạm tra cứu dịch vụ
-excerpt: Tìm hiểu Service Locator Pattern - cách lấy đối tượng từ trung tâm điều phối, so sánh với Dependency Injection và ứng dụng trong Laravel.
+title: "Service Locator - Trạm tra cứu dịch vụ"
+excerpt: "Tìm hiểu Service Locator Pattern - cách lấy đối tượng từ trung tâm điều phối, so sánh với Dependency Injection và ứng dụng trong Laravel."
 category: Design pattern
 date: 2026-04-05
 order: 29

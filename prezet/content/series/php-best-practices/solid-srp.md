@@ -1,5 +1,5 @@
 ---
-title: Single Responsibility Principle – Tránh God Class trong PHP
+title: "Single Responsibility Principle – Tránh God Class trong PHP"
 excerpt: "Hiểu rõ nguyên lý SRP trong SOLID: mỗi class chỉ có một trách nhiệm, giúp code dễ test, dễ maintain và dễ mở rộng."
 category: PHP Best Practices
 date: 2025-09-30

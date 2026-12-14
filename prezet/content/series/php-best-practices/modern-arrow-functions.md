@@ -1,5 +1,5 @@
 ---
-title: Arrow Functions – Viết closure ngắn gọn, sạch và hiện đại
+title: "Arrow Functions – Viết closure ngắn gọn, sạch và hiện đại"
 excerpt: "Tìm hiểu Arrow Functions trong PHP 7.4+: cú pháp ngắn gọn, auto capture biến, phù hợp functional style. Kèm ví dụ, best practices, pitfalls và câu hỏi phỏng vấn."
 category: PHP Best Practices
 date: 2025-09-24

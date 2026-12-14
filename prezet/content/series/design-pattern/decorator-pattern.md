@@ -1,6 +1,6 @@
 ---
-title: Decorator Pattern - Kỹ thuật bọc hành vi tinh tế
-excerpt: Tìm hiểu Decorator Pattern - cách thêm tính năng vào đối tượng mà không cần dùng kế thừa, ứng dụng thực tế trong hệ thống Middleware và Logger của Laravel.
+title: "Decorator Pattern - Kỹ thuật bọc hành vi tinh tế"
+excerpt: "Tìm hiểu Decorator Pattern - cách thêm tính năng vào đối tượng mà không cần dùng kế thừa, ứng dụng thực tế trong hệ thống Middleware và Logger của Laravel."
 category: Design pattern
 date: 2026-03-16
 order: 9

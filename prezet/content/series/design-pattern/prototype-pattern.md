@@ -1,6 +1,6 @@
 ---
-title: Prototype Pattern - Nhân bản đối tượng tức thì
-excerpt: Tìm hiểu Prototype Pattern - cách tạo đối tượng mới bằng cách sao chép (clone) đối tượng có sẵn, tối ưu hóa hiệu năng khởi tạo nặng nề.
+title: "Prototype Pattern - Nhân bản đối tượng tức thì"
+excerpt: "Tìm hiểu Prototype Pattern - cách tạo đối tượng mới bằng cách sao chép (clone) đối tượng có sẵn, tối ưu hóa hiệu năng khởi tạo nặng nề."
 category: Design pattern
 date: 2026-04-11
 order: 35

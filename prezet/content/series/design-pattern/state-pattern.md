@@ -1,6 +1,6 @@
 ---
-title: State Pattern - Nghệ thuật quản lý trạng thái đối tượng
-excerpt: Tìm hiểu State Pattern - giải pháp thay thế switch/case khổng lồ, cách quản lý vòng đời đối tượng (Order, Post, Task) một cách chuyên nghiệp trong PHP.
+title: "State Pattern - Nghệ thuật quản lý trạng thái đối tượng"
+excerpt: "Tìm hiểu State Pattern - giải pháp thay thế switch/case khổng lồ, cách quản lý vòng đời đối tượng (Order, Post, Task) một cách chuyên nghiệp trong PHP."
 category: Design pattern
 date: 2026-03-22
 order: 15

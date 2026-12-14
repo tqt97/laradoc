@@ -1,6 +1,6 @@
 ---
-title: Refactor Large Class - Extract Class, Subclass, Interface và Tách GUI - Domain
-excerpt: Cách refactor Large Class hiệu quả với Extract Class, Extract Subclass, Extract Interface và tách GUI - Domain, bám sát chuẩn refactoring, có ví dụ before/after dễ hiểu.
+title: "Refactor Large Class - Extract Class, Subclass, Interface và Tách GUI - Domain"
+excerpt: "Cách refactor Large Class hiệu quả với Extract Class, Extract Subclass, Extract Interface và tách GUI - Domain, bám sát chuẩn refactoring, có ví dụ before/after dễ hiểu."
 category: Refactoring
 date: 2026-03-08
 order: 7

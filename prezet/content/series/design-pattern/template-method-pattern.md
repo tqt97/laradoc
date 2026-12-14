@@ -1,6 +1,6 @@
 ---
-title: Template Method - Bộ khung xương vững chắc
-excerpt: Tìm hiểu Template Method Pattern - cách định nghĩa khung thuật toán và cho phép class con tùy biến, bí quyết build BaseController và BaseService trong Laravel.
+title: "Template Method - Bộ khung xương vững chắc"
+excerpt: "Tìm hiểu Template Method Pattern - cách định nghĩa khung thuật toán và cho phép class con tùy biến, bí quyết build BaseController và BaseService trong Laravel."
 category: Design pattern
 date: 2026-03-23
 order: 16

@@ -1,6 +1,6 @@
 ---
-title: Exception Hierarchy – Thiết kế hệ thống exception chuẩn Senior
-excerpt: Tìm hiểu cách thiết kế Exception Hierarchy trong PHP giúp xử lý lỗi theo tầng, clean architecture, dễ mở rộng. Kèm ví dụ, giải thích sâu, tips và câu hỏi phỏng vấn.
+title: "Exception Hierarchy – Thiết kế hệ thống exception chuẩn Senior"
+excerpt: "Tìm hiểu cách thiết kế Exception Hierarchy trong PHP giúp xử lý lỗi theo tầng, clean architecture, dễ mở rộng. Kèm ví dụ, giải thích sâu, tips và câu hỏi phỏng vấn."
 category: PHP Best Practices
 date: 2025-09-21
 order: 3

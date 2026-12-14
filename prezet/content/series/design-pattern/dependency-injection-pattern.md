@@ -1,6 +1,6 @@
 ---
-title: Dependency Injection - Linh hồn của Laravel
-excerpt: Tìm hiểu Dependency Injection (DI) - bí quyết tách biệt phụ thuộc, giải mã cơ chế hoạt động của Service Container và cách viết code linh hoạt, dễ test.
+title: "Dependency Injection - Linh hồn của Laravel"
+excerpt: "Tìm hiểu Dependency Injection (DI) - bí quyết tách biệt phụ thuộc, giải mã cơ chế hoạt động của Service Container và cách viết code linh hoạt, dễ test."
 category: Design pattern
 date: 2026-04-01
 order: 25

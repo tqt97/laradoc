@@ -1,5 +1,5 @@
 ---
-title: SOLID - Single Responsibility Principle - SRP Nâng Cao – Single Responsibility Principle cho Senior/Staff, Tách Responsibility Đúng Cách
+title: "SOLID - Single Responsibility Principle - SRP Nâng Cao – Single Responsibility Principle cho Senior/Staff, Tách Responsibility Đúng Cách"
 excerpt: "Hướng dẫn chuyên sâu SRP (Single Responsibility Principle): cách xác định responsibility đúng, tránh over-engineering, áp dụng trong kiến trúc Laravel, câu hỏi phỏng vấn kèm đáp án."
 tags: [SOLID, SRP, single-responsibility, architecture]
 date: 2025-10-20

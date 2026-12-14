@@ -1,6 +1,6 @@
 ---
-title: SOLID - Liskov Substitution (Contracts) Deep Dive
-excerpt: SOLID - Liskov Substitution (Contracts) Deep Dive
+title: "SOLID - Liskov Substitution (Contracts) Deep Dive"
+excerpt: "SOLID - Liskov Substitution (Contracts) Deep Dive"
 tags: [SOLID, LSP, liskov-substitution, contracts, invariants, design-by-contract]
 date: 2025-10-15
 order: 19

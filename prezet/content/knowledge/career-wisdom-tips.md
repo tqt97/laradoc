@@ -1,6 +1,6 @@
 ---
 title: "Career Wisdom & Tips: Lời khuyên cho Kỹ sư Phần mềm"
-description: Tổng hợp các kinh nghiệm xương máu, mẹo tối ưu hiệu suất làm việc và tư duy phát triển sự nghiệp bền vững.
+description: "Tổng hợp các kinh nghiệm xương máu, mẹo tối ưu hiệu suất làm việc và tư duy phát triển sự nghiệp bền vững."
 date: 2026-04-18
 tags: [career, soft-skills, productivity, wisdom, tips]
 image: /prezet/img/ogimages/knowledge-career-wisdom-tips.webp

@@ -1,6 +1,6 @@
 ---
-title: Strategy Pattern là gì?
-excerpt: Tìm hiểu Strategy Pattern từ A-Z. Cách hoạt động, ví dụ PHP clean code, so sánh với Factory, ứng dụng thực tế trong Laravel và khi nào nên dùng
+title: "Strategy Pattern là gì?"
+excerpt: "Tìm hiểu Strategy Pattern từ A-Z. Cách hoạt động, ví dụ PHP clean code, so sánh với Factory, ứng dụng thực tế trong Laravel và khi nào nên dùng"
 category: Design pattern
 date: 2026-03-10
 order: 2

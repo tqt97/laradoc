@@ -1,5 +1,5 @@
 ---
-title: YAGNI - Features là gì? Tránh speculative features, ship nhanh và thiết kế đúng chuẩn Senior/Architect
+title: "YAGNI - Features là gì? Tránh speculative features, ship nhanh và thiết kế đúng chuẩn Senior/Architect"
 excerpt: "Hiểu sâu YAGNI khi xây dựng feature: tránh speculative features, tối ưu delivery, giảm technical debt, áp dụng trong PHP và Laravel với mindset Senior/Architect, kèm case study thực tế và interview questions"
 tags: [YAGNI, premature-abstraction, simplicity]
 date: 2025-10-11

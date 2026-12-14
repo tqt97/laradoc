@@ -1,6 +1,6 @@
 ---
-title: Liskov Substitution Principle – Hợp đồng kế thừa có thể thay thế
-excerpt: Hiểu LSP qua behavioral subtyping, precondition, postcondition, invariant và variance trong PHP; nhận diện inheritance sai và chọn composition khi hợp đồng không tương thích.
+title: "Liskov Substitution Principle – Hợp đồng kế thừa có thể thay thế"
+excerpt: "Hiểu LSP qua behavioral subtyping, precondition, postcondition, invariant và variance trong PHP; nhận diện inheritance sai và chọn composition khi hợp đồng không tương thích."
 category: PHP Best Practices
 date: 2025-09-30
 order: 19

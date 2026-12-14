@@ -1,6 +1,6 @@
 ---
 title: "API Design: Xây dựng Giao diện Lập trình Chuyên nghiệp"
-description: Bộ câu hỏi về RESTful, gRPC, GraphQL, Versioning, Security và thiết kế API có khả năng mở rộng.
+description: "Bộ câu hỏi về RESTful, gRPC, GraphQL, Versioning, Security và thiết kế API có khả năng mở rộng."
 date: 2025-12-05
 tags: [api, rest, graphql, grpc, design]
 image: /prezet/img/ogimages/knowledge-api-design.webp

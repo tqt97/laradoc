@@ -1,6 +1,6 @@
 ---
-title: Composition Over Inheritance là gì? So sánh với Inheritance trong Clean Code
-excerpt: Hiểu rõ nguyên tắc Composition Over Inheritance, cách áp dụng trong PHP, ví dụ thực tế, best practices và câu hỏi phỏng vấn nâng cao
+title: "Composition Over Inheritance là gì? So sánh với Inheritance trong Clean Code"
+excerpt: "Hiểu rõ nguyên tắc Composition Over Inheritance, cách áp dụng trong PHP, ví dụ thực tế, best practices và câu hỏi phỏng vấn nâng cao"
 category: Clean Code Principles
 tags: [composition, inheritance, flexibility, design]
 date: 2025-10-01

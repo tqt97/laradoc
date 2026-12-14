@@ -1,6 +1,6 @@
 ---
-title: Refactor Message Chains và Middle Man – Ẩn cấu trúc mà không che domain
-excerpt: Giảm caller phải biết đường đi nội bộ bằng Tell, query/projection hoặc facade có ý nghĩa; tránh Law of Demeter máy móc và giữ transaction/query semantics.
+title: "Refactor Message Chains và Middle Man – Ẩn cấu trúc mà không che domain"
+excerpt: "Giảm caller phải biết đường đi nội bộ bằng Tell, query/projection hoặc facade có ý nghĩa; tránh Law of Demeter máy móc và giữ transaction/query semantics."
 category: Refactoring
 date: 2026-12-14
 order: 15

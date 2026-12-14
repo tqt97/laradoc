@@ -1,6 +1,6 @@
 ---
-title: Visitor Pattern - Tách biệt thuật toán khỏi dữ liệu
-excerpt: Tìm hiểu Visitor Pattern - cách thêm hành vi mới vào cấu trúc đối tượng có sẵn mà không cần sửa code class gốc, giải mã cơ chế Double Dispatch.
+title: "Visitor Pattern - Tách biệt thuật toán khỏi dữ liệu"
+excerpt: "Tìm hiểu Visitor Pattern - cách thêm hành vi mới vào cấu trúc đối tượng có sẵn mà không cần sửa code class gốc, giải mã cơ chế Double Dispatch."
 category: Design pattern
 date: 2026-04-03
 order: 27

@@ -1,6 +1,6 @@
 ---
-title: Observer Pattern - Hệ thống phát thanh thông minh
-excerpt: Tìm hiểu Observer Pattern - cách các đối tượng theo dõi và phản ứng với thay đổi của nhau, nền tảng của hệ thống Events & Listeners trong Laravel.
+title: "Observer Pattern - Hệ thống phát thanh thông minh"
+excerpt: "Tìm hiểu Observer Pattern - cách các đối tượng theo dõi và phản ứng với thay đổi của nhau, nền tảng của hệ thống Events & Listeners trong Laravel."
 category: Design pattern
 date: 2026-03-12
 order: 5

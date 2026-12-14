@@ -1,5 +1,5 @@
 ---
-title: SOLID - Interface Segregation (Small Cohesive Interfaces) từ cơ bản đến Architect + áp dụng Laravel
+title: "SOLID - Interface Segregation (Small Cohesive Interfaces) từ cơ bản đến Architect + áp dụng Laravel"
 excerpt: "Phân tích chuyên sâu ISP theo hướng small cohesive interfaces: cách thiết kế interface đúng, phân tách theo domain, áp dụng trong PHP/Laravel, anti-pattern và kiến trúc thực tế."
 date: 2025-10-15
 order: 22

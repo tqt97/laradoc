@@ -1,6 +1,6 @@
 ---
-title: Repository Pattern - Lớp đệm dữ liệu thông minh
-excerpt: Tìm hiểu Repository Pattern - cách tách biệt logic nghiệp vụ khỏi tầng truy xuất dữ liệu, giúp code Clean hơn và dễ dàng Unit Test trong Laravel.
+title: "Repository Pattern - Lớp đệm dữ liệu thông minh"
+excerpt: "Tìm hiểu Repository Pattern - cách tách biệt logic nghiệp vụ khỏi tầng truy xuất dữ liệu, giúp code Clean hơn và dễ dàng Unit Test trong Laravel."
 category: Design pattern
 date: 2026-03-18
 order: 11

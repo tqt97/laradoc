@@ -1,6 +1,6 @@
 ---
-title: Large Class – Khi một class “ôm” quá nhiều trách nhiệm
-excerpt: Nhận diện Large Class qua cohesion, nhóm state và change history; phân biệt class thực sự ôm nhiều policy với file dài nhưng vẫn cohesive.
+title: "Large Class – Khi một class “ôm” quá nhiều trách nhiệm"
+excerpt: "Nhận diện Large Class qua cohesion, nhóm state và change history; phân biệt class thực sự ôm nhiều policy với file dài nhưng vẫn cohesive."
 category: Refactoring
 date: 2026-03-08
 order: 6

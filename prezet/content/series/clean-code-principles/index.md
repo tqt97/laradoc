@@ -1,6 +1,6 @@
 ---
-title: Clean Code Principles – Thiết kế code dễ thay đổi và kiểm chứng
-excerpt: Lộ trình thực hành KISS, DRY, YAGNI, encapsulation, cohesion, SOLID và Repository theo change scenario, boundary và trade-off trong PHP/Laravel.
+title: "Clean Code Principles – Thiết kế code dễ thay đổi và kiểm chứng"
+excerpt: "Lộ trình thực hành KISS, DRY, YAGNI, encapsulation, cohesion, SOLID và Repository theo change scenario, boundary và trade-off trong PHP/Laravel."
 category: Clean Code Principles
 date: 2026-03-08
 order: 1

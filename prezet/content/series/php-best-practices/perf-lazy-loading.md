@@ -1,6 +1,6 @@
 ---
-title: Lazy Loading – Tối ưu hiệu năng và memory trong PHP
-excerpt: Tìm hiểu Lazy Loading trong PHP để chỉ load dữ liệu khi cần, giảm memory, tăng performance. Kèm ví dụ thực tế, best practices và interview questions.
+title: "Lazy Loading – Tối ưu hiệu năng và memory trong PHP"
+excerpt: "Tìm hiểu Lazy Loading trong PHP để chỉ load dữ liệu khi cần, giảm memory, tăng performance. Kèm ví dụ thực tế, best practices và interview questions."
 category: PHP Best Practices
 date: 2025-09-27
 order: 9

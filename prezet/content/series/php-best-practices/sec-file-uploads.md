@@ -1,5 +1,5 @@
 ---
-title: File Upload Security – Tránh RCE khi upload file
+title: "File Upload Security – Tránh RCE khi upload file"
 excerpt: "Hướng dẫn bảo mật upload file trong PHP: validate MIME, giới hạn size, random filename, lưu ngoài web root và tránh RCE."
 category: PHP Best Practices
 date: 2025-09-28

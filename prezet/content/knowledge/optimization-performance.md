@@ -1,6 +1,6 @@
 ---
-title: Tối ưu hóa Hiệu năng & Database Tuning
-description: Hướng dẫn chuyên sâu về tối ưu hóa tốc độ ứng dụng, truy vấn SQL, cấu trúc database và các kỹ thuật nâng cao trong PHP/Laravel.
+title: "Tối ưu hóa Hiệu năng & Database Tuning"
+description: "Hướng dẫn chuyên sâu về tối ưu hóa tốc độ ứng dụng, truy vấn SQL, cấu trúc database và các kỹ thuật nâng cao trong PHP/Laravel."
 date: 2026-01-11
 tags: [performance, optimization, database, sql, laravel, octane]
 image: /prezet/img/ogimages/knowledge-optimization-performance.webp

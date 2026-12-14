@@ -1,6 +1,6 @@
 ---
-title: DTO (Data Transfer Object) - Chuẩn hóa luồng dữ liệu
-excerpt: Tìm hiểu DTO Pattern - cách đóng gói dữ liệu để truyền tải giữa các tầng ứng dụng, giải pháp loại bỏ "Array lộn xộn" trong Laravel.
+title: "DTO (Data Transfer Object) - Chuẩn hóa luồng dữ liệu"
+excerpt: "Tìm hiểu DTO Pattern - cách đóng gói dữ liệu để truyền tải giữa các tầng ứng dụng, giải pháp loại bỏ \"Array lộn xộn\" trong Laravel."
 category: Design pattern
 date: 2026-03-26
 order: 19

@@ -1,6 +1,6 @@
 ---
-title: Value Object - Sức mạnh của sự bất biến
-excerpt: Tìm hiểu Value Object Pattern - cách đóng gói dữ liệu nhỏ và logic đi kèm, bí quyết viết code Clean và giàu tính nghiệp vụ trong Laravel.
+title: "Value Object - Sức mạnh của sự bất biến"
+excerpt: "Tìm hiểu Value Object Pattern - cách đóng gói dữ liệu nhỏ và logic đi kèm, bí quyết viết code Clean và giàu tính nghiệp vụ trong Laravel."
 category: Design pattern
 date: 2026-03-31
 order: 24

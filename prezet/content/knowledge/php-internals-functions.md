@@ -1,6 +1,6 @@
 ---
 title: "PHP Internals & Function Building: Đi sâu vào Zend Engine"
-description: Khám phá cách PHP vận hành bên dưới lớp vỏ bọc, cấu trúc của Zend Engine, cách một hàm được thực thi và cách xây dựng các hàm core-like.
+description: "Khám phá cách PHP vận hành bên dưới lớp vỏ bọc, cấu trúc của Zend Engine, cách một hàm được thực thi và cách xây dựng các hàm core-like."
 date: 2026-01-18
 tags: [php, internals, zend-engine, c, performance, programming]
 image: /prezet/img/ogimages/knowledge-php-internals-functions.webp

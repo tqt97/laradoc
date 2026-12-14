@@ -1,6 +1,6 @@
 ---
 title: "Cơ sở dữ liệu trong Laravel: Eloquent và Hơn thế nữa"
-description: Bộ câu hỏi về Eloquent ORM, Query Builder, Relationship chuyên sâu và Database Performance.
+description: "Bộ câu hỏi về Eloquent ORM, Query Builder, Relationship chuyên sâu và Database Performance."
 date: 2026-02-18
 tags: [laravel, database, eloquent, orm, performance]
 image: /prezet/img/ogimages/knowledge-laravel-database.webp

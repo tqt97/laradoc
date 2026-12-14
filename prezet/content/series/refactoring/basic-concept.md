@@ -1,6 +1,6 @@
 ---
-title: Code Smells – Nhận Diện & Làm Sạch Code Ngay Từ Đầu
-excerpt: Một bài tổng quan giúp bạn hiểu rõ Code Smells là gì, vì sao chúng nguy hiểm, và cách nhận diện những dấu hiệu phổ biến trong code để refactor kịp thời.
+title: "Code Smells – Nhận Diện & Làm Sạch Code Ngay Từ Đầu"
+excerpt: "Một bài tổng quan giúp bạn hiểu rõ Code Smells là gì, vì sao chúng nguy hiểm, và cách nhận diện những dấu hiệu phổ biến trong code để refactor kịp thời."
 category: Refactoring
 date: 2026-03-08
 order: 2

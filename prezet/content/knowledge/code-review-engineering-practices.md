@@ -1,6 +1,6 @@
 ---
 title: "Code Review & Engineering Practices: Quy trình Kỹ thuật Chuẩn"
-description: Hệ thống câu hỏi về Git workflow, quy trình Review, tiêu chuẩn Commit và các thói quen tốt của một kỹ sư phần mềm.
+description: "Hệ thống câu hỏi về Git workflow, quy trình Review, tiêu chuẩn Commit và các thói quen tốt của một kỹ sư phần mềm."
 date: 2026-04-18
 tags: [code-review, git, workflow, engineering, practices]
 image: /prezet/img/ogimages/knowledge-code-review-engineering-practices.webp

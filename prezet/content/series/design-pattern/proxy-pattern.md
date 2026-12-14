@@ -1,6 +1,6 @@
 ---
-title: Proxy Pattern - Người đại diện thông minh
-excerpt: Tìm hiểu Proxy Pattern - cách kiểm soát truy cập vào đối tượng gốc, ứng dụng trong Lazy Loading, Caching và bảo mật hệ thống.
+title: "Proxy Pattern - Người đại diện thông minh"
+excerpt: "Tìm hiểu Proxy Pattern - cách kiểm soát truy cập vào đối tượng gốc, ứng dụng trong Lazy Loading, Caching và bảo mật hệ thống."
 category: Design pattern
 date: 2026-03-17
 order: 10

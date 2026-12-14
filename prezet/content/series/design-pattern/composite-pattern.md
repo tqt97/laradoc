@@ -1,6 +1,6 @@
 ---
-title: Composite Pattern - Cấu trúc cây đồng nhất
-excerpt: Tìm hiểu Composite Pattern - giải pháp xử lý cấu trúc phân cấp (Menu, Category, Filesystem), cách đối xử với nhóm đối tượng như một đối tượng đơn lẻ.
+title: "Composite Pattern - Cấu trúc cây đồng nhất"
+excerpt: "Tìm hiểu Composite Pattern - giải pháp xử lý cấu trúc phân cấp (Menu, Category, Filesystem), cách đối xử với nhóm đối tượng như một đối tượng đơn lẻ."
 category: Design pattern
 date: 2026-03-25
 order: 18

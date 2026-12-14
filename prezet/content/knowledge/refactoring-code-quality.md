@@ -1,6 +1,6 @@
 ---
 title: "Refactoring & Code Quality: Xây dựng Mã nguồn Bền vững"
-description: Bộ câu hỏi về Code Smells, Refactoring Patterns, Clean Code, Code Review và quy trình kỹ thuật chuyên nghiệp.
+description: "Bộ câu hỏi về Code Smells, Refactoring Patterns, Clean Code, Code Review và quy trình kỹ thuật chuyên nghiệp."
 date: 2026-04-15
 tags: [refactoring, clean-code, code-quality, code-review, architecture]
 image: /prezet/img/ogimages/knowledge-refactoring-code-quality.webp

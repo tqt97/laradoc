@@ -1,6 +1,6 @@
 ---
-title: Long Method – Khi một function trở thành “con quái vật”
-excerpt: Nhận diện Long Method bằng decision complexity, state và side effects thay vì đếm dòng; chọn cách tách phù hợp và bảo toàn behavior khi refactor.
+title: "Long Method – Khi một function trở thành “con quái vật”"
+excerpt: "Nhận diện Long Method bằng decision complexity, state và side effects thay vì đếm dòng; chọn cách tách phù hợp và bảo toàn behavior khi refactor."
 category: Refactoring
 date: 2026-03-08
 order: 4

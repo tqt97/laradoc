@@ -1,6 +1,6 @@
 ---
-title: Custom Exceptions – Xử lý lỗi chuẩn Senior trong PHP
-excerpt: Tìm hiểu cách sử dụng Custom Exceptions trong PHP để xử lý lỗi rõ ràng, dễ maintain và chuẩn kiến trúc. Kèm ví dụ thực tế, best practices, tips & interview questions.
+title: "Custom Exceptions – Xử lý lỗi chuẩn Senior trong PHP"
+excerpt: "Tìm hiểu cách sử dụng Custom Exceptions trong PHP để xử lý lỗi rõ ràng, dễ maintain và chuẩn kiến trúc. Kèm ví dụ thực tế, best practices, tips & interview questions."
 category: PHP Best Practices
 date: 2025-09-20
 order: 2

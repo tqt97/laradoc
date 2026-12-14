@@ -1,6 +1,6 @@
 ---
-title: Command Pattern - Khi hành động trở thành đối tượng
-excerpt: Tìm hiểu Command Pattern - cách đóng gói yêu cầu thành object, nền tảng của hệ thống Artisan CLI và Job Queue trong Laravel.
+title: "Command Pattern - Khi hành động trở thành đối tượng"
+excerpt: "Tìm hiểu Command Pattern - cách đóng gói yêu cầu thành object, nền tảng của hệ thống Artisan CLI và Job Queue trong Laravel."
 category: Design pattern
 date: 2026-03-20
 order: 13

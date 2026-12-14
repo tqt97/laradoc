@@ -1,6 +1,6 @@
 ---
-title: Memento Pattern - Cỗ máy thời gian của dữ liệu
-excerpt: Tìm hiểu Memento Pattern - giải pháp sao lưu và khôi phục trạng thái đối tượng, bí quyết xây dựng tính năng Undo/Redo và Revisions chuyên nghiệp.
+title: "Memento Pattern - Cỗ máy thời gian của dữ liệu"
+excerpt: "Tìm hiểu Memento Pattern - giải pháp sao lưu và khôi phục trạng thái đối tượng, bí quyết xây dựng tính năng Undo/Redo và Revisions chuyên nghiệp."
 category: Design pattern
 date: 2026-04-02
 order: 26

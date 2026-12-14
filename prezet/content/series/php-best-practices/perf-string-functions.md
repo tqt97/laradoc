@@ -1,6 +1,6 @@
 ---
-title: Native String Functions – Nhanh hơn, rõ ràng hơn so với regex
-excerpt: Sử dụng các hàm xử lý chuỗi built-in trong PHP thay cho regex cho các tác vụ đơn giản. Tăng performance, readability và giảm lỗi escape.
+title: "Native String Functions – Nhanh hơn, rõ ràng hơn so với regex"
+excerpt: "Sử dụng các hàm xử lý chuỗi built-in trong PHP thay cho regex cho các tác vụ đơn giản. Tăng performance, readability và giảm lỗi escape."
 category: PHP Best Practices
 date: 2025-09-28
 order: 10

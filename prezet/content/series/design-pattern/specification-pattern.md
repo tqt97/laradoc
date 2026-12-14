@@ -1,6 +1,6 @@
 ---
-title: Specification Pattern - Đóng gói quy tắc nghiệp vụ
-excerpt: Tìm hiểu Specification Pattern - giải pháp quản lý Business Rules phức tạp, cách xây dựng hệ thống lọc dữ liệu linh hoạt và dễ lắp ghép trong Laravel.
+title: "Specification Pattern - Đóng gói quy tắc nghiệp vụ"
+excerpt: "Tìm hiểu Specification Pattern - giải pháp quản lý Business Rules phức tạp, cách xây dựng hệ thống lọc dữ liệu linh hoạt và dễ lắp ghép trong Laravel."
 category: Design pattern
 date: 2026-03-28
 order: 21

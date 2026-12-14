@@ -1,5 +1,5 @@
 ---
-title: SOLID - Open/Closed Principle - Nguyên Lý Open/Closed (OCP) Nâng Cao – Extension, Plugin Architecture, Strategy Pattern
+title: "SOLID - Open/Closed Principle - Nguyên Lý Open/Closed (OCP) Nâng Cao – Extension, Plugin Architecture, Strategy Pattern"
 excerpt: "Tìm hiểu chuyên sâu Open/Closed Principle (OCP): cách thiết kế hệ thống mở rộng không sửa code, plugin architecture, strategy pattern, anti-pattern, câu hỏi phỏng vấn senior/staff."
 tags: [SOLID, LSP, liskov-substitution, contracts, invariants, design-by-contract]
 date: 2025-10-20

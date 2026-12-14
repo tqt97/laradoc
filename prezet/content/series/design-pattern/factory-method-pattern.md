@@ -1,6 +1,6 @@
 ---
-title: Factory Method - Tạo đối tượng qua lớp con
-excerpt: Tìm hiểu Factory Method Pattern - cách ủy quyền việc tạo đối tượng cho các lớp con, giúp hệ thống linh hoạt hơn khi thêm mới loại sản phẩm.
+title: "Factory Method - Tạo đối tượng qua lớp con"
+excerpt: "Tìm hiểu Factory Method Pattern - cách ủy quyền việc tạo đối tượng cho các lớp con, giúp hệ thống linh hoạt hơn khi thêm mới loại sản phẩm."
 category: Design pattern
 date: 2026-04-10
 order: 34

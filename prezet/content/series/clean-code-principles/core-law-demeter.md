@@ -1,5 +1,5 @@
 ---
-title: Law of Demeter là gì? Giải thích chi tiết + áp dụng Laravel
+title: "Law of Demeter là gì? Giải thích chi tiết + áp dụng Laravel"
 excerpt: "Tìm hiểu Law of Demeter như một heuristic kiểm soát knowledge/coupling, phân biệt object graph với lazy query và cách áp dụng có ngữ cảnh trong PHP/Laravel."
 tags: [law-of-demeter, coupling, encapsulation, laravel]
 date: 2025-10-09

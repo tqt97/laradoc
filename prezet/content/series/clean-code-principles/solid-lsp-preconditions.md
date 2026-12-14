@@ -1,6 +1,6 @@
 ---
-title: SOLID - Liskov Substitution (Preconditions & Postconditions Advanced) Deep Dive
-excerpt: Hướng dẫn chuyên sâu về Liskov Substitution Principle (LSP), cách xử lý preconditions và postconditions đúng chuẩn
+title: "SOLID - Liskov Substitution (Preconditions & Postconditions Advanced) Deep Dive"
+excerpt: "Hướng dẫn chuyên sâu về Liskov Substitution Principle (LSP), cách xử lý preconditions và postconditions đúng chuẩn"
 tags: [SOLID, LSP, preconditions, postconditions, design-by-contract]
 date: 2025-10-15
 order: 20

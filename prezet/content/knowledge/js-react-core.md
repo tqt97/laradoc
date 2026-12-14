@@ -1,6 +1,6 @@
 ---
 title: "JavaScript & React Core: Từ Cơ bản đến Chuyên gia"
-description: Bộ câu hỏi về JavaScript Internals, React Hooks, State Management và Performance Optimization.
+description: "Bộ câu hỏi về JavaScript Internals, React Hooks, State Management và Performance Optimization."
 date: 2025-08-07
 tags: [js, react, frontend, internals, performance]
 image: /prezet/img/ogimages/knowledge-js-react-core.webp

@@ -1,6 +1,6 @@
 ---
-title: Iterator Pattern - Duyệt dữ liệu chuyên nghiệp
-excerpt: Tìm hiểu Iterator Pattern - cách duyệt qua các tập hợp dữ liệu phức tạp, giải mã sức mạnh của Laravel Collections và cơ chế Lazy Loading.
+title: "Iterator Pattern - Duyệt dữ liệu chuyên nghiệp"
+excerpt: "Tìm hiểu Iterator Pattern - cách duyệt qua các tập hợp dữ liệu phức tạp, giải mã sức mạnh của Laravel Collections và cơ chế Lazy Loading."
 category: Design pattern
 date: 2026-03-29
 order: 22

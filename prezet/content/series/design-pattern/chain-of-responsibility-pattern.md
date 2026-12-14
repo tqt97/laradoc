@@ -1,6 +1,6 @@
 ---
-title: Chain of Responsibility - Chuỗi xử lý yêu cầu
-excerpt: Tìm hiểu Chain of Responsibility Pattern - cách chuyển yêu cầu qua một chuỗi các trình xử lý, giải mã cơ chế Pipeline và Middleware huyền thoại của Laravel.
+title: "Chain of Responsibility - Chuỗi xử lý yêu cầu"
+excerpt: "Tìm hiểu Chain of Responsibility Pattern - cách chuyển yêu cầu qua một chuỗi các trình xử lý, giải mã cơ chế Pipeline và Middleware huyền thoại của Laravel."
 category: Design pattern
 date: 2026-03-21
 order: 14

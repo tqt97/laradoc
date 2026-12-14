@@ -1,6 +1,6 @@
 ---
-title: Design Pattern - Repository là gì? Áp dụng chuẩn Architect trong PHP & Laravel
-excerpt: Phân tích chuyên sâu Repository Pattern từ bản chất đến kiến trúc hệ thống, anti-pattern, trade-off, cách áp dụng đúng trong Laravel và khi nào KHÔNG nên dùng. Kèm ví dụ production-level và interview questions.
+title: "Design Pattern - Repository là gì? Áp dụng chuẩn Architect trong PHP & Laravel"
+excerpt: "Phân tích chuyên sâu Repository Pattern từ bản chất đến kiến trúc hệ thống, anti-pattern, trade-off, cách áp dụng đúng trong Laravel và khi nào KHÔNG nên dùng. Kèm ví dụ production-level và interview questions."
 tags: [pattern-repository]
 date: 2025-10-12
 order: 25

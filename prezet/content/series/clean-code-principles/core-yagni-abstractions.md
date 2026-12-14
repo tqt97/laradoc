@@ -1,5 +1,5 @@
 ---
-title: YAGNI trong Abstraction là gì? Tránh over-engineering và thiết kế đúng chuẩn Senior/Architect
+title: "YAGNI trong Abstraction là gì? Tránh over-engineering và thiết kế đúng chuẩn Senior/Architect"
 excerpt: "Đánh giá abstraction theo contract, ownership và chi phí thay đổi; dùng YAGNI để tránh speculative design trong PHP và Laravel."
 tags: [YAGNI, premature-abstraction, simplicity]
 date: 2025-10-10

@@ -1,6 +1,6 @@
 ---
-title: Fail Fast là gì? Áp dụng nguyên tắc fail fast trong PHP & Laravel từ code đến system design
-excerpt: Phân tích chuyên sâu Fail Fast Principle, cách validate sớm, bảo vệ dữ liệu và thiết kế hệ thống an toàn trong PHP và Laravel.
+title: "Fail Fast là gì? Áp dụng nguyên tắc fail fast trong PHP & Laravel từ code đến system design"
+excerpt: "Phân tích chuyên sâu Fail Fast Principle, cách validate sớm, bảo vệ dữ liệu và thiết kế hệ thống an toàn trong PHP và Laravel."
 tags: [fail-fast, error-handling, validation]
 date: 2025-10-05
 order: 14

@@ -1,6 +1,6 @@
 ---
-title: Thiết kế Database Chuẩn hóa & Kinh nghiệm Thực chiến
-description: Hướng dẫn thiết kế cấu trúc dữ liệu từ cơ bản đến nâng cao, các dạng chuẩn hóa (Normalization), chiến lược Indexing và các pattern thiết kế database trong thực tế.
+title: "Thiết kế Database Chuẩn hóa & Kinh nghiệm Thực chiến"
+description: "Hướng dẫn thiết kế cấu trúc dữ liệu từ cơ bản đến nâng cao, các dạng chuẩn hóa (Normalization), chiến lược Indexing và các pattern thiết kế database trong thực tế."
 date: 2026-03-02
 tags: [database, sql, design, indexing, normalization, performance]
 image: /prezet/img/ogimages/knowledge-database-design-practice.webp

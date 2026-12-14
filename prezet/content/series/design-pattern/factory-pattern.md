@@ -1,6 +1,6 @@
 ---
-title: Simple Factory – Tập trung hóa logic khởi tạo đối tượng
-excerpt: Tìm hiểu Factory Pattern từ lý thuyết chi tiết, bản chất vấn đề, cách hoạt động và ví dụ PHP dễ hiểu, áp dụng thực tế trong Laravel
+title: "Simple Factory – Tập trung hóa logic khởi tạo đối tượng"
+excerpt: "Tìm hiểu Factory Pattern từ lý thuyết chi tiết, bản chất vấn đề, cách hoạt động và ví dụ PHP dễ hiểu, áp dụng thực tế trong Laravel"
 category: Design pattern
 date: 2026-03-10
 order: 3

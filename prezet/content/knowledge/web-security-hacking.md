@@ -1,6 +1,6 @@
 ---
 title: "Bảo mật Web & Ethical Hacking: Tư duy Phòng thủ"
-description: Đi sâu vào các lỗ hổng bảo mật web, cách hacker khai thác và các kỹ thuật bảo mật thực chiến để bảo vệ ứng dụng PHP/Laravel.
+description: "Đi sâu vào các lỗ hổng bảo mật web, cách hacker khai thác và các kỹ thuật bảo mật thực chiến để bảo vệ ứng dụng PHP/Laravel."
 date: 2026-02-18
 tags: [security, hacking, cyber-security, laravel, xss, sql-injection, owasp]
 image: /prezet/img/ogimages/knowledge-web-security-hacking.webp

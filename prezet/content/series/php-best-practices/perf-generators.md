@@ -1,6 +1,6 @@
 ---
-title: Generators – Xử lý dữ liệu lớn theo luồng trong PHP
-excerpt: Tìm hiểu Generators trong PHP (yield) để xử lý file lớn, dataset lớn với giảm bộ nhớ khi consumer xử lý tuần tự. Kèm ví dụ thực tế, best practices và interview questions.
+title: "Generators – Xử lý dữ liệu lớn theo luồng trong PHP"
+excerpt: "Tìm hiểu Generators trong PHP (yield) để xử lý file lớn, dataset lớn với giảm bộ nhớ khi consumer xử lý tuần tự. Kèm ví dụ thực tế, best practices và interview questions."
 category: PHP Best Practices
 date: 2025-09-26
 order: 8

@@ -1,5 +1,5 @@
 ---
-title: SOLID - Single Responsibility Principle - SRP Function Level Nâng Cao – Cách Viết Function Chuẩn Senior, Clean Code, Dễ Test
+title: "SOLID - Single Responsibility Principle - SRP Function Level Nâng Cao – Cách Viết Function Chuẩn Senior, Clean Code, Dễ Test"
 excerpt: "Hướng dẫn chuyên sâu SRP ở cấp độ function: cách chia nhỏ đúng cách, tránh over-engineering, orchestration pattern, error handling, performance trade-off, câu hỏi phỏng vấn."
 tags: [SOLID, SRP, function-design, clean-code]
 date: 2025-10-22

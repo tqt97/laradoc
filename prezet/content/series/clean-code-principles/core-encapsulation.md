@@ -1,6 +1,6 @@
 ---
-title: Encapsulation là gì? Áp dụng trong PHP & Laravel để bảo vệ business logic
-excerpt: Hướng dẫn chuyên sâu về Encapsulation, từ PHP thuần đến Laravel, giúp bảo vệ dữ liệu, enforce business rule và thiết kế hệ thống bền vững.
+title: "Encapsulation là gì? Áp dụng trong PHP & Laravel để bảo vệ business logic"
+excerpt: "Hướng dẫn chuyên sâu về Encapsulation, từ PHP thuần đến Laravel, giúp bảo vệ dữ liệu, enforce business rule và thiết kế hệ thống bền vững."
 tags: [encapsulation, information-hiding, data-protection]
 date: 2025-10-04
 order: 10

@@ -1,6 +1,6 @@
 ---
-title: Refactor Conditional Complexity – Làm rõ policy trước khi thêm abstraction
-excerpt: Đọc decision tree, tách predicate và nhánh có ý nghĩa, dùng Strategy khi variation thực sự ổn định; giữ precedence, default và fail-closed semantics.
+title: "Refactor Conditional Complexity – Làm rõ policy trước khi thêm abstraction"
+excerpt: "Đọc decision tree, tách predicate và nhánh có ý nghĩa, dùng Strategy khi variation thực sự ổn định; giữ precedence, default và fail-closed semantics."
 category: Refactoring
 date: 2026-12-14
 order: 10

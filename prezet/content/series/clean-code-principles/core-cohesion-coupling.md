@@ -1,6 +1,6 @@
 ---
-title: Cohesion và Coupling – Thiết kế module gắn kết, phụ thuộc có chủ đích
-excerpt: Phân tích cohesion và coupling ở cấp function, class và module; cách xác định boundary theo biến động, kiểm soát dependency direction và đo trade-off trong PHP/Laravel.
+title: "Cohesion và Coupling – Thiết kế module gắn kết, phụ thuộc có chủ đích"
+excerpt: "Phân tích cohesion và coupling ở cấp function, class và module; cách xác định boundary theo biến động, kiểm soát dependency direction và đo trade-off trong PHP/Laravel."
 category: Clean Code Principles
 date: 2026-12-14
 order: 13

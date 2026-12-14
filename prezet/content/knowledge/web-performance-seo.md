@@ -1,6 +1,6 @@
 ---
 title: "Web Performance & SEO: Tối ưu cho Người dùng và Search Engine"
-description: Bộ câu hỏi về Core Web Vitals, Page Speed Optimization, Technical SEO và chiến lược Rendering.
+description: "Bộ câu hỏi về Core Web Vitals, Page Speed Optimization, Technical SEO và chiến lược Rendering."
 date: 2026-02-02
 tags: [performance, seo, optimization, web-vitals]
 image: /prezet/img/ogimages/knowledge-web-performance-seo.webp

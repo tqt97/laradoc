@@ -1,6 +1,6 @@
 ---
-title: Password Hashing – Cách lưu mật khẩu an toàn với Argon2id
-excerpt: Hướng dẫn hash password an toàn trong PHP với password_hash, Argon2id, bcrypt, chống brute force và timing attack.
+title: "Password Hashing – Cách lưu mật khẩu an toàn với Argon2id"
+excerpt: "Hướng dẫn hash password an toàn trong PHP với password_hash, Argon2id, bcrypt, chống brute force và timing attack."
 category: PHP Best Practices
 date: 2025-09-28
 order: 14

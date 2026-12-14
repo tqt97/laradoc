@@ -1,5 +1,5 @@
 ---
-title: SOLID - Dependency Injection (DI) từ cơ bản đến Architect + áp dụng Laravel
+title: "SOLID - Dependency Injection (DI) từ cơ bản đến Architect + áp dụng Laravel"
 excerpt: "Phân tích chuyên sâu Dependency Injection (DI): bản chất, các kiểu injection, container, lifecycle, anti-pattern, áp dụng thực chiến trong PHP/Laravel và kiến trúc lớn."
 date: 2025-10-13
 order: 24

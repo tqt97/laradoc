@@ -1,6 +1,6 @@
 ---
-title: Native Array Functions – Viết code nhanh hơn, sạch hơn, chuẩn functional
-excerpt: Tìm hiểu cách sử dụng các hàm array built-in trong PHP thay cho loop thủ công. Tăng performance, readability và maintainability.
+title: "Native Array Functions – Viết code nhanh hơn, sạch hơn, chuẩn functional"
+excerpt: "Tìm hiểu cách sử dụng các hàm array built-in trong PHP thay cho loop thủ công. Tăng performance, readability và maintainability."
 category: PHP Best Practices
 date: 2025-09-25
 order: 7

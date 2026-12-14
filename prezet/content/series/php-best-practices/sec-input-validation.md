@@ -1,6 +1,6 @@
 ---
-title: Input Validation – Nền tảng bảo mật backend
-excerpt: Hướng dẫn validate và sanitize input trong PHP để tránh SQL Injection, XSS, và đảm bảo data integrity. Kèm ví dụ thực tế và interview questions.
+title: "Input Validation – Nền tảng bảo mật backend"
+excerpt: "Hướng dẫn validate và sanitize input trong PHP để tránh SQL Injection, XSS, và đảm bảo data integrity. Kèm ví dụ thực tế và interview questions."
 category: PHP Best Practices
 date: 2025-09-28
 order: 12

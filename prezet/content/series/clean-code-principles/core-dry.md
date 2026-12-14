@@ -1,6 +1,6 @@
 ---
-title: DRY là gì? Áp dụng Don't Repeat Yourself trong PHP & Laravel từ code đến kiến trúc
-excerpt: Phân tích chuyên sâu nguyên lý DRY, cách refactor duplication trong PHP thuần và Laravel, liên hệ SOLID, design pattern và system design
+title: "DRY là gì? Áp dụng Don't Repeat Yourself trong PHP & Laravel từ code đến kiến trúc"
+excerpt: "Phân tích chuyên sâu nguyên lý DRY, cách refactor duplication trong PHP thuần và Laravel, liên hệ SOLID, design pattern và system design"
 tags: [DRY, duplication, single-source-of-truth, maintainability]
 date: 2025-10-02
 order: 4

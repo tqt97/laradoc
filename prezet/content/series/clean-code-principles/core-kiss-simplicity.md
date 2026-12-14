@@ -1,5 +1,5 @@
 ---
-title: KISS Principle - Đơn giản hóa thiết kế và code (Tránh over-engineering)
+title: "KISS Principle - Đơn giản hóa thiết kế và code (Tránh over-engineering)"
 excerpt: "Hiểu sâu KISS (Simplicity): cách chọn giải pháp đơn giản nhất, tránh over-engineering, áp dụng thực tế với PHP thuần và Laravel."
 tags: [KISS, simplicity, over-engineering, maintainability]
 date: 2025-10-07

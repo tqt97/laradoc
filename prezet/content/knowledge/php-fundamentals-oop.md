@@ -1,6 +1,6 @@
 ---
 title: "Lập trình Core & Nền tảng PHP: Từ Cơ bản đến Chuyên gia"
-description: Bộ câu hỏi chuyên sâu về PHP Internals, OOP, SOLID và Tư duy lập trình Backend.
+description: "Bộ câu hỏi chuyên sâu về PHP Internals, OOP, SOLID và Tư duy lập trình Backend."
 date: 2026-01-25
 tags: [php, core, oop, solid, internals]
 image: /prezet/img/ogimages/knowledge-php-fundamentals-oop.webp

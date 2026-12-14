@@ -1,6 +1,6 @@
 ---
-title: Facade Pattern - Giao diện đơn giản cho hệ thống phức tạp
-excerpt: Tìm hiểu Facade Pattern - cách cung cấp một cổng vào đơn giản cho một thư viện đồ sộ, giải mã cơ chế hoạt động của Laravel Facades thần thánh.
+title: "Facade Pattern - Giao diện đơn giản cho hệ thống phức tạp"
+excerpt: "Tìm hiểu Facade Pattern - cách cung cấp một cổng vào đơn giản cho một thư viện đồ sộ, giải mã cơ chế hoạt động của Laravel Facades thần thánh."
 category: Design pattern
 date: 2026-03-14
 order: 7

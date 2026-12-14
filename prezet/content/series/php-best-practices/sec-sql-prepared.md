@@ -1,6 +1,6 @@
 ---
-title: Prepared Statements – Cách chống SQL Injection trong PHP
-excerpt: Hướng dẫn sử dụng prepared statements với PDO để chống SQL Injection, đảm bảo an toàn dữ liệu và tối ưu hiệu năng.
+title: "Prepared Statements – Cách chống SQL Injection trong PHP"
+excerpt: "Hướng dẫn sử dụng prepared statements với PDO để chống SQL Injection, đảm bảo an toàn dữ liệu và tối ưu hiệu năng."
 category: PHP Best Practices
 date: 2025-09-28
 order: 15

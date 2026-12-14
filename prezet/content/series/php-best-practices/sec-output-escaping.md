@@ -1,6 +1,6 @@
 ---
-title: Output Escaping – Chống XSS trong PHP đúng cách
-excerpt: Hướng dẫn escape output theo từng context trong PHP để tránh XSS. Bao gồm HTML, attribute, JavaScript và URL với best practices và ví dụ thực tế.
+title: "Output Escaping – Chống XSS trong PHP đúng cách"
+excerpt: "Hướng dẫn escape output theo từng context trong PHP để tránh XSS. Bao gồm HTML, attribute, JavaScript và URL với best practices và ví dụ thực tế."
 category: PHP Best Practices
 date: 2025-09-28
 order: 13

@@ -1,6 +1,6 @@
 ---
-title: Bridge Pattern - Cây cầu kết nối
-excerpt: Tìm hiểu Bridge Pattern - cách tách biệt cấu trúc trừu tượng và triển khai, giải quyết bài toán "bùng nổ class".
+title: "Bridge Pattern - Cây cầu kết nối"
+excerpt: "Tìm hiểu Bridge Pattern - cách tách biệt cấu trúc trừu tượng và triển khai, giải quyết bài toán \"bùng nổ class\"."
 category: Design pattern
 date: 2026-04-12
 order: 36

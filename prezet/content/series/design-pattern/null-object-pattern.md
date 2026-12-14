@@ -1,6 +1,6 @@
 ---
-title: Null Object Pattern - Nghệ thuật loại bỏ If-Null
-excerpt: Tìm hiểu Null Object Pattern - cách sử dụng đối tượng "rỗng" thay vì giá trị null, giải pháp giúp code mượt mà và tránh lỗi Fatal Error trong PHP.
+title: "Null Object Pattern - Nghệ thuật loại bỏ If-Null"
+excerpt: "Tìm hiểu Null Object Pattern - cách sử dụng đối tượng \"rỗng\" thay vì giá trị null, giải pháp giúp code mượt mà và tránh lỗi Fatal Error trong PHP."
 category: Design pattern
 date: 2026-04-09
 order: 33

@@ -1,6 +1,6 @@
 ---
 title: "Kiến trúc Laravel (Deep Dive): Hiểu để Làm chủ"
-description: Bộ câu hỏi chuyên sâu về Container internals, Pipeline pattern, Facade mechanics và kiến trúc Core.
+description: "Bộ câu hỏi chuyên sâu về Container internals, Pipeline pattern, Facade mechanics và kiến trúc Core."
 date: 2025-01-22
 tags: [laravel, architecture, internals, container, facades]
 image: /prezet/img/ogimages/knowledge-laravel-architecture-deep-dive.webp

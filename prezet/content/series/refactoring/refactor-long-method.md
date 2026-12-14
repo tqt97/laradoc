@@ -1,6 +1,6 @@
 ---
-title: Refactor Long Method và Cách Xử Lý Hiệu Quả
-excerpt: Trong quá trình phát triển phần mềm, Long Method (hàm quá dài) là một trong những “code smell” phổ biến nhất. Khi một method trở nên quá dài, nó không chỉ khó đọc mà còn rất khó bảo trì, test và mở rộng.
+title: "Refactor Long Method và Cách Xử Lý Hiệu Quả"
+excerpt: "Trong quá trình phát triển phần mềm, Long Method (hàm quá dài) là một trong những “code smell” phổ biến nhất. Khi một method trở nên quá dài, nó không chỉ khó đọc mà còn rất khó bảo trì, test và mở rộng."
 category: Refactoring
 date: 2026-03-08
 order: 5

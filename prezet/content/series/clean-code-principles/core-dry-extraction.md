@@ -1,6 +1,6 @@
 ---
-title: DRY là gì? Code Extraction trong PHP & Laravel từ cơ bản đến nâng cao
-excerpt: Hiểu sâu nguyên lý DRY và kỹ thuật code extraction trong PHP và Laravel, từ ví dụ cơ bản đến kiến trúc hệ thống, best practices và pitfalls.
+title: "DRY là gì? Code Extraction trong PHP & Laravel từ cơ bản đến nâng cao"
+excerpt: "Hiểu sâu nguyên lý DRY và kỹ thuật code extraction trong PHP và Laravel, từ ví dụ cơ bản đến kiến trúc hệ thống, best practices và pitfalls."
 category: Clean Code Principles
 date: 2025-10-02
 order: 5

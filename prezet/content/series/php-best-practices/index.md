@@ -1,6 +1,6 @@
 ---
-title: PHP Best Practices – Từ Cơ Bản Đến Chuyên Sâu
-excerpt: Tổng hợp các kỹ thuật, tư duy và tiêu chuẩn lập trình PHP hiện đại giúp bạn viết code sạch, bảo mật và tối ưu hiệu năng theo chuẩn Senior.
+title: "PHP Best Practices – Từ Cơ Bản Đến Chuyên Sâu"
+excerpt: "Tổng hợp các kỹ thuật, tư duy và tiêu chuẩn lập trình PHP hiện đại giúp bạn viết code sạch, bảo mật và tối ưu hiệu năng theo chuẩn Senior."
 category: PHP Best Practices
 date: 2025-09-18
 order: 1

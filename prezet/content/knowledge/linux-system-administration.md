@@ -1,6 +1,6 @@
 ---
 title: "Linux & System Administration: Quản trị Máy chủ chuyên nghiệp"
-description: Hệ thống câu hỏi về quản lý tiến trình, file system, permissions, shell scripting và tối ưu hóa hiệu năng server Linux.
+description: "Hệ thống câu hỏi về quản lý tiến trình, file system, permissions, shell scripting và tối ưu hóa hiệu năng server Linux."
 date: 2026-03-22
 tags: [linux, server, sysadmin, bash, devops]
 image: /prezet/img/ogimages/knowledge-linux-system-administration.webp

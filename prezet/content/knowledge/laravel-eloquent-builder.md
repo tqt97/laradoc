@@ -1,6 +1,6 @@
 ---
 title: "Laravel Eloquent & Builder: Chinh phục ORM"
-description: Đi sâu vào mã nguồn của Eloquent, cơ chế hoạt động của Query Builder, các kỹ thuật quan hệ phức tạp và tối ưu hóa truy vấn trong Laravel
+description: "Đi sâu vào mã nguồn của Eloquent, cơ chế hoạt động của Query Builder, các kỹ thuật quan hệ phức tạp và tối ưu hóa truy vấn trong Laravel"
 date: 2026-02-17
 tags: [laravel, eloquent, orm, database, sql, architecture]
 image: /prezet/img/ogimages/knowledge-laravel-eloquent-builder.webp

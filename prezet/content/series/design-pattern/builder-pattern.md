@@ -1,6 +1,6 @@
 ---
-title: Builder Pattern - Nghệ thuật lắp ráp đối tượng phức tạp
-excerpt: Tìm hiểu Builder Pattern - cách khởi tạo đối tượng qua từng bước linh hoạt, giải mã cơ chế Method Chaining trong Laravel Query Builder và Eloquent.
+title: "Builder Pattern - Nghệ thuật lắp ráp đối tượng phức tạp"
+excerpt: "Tìm hiểu Builder Pattern - cách khởi tạo đối tượng qua từng bước linh hoạt, giải mã cơ chế Method Chaining trong Laravel Query Builder và Eloquent."
 category: Design pattern
 date: 2026-03-15
 order: 8

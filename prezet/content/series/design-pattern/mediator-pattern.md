@@ -1,6 +1,6 @@
 ---
-title: Mediator Pattern - Nhạc trưởng của hệ thống
-excerpt: Tìm hiểu Mediator Pattern - cách giảm sự phụ thuộc giữa các đối tượng bằng một trung gian điều phối.
+title: "Mediator Pattern - Nhạc trưởng của hệ thống"
+excerpt: "Tìm hiểu Mediator Pattern - cách giảm sự phụ thuộc giữa các đối tượng bằng một trung gian điều phối."
 category: Design pattern
 date: 2026-04-13
 order: 37

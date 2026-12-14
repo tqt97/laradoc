@@ -1,6 +1,6 @@
 ---
 title: "Software Testing: Đảm bảo Chất lượng Phần mềm"
-description: Bộ câu hỏi về Unit Test, Integration Test, Mocking, TDD và chiến lược kiểm thử trong Laravel.
+description: "Bộ câu hỏi về Unit Test, Integration Test, Mocking, TDD và chiến lược kiểm thử trong Laravel."
 date: 2026-04-19
 tags: [testing, phpunit, tdd, laravel, quality]
 image: /prezet/img/ogimages/knowledge-software-testing.webp

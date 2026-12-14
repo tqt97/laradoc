@@ -1,6 +1,6 @@
 ---
-title: Single Source of Truth là gì? Áp dụng DRY trong PHP & Laravel từ core đến system design
-excerpt: Phân tích chuyên sâu nguyên tắc Single Source of Truth (SSOT) trong PHP và Laravel, từ code cơ bản đến kiến trúc hệ thống, tránh magic value, config drift.
+title: "Single Source of Truth là gì? Áp dụng DRY trong PHP & Laravel từ core đến system design"
+excerpt: "Phân tích chuyên sâu nguyên tắc Single Source of Truth (SSOT) trong PHP và Laravel, từ code cơ bản đến kiến trúc hệ thống, tránh magic value, config drift."
 tags: [DRY, single-source-of-truth, constants, configuration]
 date: 2025-10-02
 order: 6

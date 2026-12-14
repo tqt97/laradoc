@@ -1,5 +1,5 @@
 ---
-title: SOLID - Dependency Inversion Principle (DIP) từ cơ bản đến Architect + áp dụng Laravel
+title: "SOLID - Dependency Inversion Principle (DIP) từ cơ bản đến Architect + áp dụng Laravel"
 excerpt: "Phân tích chuyên sâu Dependency Inversion Principle (DIP): bản chất, kiến trúc, cách áp dụng đúng trong PHP/Laravel, anti-pattern, trade-off và case study production."
 tags: [solid-dip-abstractions]
 date: 2025-10-13

@@ -1,5 +1,5 @@
 ---
-title: Separation of Concerns là gì? Giải thích từ cơ bản đến Architect + áp dụng Laravel
+title: "Separation of Concerns là gì? Giải thích từ cơ bản đến Architect + áp dụng Laravel"
 excerpt: "Hiểu sâu Separation of Concerns (SoC): cách tách lớp, giảm coupling, tăng testability, áp dụng chuẩn trong PHP và Laravel theo tư duy Senior/Architect, kèm ví dụ thực tế và anti-pattern phổ biến."
 tags: [law-of-demeter, coupling, encapsulation, laravel]
 date: 2025-10-10

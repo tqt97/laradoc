@@ -1,5 +1,5 @@
 ---
-title: SOLID - Interface Segregation Principle (ISP) từ góc nhìn Client + áp dụng PHP/Laravel chuyên sâu
+title: "SOLID - Interface Segregation Principle (ISP) từ góc nhìn Client + áp dụng PHP/Laravel chuyên sâu"
 excerpt: "Phân tích chuyên sâu Interface Segregation Principle (ISP): thiết kế interface theo client, tránh fat interface, áp dụng thực chiến trong PHP/Laravel, kiến trúc hệ thống và anti-pattern."
 date: 2025-10-13
 order: 21

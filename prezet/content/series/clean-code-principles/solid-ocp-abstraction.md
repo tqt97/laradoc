@@ -1,6 +1,6 @@
 ---
 title: "SOLID - Open Closed Principle (OCP) trong thực tế: Abstraction, Plugin Architecture & Design Pattern cho Senior Developer"
-excerpt: Hướng dẫn chuyên sâu về Open Closed Principle (OCP), cách dùng abstraction để mở rộng hệ thống không sửa code cũ, kèm kiến trúc plugin, ví dụ thực tế, interview questions và best practices.
+excerpt: "Hướng dẫn chuyên sâu về Open Closed Principle (OCP), cách dùng abstraction để mở rộng hệ thống không sửa code cũ, kèm kiến trúc plugin, ví dụ thực tế, interview questions và best practices."
 tags: [SOLID, LSP, liskov-substitution, contracts, invariants, design-by-contract]
 date: 2025-10-20
 order: 17

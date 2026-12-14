@@ -1,6 +1,6 @@
 ---
-title: Data Mapper - Tách biệt hoàn toàn dữ liệu và nghiệp vụ
-excerpt: Tìm hiểu Data Mapper Pattern - cách giữ cho Model thuần khiết không phụ thuộc vào Database, so sánh sự khác biệt cốt lõi với Active Record (Eloquent).
+title: "Data Mapper - Tách biệt hoàn toàn dữ liệu và nghiệp vụ"
+excerpt: "Tìm hiểu Data Mapper Pattern - cách giữ cho Model thuần khiết không phụ thuộc vào Database, so sánh sự khác biệt cốt lõi với Active Record (Eloquent)."
 category: Design pattern
 date: 2026-04-06
 order: 30

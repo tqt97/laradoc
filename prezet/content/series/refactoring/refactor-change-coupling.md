@@ -1,6 +1,6 @@
 ---
-title: Refactor Divergent Change và Shotgun Surgery – Giảm coupling theo trục thay đổi
-excerpt: Dùng change history để phân biệt một module có nhiều lý do đổi với một thay đổi phải chạm nhiều module; chọn boundary theo cohesion, ownership và compatibility.
+title: "Refactor Divergent Change và Shotgun Surgery – Giảm coupling theo trục thay đổi"
+excerpt: "Dùng change history để phân biệt một module có nhiều lý do đổi với một thay đổi phải chạm nhiều module; chọn boundary theo cohesion, ownership và compatibility."
 category: Refactoring
 date: 2026-12-14
 order: 14

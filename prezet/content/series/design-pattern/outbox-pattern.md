@@ -1,6 +1,6 @@
 ---
-title: Transactional Outbox – Publish event nhất quán với database
-excerpt: Giải quyết dual-write giữa database và message broker bằng transactional outbox; thiết kế relay, retry, idempotent consumer, ordering và vận hành trên PHP/Laravel.
+title: "Transactional Outbox – Publish event nhất quán với database"
+excerpt: "Giải quyết dual-write giữa database và message broker bằng transactional outbox; thiết kế relay, retry, idempotent consumer, ordering và vận hành trên PHP/Laravel."
 category: Design pattern
 date: 2026-12-14
 order: 39
