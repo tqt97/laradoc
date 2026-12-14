@@ -22,7 +22,7 @@ Khi xử lý sớm các code smells, bạn sẽ giữ được codebase gọn g�
 * Dễ phát sinh bug khi chỉnh sửa
 * Tệ nhất: phải viết lại toàn bộ hệ thống
 
-👉 **Kết luận:** Hãy xử lý code smells khi chúng còn nhỏ — đừng để chúng trở thành "technical debt" khổng lồ.
+👉 Code smell là heuristic để đặt câu hỏi, không phải bằng chứng bug hay yêu cầu phải refactor ngay. Ưu tiên smell xuất hiện ở vùng thay đổi thường xuyên, gây lỗi lặp lại, cản trở test hoặc làm tăng blast radius. Code ít thay đổi và rủi ro thấp có thể chưa đáng để chỉnh.
 
 ## Bloaters
 
@@ -49,9 +49,10 @@ Ban đầu code rất gọn, nhưng qua thời gian bị thêm thắt liên tụ
 
 📌 **Dấu hiệu nhận biết:**
 
-* Method dài hơn ~10 dòng
-* Có nhiều `if/else`, loop lồng nhau
-* Làm nhiều hơn một nhiệm vụ
+* Nhiều nhánh/trạng thái khiến khó nêu contract của method
+* Thay đổi không liên quan thường xuyên chạm cùng một class
+* Có đoạn lặp knowledge hoặc dữ liệu primitive che mất khái niệm domain
+* Test setup phải dựng nhiều dependency không liên quan tới behavior đang kiểm tra
 
 📉 **Vấn đề gây ra:**
 
@@ -59,10 +60,10 @@ Ban đầu code rất gọn, nhưng qua thời gian bị thêm thắt liên tụ
 * Khó test
 * Dễ gây bug khi sửa
 
-💡 **Best practice:**
-Một method nên chỉ làm **một việc duy nhất** và làm tốt việc đó.
+💡 **Cách đánh giá:**
+Độ dài là tín hiệu để xem xét, không phải ngưỡng lỗi. Một method dài có thể vẫn là một workflow cohesive; một method ngắn có thể vẫn ẩn nhiều policy. Hỏi người đọc có thể xác định input/output, invariant, side effect và failure path không; lịch sử thay đổi có cho thấy nhiều actor đang sửa cùng một unit không?
 
-👉 Nếu thấy method quá dài → hãy tách nhỏ thành các function rõ ràng hơn.
+👉 Chỉ refactor khi smell gây friction cụ thể hoặc tạo rủi ro có thể mô tả; không tách method chỉ để đạt một số dòng cố định.
 
 ## God Object
 
@@ -140,9 +141,17 @@ Tạo các **Value Object** hoặc class riêng:
 | Duplicate Code      | Logic bị lặp lại             |
 | Primitive Obsession | Thiếu abstraction            |
 
-👉 **Chìa khóa:** Refactor sớm – refactor thường xuyên – refactor có chiến lược.
+👉 **Chìa khóa:** refactor theo behavior đã quan sát, ưu tiên vùng có chi phí thay đổi cao và đi từng bước có thể kiểm chứng.
 
 > ✨ *Clean code không phải là viết lại từ đầu — mà là cải thiện liên tục từng chút một.*
 
 👉 Ở bài tiếp theo, chúng ta sẽ bắt đầu với:
-**[Long Method](/series/refactoring/long-method)**
+**[Quy trình Refactoring an toàn](/series/refactoring/safe-refactoring-workflow)**
+
+## Đánh giá smell bằng lịch sử thay đổi và chi phí
+
+Một smell hữu ích giải thích được friction lặp lại: PR thường phải sửa cùng một rule ở nhiều nơi, defect do logic drift, test cần dựng nửa ứng dụng, hoặc thay đổi nhỏ tác động quá nhiều consumer. Dùng change history, defect/review data và dependency graph như evidence; số dòng/field/method chỉ là proxy yếu. Code smell không chứng minh kiến trúc sai và không tự tạo business value nếu xử lý ngay.
+
+Tránh gộp mọi vấn đề vào nhãn SRP/DRY. Hỏi loại rủi ro cụ thể: knowledge duplicate, state coupling, query boundary, invalid type, branching complexity, temporal ordering hay owner khác nhau. Sau đó chọn một transformation nhỏ từ catalog Refactoring và xác định observable behavior cần giữ.
+
+Trong legacy thiếu test, refactor vùng ít rủi ro trước để luyện quy trình; với auth, tiền, inventory hoặc migration, tạo baseline/contract và kiểm tra persistence/concurrency trước khi tách class. Không dùng code smell checklist để làm cleanup hàng loạt không gắn với change scenario.

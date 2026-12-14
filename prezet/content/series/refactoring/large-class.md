@@ -1,9 +1,9 @@
 ---
 title: Large Class – Khi một class “ôm” quá nhiều trách nhiệm
-excerpt: Large Class là một code smell xảy ra khi một class chứa quá nhiều thuộc tính (fields), phương thức (methods) hoặc dòng code.
+excerpt: Nhận diện Large Class qua cohesion, nhóm state và change history; phân biệt class thực sự ôm nhiều policy với file dài nhưng vẫn cohesive.
 category: Refactoring
 date: 2026-03-08
-order: 5
+order: 6
 image: /prezet/img/ogimages/series-refactoring-large-class.webp
 ---
 
@@ -18,9 +18,7 @@ Một class trở nên quá lớn khi nó:
 * Xử lý nhiều trách nhiệm khác nhau (vi phạm Single Responsibility Principle)
 * Khó đọc, khó test và khó reuse
 
-👉 Rule đơn giản:
-
-> Nếu bạn cần scroll nhiều lần để đọc hết một class → có vấn đề.
+Độ dài, số property và số method chỉ là tín hiệu để xem xét. Bằng chứng mạnh hơn là nhiều nhóm method dùng những state khác nhau, class thay đổi vì actor/policy không liên quan, hoặc test một behavior phải dựng nhiều collaborator ngoài phạm vi đó.
 
 ## Nguyên nhân (Root Causes)
 
@@ -67,21 +65,13 @@ class UserReport {
 }
 ```
 
-### 2. Áp dụng SRP (Single Responsibility Principle)
+### 2. Tách theo ownership và invariant
 
-👉 Mỗi class chỉ nên có **1 lý do để thay đổi**
-
-* User → chỉ giữ data user
-* Service → xử lý business logic
-* Repository → xử lý database
+SRP không đòi hỏi Entity chỉ giữ data hoặc mọi business logic chuyển sang Service. Giữ behavior tại object sở hữu invariant; tách persistence, formatting hoặc integration khi chúng có contract/lifecycle/owner riêng. Tránh thay một God Class bằng chuỗi `Manager/Handler/Processor` không có boundary thực.
 
 ### 3. Tách theo Domain (Domain-driven thinking)
 
-Nếu class đang làm nhiều việc:
-
-* Auth logic → AuthService
-* Payment logic → PaymentService
-* Notification → NotificationService
+Tách theo policy và owner thực, không theo danh từ nghe có vẻ kiến trúc. Authentication có thể là use case phối hợp identity provider và session; authorization có thể là policy của resource; payment có thể sở hữu state machine/transaction; notification thường là side effect có retry. Không chuyển tất cả sang `*Service` mặc định: mỗi boundary mới cần contract, lifecycle hoặc lý do thay đổi riêng.
 
 ### 4. Reduce Field Scope
 
@@ -110,5 +100,12 @@ Nếu class đang làm nhiều việc:
 
 **Large Class** là một trong những code smell phổ biến nhất khi hệ thống phát triển lâu dài.
 
-👉 Đừng đợi đến khi class “khổng lồ” mới refactor.
-Hãy tách nhỏ ngay khi bạn cảm thấy class bắt đầu mất kiểm soát.
+👉 Đừng refactor chỉ vì file dài. Tách khi có change scenario cụ thể: nhóm state/hành vi có cohesion riêng, client cần capability khác nhau, hoặc rủi ro thay đổi hiện tại vượt chi phí migration. Bảo toàn contract trước khi phân chia ownership.
+
+## Tìm nhóm responsibility bằng field-method affinity
+
+Lập bảng method → field/dependency sử dụng. Những method thường dùng cùng một nhóm state là ứng viên cho component, nhưng cần xác nhận chúng cùng policy/owner; hai feature có thể dùng chung field `id` mà vẫn không thuộc cùng abstraction. Lịch sử PR cho thấy các nhóm thay đổi cùng hay độc lập là tín hiệu bổ sung.
+
+Trước khi Extract Class, xác định ai sở hữu dữ liệu và invariant sau khi tách. Nếu class mới chỉ forwarding mọi method về class cũ, chưa giảm coupling. Nếu dữ liệu cần đồng bộ hai chiều, xác định source of truth và transaction/update order; tránh duplicate mutable state.
+
+Với Eloquent model, relation, casts, observers, factories, serialization, mass assignment và query scopes là public behavior thực tế. Di chuyển method có thể thay event timing hoặc query count; kiểm tra integration tests và API/resource output. Không tách persistent entity chỉ để class count đẹp hơn.

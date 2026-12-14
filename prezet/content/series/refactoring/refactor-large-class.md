@@ -3,11 +3,11 @@ title: Refactor Large Class - Extract Class, Subclass, Interface và Tách GUI -
 excerpt: Cách refactor Large Class hiệu quả với Extract Class, Extract Subclass, Extract Interface và tách GUI - Domain, bám sát chuẩn refactoring, có ví dụ before/after dễ hiểu.
 category: Refactoring
 date: 2026-03-08
-order: 6
+order: 7
 image: /prezet/img/ogimages/series-refactoring-refactor-large-class.webp
 ---
 
-> Khi một **Large Class (class quá lớn, ôm nhiều trách nhiệm)** xuất hiện, đó là dấu hiệu bạn cần refactor ngay.
+> Large Class là tín hiệu để xem xét cohesion, change history và state ownership; không phải yêu cầu refactor tức thì chỉ vì số dòng.
 
 Bài này tập trung vào các kỹ thuật chuẩn:
 
@@ -68,14 +68,11 @@ class UserMailer {
 
 ✔️ Tách rõ responsibility, dễ mở rộng hơn
 
-## 2. Extract Subclass
+## 2. Extract Subclass hay Strategy?
 
 **Khi nào dùng**
 
-Extract Subclass phù hợp khi một phần behavior:
-
-* Có nhiều cách implement khác nhau
-* Hoặc chỉ dùng trong một số trường hợp hiếm
+Extract Subclass phù hợp khi một subtype có contract “is-a” ổn định, được dùng bởi caller polymorphic và một nhóm behavior/state chỉ thuộc subtype. Nếu các cách xử lý là thuật toán hoán đổi được, thường dùng composition/Strategy thay vì kế thừa.
 
 **Vấn đề (Problem)**
 
@@ -95,31 +92,28 @@ class Payment {
 }
 ```
 
-👉 Vấn đề: logic rẽ nhánh nhiều, khó scale
+👉 Hai phương thức thanh toán không mặc nhiên là subtype của nhau. Tạo subclass chỉ để xóa `if` có thể làm yếu LSP và giữ một base class không có contract chung.
 
-**Giải pháp (Solution)**
-
-Tạo subclass và chỉ dùng khi cần
+**Giải pháp phù hợp hơn ở ví dụ này: Strategy/composition**
 
 ```php
-class Payment {
-    public function pay() {}
+interface PaymentMethod
+{
+    public function authorize(Money $amount, OrderId $orderId): AuthorizationResult;
 }
 
-class CreditPayment extends Payment {
-    public function pay() {
-        // xử lý credit
-    }
-}
+final class Checkout
+{
+    public function __construct(private PaymentMethod $paymentMethod) {}
 
-class PaypalPayment extends Payment {
-    public function pay() {
-        // xử lý paypal
+    public function pay(Money $amount, OrderId $orderId): AuthorizationResult
+    {
+        return $this->paymentMethod->authorize($amount, $orderId);
     }
 }
 ```
 
-✔️ Dùng polymorphism, clean hơn, mở rộng dễ hơn
+✔️ Chọn implementation ở composition root; contract phải giữ semantics về decline, timeout, retry và idempotency.
 
 ## 3. Extract Interface
 
@@ -129,8 +123,7 @@ Extract Interface giúp định nghĩa danh sách các operation mà client có 
 
 **Vấn đề (Problem)**
 
-* Nhiều client dùng chung 1 phần interface
-* Hoặc nhiều class có cùng 1 phần interface giống nhau
+Client cần một capability ổn định và nhiều implementation phải đáp ứng cùng semantics. Trùng tên method/shape không đủ chứng minh hai class chia sẻ contract; interface không phải công cụ DRY đơn thuần.
 
 ```php
 class FileLogger {
@@ -151,23 +144,29 @@ class DbLogger {
 Tách phần chung đó thành interface riêng
 
 ```php
-interface LoggerInterface {
-    public function logInfo();
-    public function logError();
+interface LoggerInterface
+{
+    public function log(string $level, string $message): void;
 }
 
-class FileLogger implements LoggerInterface {
-    public function logInfo() {}
-    public function logError() {}
+final class FileLogger implements LoggerInterface
+{
+    public function log(string $level, string $message): void
+    {
+        // Ghi theo format file; cả implementation phải tuân cùng semantics.
+    }
 }
 
-class DbLogger implements LoggerInterface {
-    public function logInfo() {}
-    public function logError() {}
+final class DbLogger implements LoggerInterface
+{
+    public function log(string $level, string $message): void
+    {
+        // Ghi theo format DB; xử lý lỗi/độ bền phải được định nghĩa trong contract.
+    }
 }
 ```
 
-✔️ Chuẩn hóa contract, dễ swap implementation
+✔️ Làm dependency rõ nếu caller thực sự cần abstraction và implementation thay thế được; test contract, không chỉ signature.
 
 ## 4. Separate GUI và Domain Data
 
@@ -177,18 +176,16 @@ Khi một class chịu trách nhiệm cả GUI và domain logic
 
 **Vấn đề (Problem)**
 
-Domain data bị lưu trong class GUI → khó maintain
+Page tự truy vấn và quyết định discount sẽ trộn presentation, persistence và policy:
 
 ```php
-class UserProfilePage {
-    public $name;
-
-    public function render() {
-        echo "Name: " . $this->name;
-    }
-
-    public function calculateDiscount() {
-        return 10;
+final class UserProfilePage
+{
+    public function render(int $userId): string
+    {
+        $user = User::query()->findOrFail($userId);
+        $discount = $user->calculateDiscount();
+        return '<h1>' . $user->name . '</h1><p>' . $discount . '</p>';
     }
 }
 ```
@@ -200,29 +197,32 @@ class UserProfilePage {
 Tách domain ra class riêng và đồng bộ dữ liệu nếu cần
 
 ```php
-class User {
-    public $name;
-
-    public function calculateDiscount() {
-        return 10;
-    }
+final readonly class UserProfileViewData
+{
+    public function __construct(
+        public string $name,
+        public int $discountPercent,
+    ) {}
 }
 
-class UserProfilePage {
-    public function render(User $user) {
-        echo "Name: " . $user->name;
+final class UserProfilePage
+{
+    public function render(UserProfileViewData $viewData): string
+    {
+        $name = htmlspecialchars($viewData->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return sprintf('<h1>%s</h1><p>%d%%</p>', $name, $viewData->discountPercent);
     }
 }
 ```
 
-✔️ Tách biệt rõ GUI và domain
+Application layer tải user, áp dụng policy ở domain owner và tạo view data; page chỉ render. HTML escaping vẫn thuộc output boundary. Ví dụ lược bỏ controller/authorization để tập trung vào trách nhiệm.
 
 ## Tổng kết nhanh
 
 | Technique             | Ý nghĩa                               |
 | --------------------- | ------------------------------------- |
 | Extract Class         | Tách một phần behavior sang class mới |
-| Extract Subclass      | Tách behavior đặc biệt hoặc hiếm      |
+| Extract Subclass      | Tạo subtype khi contract thay thế được; không chỉ để bỏ nhánh |
 | Extract Interface     | Định nghĩa contract dùng chung        |
 | Separate GUI & Domain | Tách UI và business logic             |
 
@@ -237,8 +237,8 @@ class UserProfilePage {
 ## Mẹo thực tế
 
 * Class có nhiều nhóm method khác nhau → nghĩ tới Extract Class
-* Có logic chỉ chạy 1 số case → Extract Subclass
-* Nhiều class giống nhau → Extract Interface
+* Có logic chỉ chạy ở subtype với contract thay thế hợp lệ → cân nhắc Extract Subclass; các thuật toán thay thế thường dùng composition
+* Nhiều client cần một contract semantics chung → cân nhắc Extract Interface
 * UI dính business → tách ngay
 
 ## Đánh giá
@@ -262,3 +262,17 @@ Giải pháp không phải viết lại toàn bộ, mà là:
 * Refactor từng bước
 
 Clean code là quá trình liên tục, không phải một lần duy nhất 🚀
+
+## Tách class mà không tạo thêm một God Service
+
+Extract Class bắt đầu từ một cụm field/method có cohesion, rồi định nghĩa API hẹp cho caller. Chuyển state ownership và các mutation liên quan cùng nhau; nếu caller vẫn đọc/ghi field cũ trực tiếp thì encapsulation chưa được cải thiện. Thay từng caller, dùng adapter tạm khi cần compatibility và xóa đường cũ sau khi migration xong.
+
+Extract Subclass không phải kỹ thuật mặc định để xóa `if`. Dùng khi subtype thỏa base contract theo LSP và caller cần polymorphism trên cùng abstraction. Với payment methods, output/error/retry semantics khác provider nên thường định nghĩa port `PaymentMethod`/`Authorizer` và compose implementation, không tạo `CreditPayment extends Payment` chỉ để biến `if` thành class.
+
+Extract Interface khi consumer cần contract thay thế được; cùng method names chưa chứng minh semantics tương thích. Ghi rõ timeout, idempotency, null/error outcomes và test implementations bằng contract suite.
+
+Tách UI khỏi domain không có nghĩa mọi field phải public hoặc mọi business behavior dồn vào “Domain Service”. UI/HTTP adapter chuyển input thành command/view data; domain owner giữ invariant; output encoding/authorization/query loading vẫn cần boundary riêng.
+
+## Rollout tách class trong Laravel
+
+Nếu model/table/API contract không đổi, thường có thể migrate call site theo từng PR. Nếu đổi serialization, queue payload, event schema, database column hoặc public method được package khác gọi, thêm compatibility layer/version trước và gỡ sau. Worker cũ có thể chạy song song với code mới; không đổi class name/serialized object payload mà không xét queued jobs đang tồn tại.

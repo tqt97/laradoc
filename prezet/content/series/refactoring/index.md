@@ -1,124 +1,41 @@
 ---
-title: Refactoring (tái cấu trúc code)
-excerpt: Refactoring (tái cấu trúc code) là quá trình cải thiện cấu trúc bên trong của code mà không làm thay đổi hành vi bên ngoài
+title: Refactoring – Cải thiện cấu trúc mà giữ contract có chủ đích
+excerpt: Lộ trình thực hành refactoring PHP/Laravel: nhận diện smell, giữ contract, thay đổi an toàn và xử lý ownership, conditionals, coupling, data types cùng API lifecycle.
 category: Refactoring
 date: 2026-03-08
 order: 1
 image: /prezet/img/ogimages/series-refactoring-index.webp
 ---
 
-> 🚀 Mở đầu Series: Refactoring Code – Từ Code “Chạy Được” Đến Code “Đáng Tự Hào
+# Refactoring: giảm chi phí thay đổi, không chạy theo “code đẹp”
 
-Trong hành trình làm lập trình, có một sự thật mà hầu như ai cũng từng trải qua: **code chạy được chưa chắc là code tốt**.
+Refactoring thay đổi cấu trúc nội bộ để code dễ hiểu/test/điều chỉnh hơn, đồng thời giữ behavior quan sát được mà sản phẩm đang cam kết. Trong hệ thống legacy, behavior có thể chưa được tài liệu hóa và đôi khi bao gồm cả chi tiết vô tình phụ thuộc: thứ tự, rounding, exception, query, event, retry và dữ liệu đã lưu.
 
-Bạn có thể hoàn thành một tính năng, deploy lên production, mọi thứ hoạt động ổn… nhưng vài tuần sau quay lại, chính bạn cũng không muốn đọc lại đoạn code đó. Đó là lúc bạn bắt đầu nhận ra một khái niệm cực kỳ quan trọng trong phát triển phần mềm: **Refactoring**.
+Vì vậy, câu hỏi đầu tiên không phải “class này có bao nhiêu dòng?”, mà là: **thay đổi cụ thể nào đang khó hoặc nguy hiểm, contract nào cần giữ, và bằng chứng nào sẽ phát hiện regression?** Refactor không đồng nghĩa viết lại, cũng không làm an toàn tuyệt đối chỉ vì test đang pass.
 
-## Refactoring là gì?
+## Lộ trình
 
-Refactoring (tái cấu trúc code) là quá trình **cải thiện cấu trúc bên trong của code mà không làm thay đổi hành vi bên ngoài**.
+1. [Code Smells – nhận diện bằng evidence](basic-concept): smell là tín hiệu xem xét, không phải lỗi cần sửa máy móc.
+2. [Quy trình refactor an toàn](safe-refactoring-workflow): characterization tests, thay đổi nhỏ, schema rollout và failure boundaries.
+3. [Long Method](long-method): nhận diện qua decision/state/side effects, không đếm dòng cứng.
+4. [Refactor Long Method](refactor-long-method): Extract Method, Parameter Object, conditional decomposition và khi nào không extract.
+5. [Large Class](large-class): đánh giá cohesion, nhóm state và change history.
+6. [Refactor Large Class](refactor-large-class): Extract Class, subtype contract, interface và tách UI/domain.
+7. [Refactor Duplicate Code](refactor-duplicate-code): phân biệt shared knowledge với similarity tình cờ.
+8. [Refactor Primitive Obsession](refactor-primitive-obsession): dùng Value Object/type khi có invariant và contract thực.
+9. [Conditional Complexity](refactor-conditional-complexity): bảo toàn thứ tự nhánh, default và policy khi đơn giản hóa decision tree.
+10. [Feature Envy](refactor-feature-envy): đặt behavior cạnh owner của invariant, đồng thời kiểm tra query/transaction boundary.
+11. [Data Clumps](refactor-data-clumps): phân biệt Parameter Object, DTO và Value Object bằng invariant/lifecycle.
+12. [Dead Code và Speculative Generality](refactor-dead-code): xác nhận consumer và gỡ abstraction/flag theo compatibility window.
+13. [Divergent Change và Shotgun Surgery](refactor-change-coupling): phân biệt nhiều lý do đổi với một policy bị rải qua nhiều module.
+14. [Message Chains và Middle Man](refactor-message-chains): giảm knowledge leakage, đồng thời giữ rõ query, command và forwarding responsibility.
 
-Nói cách khác:
+## Phân biệt bài nhận diện và bài kỹ thuật
 
-* Người dùng không thấy sự khác biệt
-* Nhưng developer thì… “dễ thở” hơn rất nhiều
+`Long Method` và `Large Class` tập trung chẩn đoán smell; các bài `Refactor ...` đi vào lựa chọn kỹ thuật và hệ quả của từng bước. Workflow là nền cho mọi refactor: tạo baseline, tách structural change khỏi behavior change và bảo vệ database/external side effects. Các bài bổ sung mở rộng coverage từ smell cục bộ sang ownership, change coupling, query/navigation boundary và vòng đời code/API.
 
-## Vấn đề của “dirty code”
+## Một refactor có thể kiểm chứng
 
-Trong thực tế, chúng ta thường viết code trong các tình huống:
+Trước khi sửa, xác định consumer, invariant, side effect, data version và failure mode. Tạo tests/fixtures phù hợp, thay đổi từng bước, kiểm tra diff và quan sát rollout. Unit tests bảo vệ logic thuần; integration tests cần thiết cho SQL, queue, filesystem và provider; migration compatibility/rollback phải được xem xét riêng.
 
-* Deadline gấp
-* Requirement chưa rõ ràng
-* Thiếu thời gian thiết kế
-
-Kết quả là:
-
-* Function quá dài, làm quá nhiều việc
-* Biến đặt tên khó hiểu
-* Logic lặp lại (duplicate code)
-* Coupling chặt, khó test, khó mở rộng
-
-Ban đầu, mọi thứ có thể “ổn”. Nhưng về lâu dài:
-
-* Bug khó debug hơn
-* Thay đổi nhỏ cũng gây side-effect
-* Onboard dev mới cực kỳ tốn thời gian
-
-Đó chính là lúc **refactoring trở thành một kỹ năng bắt buộc, không phải tùy chọn**.
-
-## Refactoring không phải là “viết lại”
-
-Một hiểu lầm phổ biến là:
-
-> Code xấu quá rồi, viết lại cho nhanh
-
-Nhưng:
-
-* Viết lại = rủi ro cao (mất logic, phát sinh bug)
-* Refactor = cải tiến từng bước, an toàn, có kiểm soát
-
-Refactoring đúng nghĩa là:
-
-* Làm từng bước nhỏ
-* Luôn giữ hệ thống chạy ổn định
-* Có test (hoặc ít nhất hiểu rõ behavior hiện tại)
-
-## Series này sẽ mang lại gì cho bạn?
-
-Trong chuỗi bài viết này, chúng ta sẽ đi từ nền tảng đến thực chiến:
-
-### 1. Code Smells – Dấu hiệu code “có mùi”
-
-Bạn sẽ học cách nhận ra:
-
-* Long Method
-* God Object
-* Duplicate Code
-* Primitive Obsession
-* Và nhiều “mùi” khác
-
-👉 Đây là bước quan trọng nhất: **biết code đang có vấn đề ở đâu**
-
-### 2. Các kỹ thuật Refactoring kinh điển
-
-Chúng ta sẽ đi qua những kỹ thuật như:
-
-* Extract Method / Class
-* Rename cho rõ nghĩa
-* Replace Conditional with Polymorphism
-* Introduce Parameter Object
-* Và nhiều pattern thực tế khác
-
-👉 Không chỉ biết, mà còn **hiểu khi nào nên dùng**
-
-### 3. Refactor trong thực tế (Real-world case)
-
-* Refactor một đoạn code PHP/Laravel “bẩn”
-* Từng bước biến nó thành clean code
-* Phân tích trade-off như một senior/dev architect
-
-👉 Đây là phần “đáng tiền” nhất
-
-## Mục tiêu cuối cùng
-
-Sau series này, bạn không chỉ:
-
-* Viết code chạy được
-
-Mà sẽ:
-
-* Viết code **dễ đọc**
-* Dễ maintain
-* Dễ scale
-* Và quan trọng nhất: **dễ cho người khác hiểu (bao gồm cả bạn trong tương lai)**
-
-## Một suy nghĩ cuối
-
-> Code không chỉ để máy hiểu, mà còn để con người đọc.
-
-Refactoring không phải là việc làm thêm khi rảnh.
-Nó là **một phần của quá trình viết code chuyên nghiệp**.
-
-👉 Ở bài tiếp theo, chúng ta sẽ bắt đầu với:
-**[Code Smells – Nhận Diện & Làm Sạch Code Ngay Từ Đầu](/series/refactoring/basic-concept)**
-
-Cùng bắt đầu hành trình biến code của bạn từ “chạy được” thành “đáng tự hào” 🚀
+Không phải smell nào cũng đáng refactor ngay. Ưu tiên code thường thay đổi, đã gây defect/review delay, hoặc có blast radius cao. Duplicated code có thể là hai policy khác nhau; class dài có thể vẫn cohesive; wrapper mới có thể chỉ thêm indirection. Chọn kỹ thuật theo evidence và chi phí sở hữu tổng thể.
