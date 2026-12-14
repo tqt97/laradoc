@@ -9,6 +9,8 @@ image: /prezet/img/ogimages/series-design-pattern-observer-pattern.webp
 
 > Pattern thuộc nhóm **Behavioral Pattern (Hành vi)**
 
+> Observer là GoF pattern cho thông báo giữa subject và observer; event bus/queue có delivery semantics riêng.
+
 ## 1. Problem & Motivation
 
 Giả sử bạn đang xây dựng một hệ thống E-commerce. Khi một đơn hàng (Order) được thanh toán thành công, bạn cần làm rất nhiều việc:
@@ -127,7 +129,7 @@ class NotifyWarehouseListener { ... }
 
 * **Thứ tự thực hiện:** Các Observer thường chạy không theo thứ tự định trước.
 * **Khó debug:** Vì luồng xử lý bị tách rời, đôi khi khó theo dõi "ai đã gây ra hành động này".
-* **Memory Leak:** Nếu không hủy đăng ký (detach) các Observer không còn dùng đến.
+* **Giữ reference lâu:** Cần quản lý đăng ký/listener ở process sống lâu; thường không phải vấn đề của request PHP ngắn.
 
 ## 5. So sánh: Observer vs Pub/Sub
 
@@ -147,3 +149,11 @@ class NotifyWarehouseListener { ... }
 ## Kết luận
 
 Observer Pattern biến code của bạn từ một mớ hỗn độn phụ thuộc lẫn nhau thành một hệ thống linh hoạt, nơi các thành phần giao tiếp qua các "thông điệp". Đây là chìa khóa để xây dựng các ứng dụng Laravel quy mô lớn mà vẫn giữ được sự ngăn nắp.
+
+## Observer đồng bộ khác durable event delivery
+
+Observer in-process thường chạy trong cùng call stack: listener exception có thể làm thao tác gốc thất bại hoặc một phần listener đã chạy trước khi lỗi. Queue hóa event thay đổi latency, ordering và failure semantics; nó cũng tạo duplicate/retry. Đặt tên event theo fact đã xảy ra (`OrderPlaced`) và command theo ý định (`PlaceOrder`) để không nhầm hai chiều.
+
+Nếu publish event ra broker sau khi commit DB, process có thể chết giữa hai thao tác. Dùng transactional outbox khi mất event không chấp nhận được. Consumer cần idempotent; thiết kế event version, correlation/causation ID và retention. Không đặt side effect quan trọng vào model observer nếu caller không nhìn thấy transaction/order dependency.
+
+Trong request PHP ngắn, detach observer hiếm khi là vấn đề; memory retention quan trọng hơn ở worker sống lâu hoặc event bus giữ closure/object references. Test listener exception, duplicate delivery, ordering và transaction rollback.

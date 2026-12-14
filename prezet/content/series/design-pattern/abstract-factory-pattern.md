@@ -90,11 +90,11 @@ $app->paint();
 
 ## 4. Liên hệ Laravel
 
-Laravel sử dụng biến thể của Abstract Factory trong hệ thống **Database Drivers**:
+Một hệ thống database backend có thể được mô hình hóa như family collaborator tương thích, nhưng không nên khẳng định toàn bộ Database Manager của Laravel là một Abstract Factory duy nhất:
 
 * Khi bạn dùng MySQL, Laravel sử dụng `MySqlConnector`, `MySqlGrammar`, `MySqlProcessor`.
 * Khi đổi sang Postgres, nó sẽ dùng một "họ" class khác dành cho Postgres.
-Bạn không bao giờ phải gọi `new MySqlGrammar()`, Laravel Facade và Manager sẽ lo việc chọn đúng "nhà máy" dựa trên cấu hình `.env` của bạn.
+Framework chọn và wiring các collaborator theo connection configuration; chi tiết creator/manager thay đổi theo phiên bản và driver.
 
 ## 5. Khi nào nên dùng
 
@@ -132,3 +132,11 @@ Bạn không bao giờ phải gọi `new MySqlGrammar()`, Laravel Facade và Man
 ## Kết luận
 
 Abstract Factory là "ông trùm" của các nhà máy. Nó giúp bạn xây dựng những hệ thống cực kỳ linh hoạt và nhất quán. Tuy nhiên, hãy cẩn thận đừng để hệ thống của bạn bị "ngộp" trong các lớp trừu tượng nếu nhu cầu thực tế không quá phức tạp.
+
+## Phân tích biến động: thêm họ sản phẩm hay thêm loại sản phẩm?
+
+Abstract Factory tối ưu cho trường hợp **họ implementation thay đổi** nhưng tập capability tương đối ổn định. Ví dụ thêm một nền tảng UI mới chỉ cần factory mới; ngược lại thêm `Menu` vào hợp đồng sẽ buộc mọi factory bổ sung method và mọi họ sản phẩm phải triển khai nó. Đây là trade-off theo hai trục: thêm family dễ, thêm product type tốn công. Nếu product types thay đổi thường xuyên, registry, plugin hoặc composition có thể phù hợp hơn.
+
+Trong PHP, giữ factory interface nhỏ theo capability nếu client chỉ dùng một phần họ sản phẩm. Đừng trả `object` hoặc dùng tên class từ config để `new $class`; map cấu hình đã validate sang factory được container đăng ký. Test contract cho từng factory: sản phẩm cùng họ phải tương tác đúng, không chỉ cùng implement các interface có tên giống nhau.
+
+Ví dụ database driver chỉ là Abstract Factory nếu abstraction thực sự tạo một family sản phẩm liên quan; việc chọn một connector hoặc một driver đơn lẻ chưa đủ để kết luận đó là pattern này. Mô tả pattern dựa trên quan hệ sản phẩm và điểm biến động, không dựa vào tên class `Factory` trong framework.

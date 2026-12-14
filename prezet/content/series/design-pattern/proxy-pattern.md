@@ -141,3 +141,11 @@ Khi bạn dùng `Cache::remember()`, bạn đang tạo ra một **Caching Proxy*
 ## Kết luận
 
 Proxy Pattern là "người gác cổng" tận tụy của hệ thống. Nó giúp ứng dụng của bạn chạy mượt mà hơn bằng cách trì hoãn những việc chưa cần thiết và bảo vệ những tài nguyên quý giá khỏi những truy cập không hợp lệ.
+
+## Proxy cần minh bạch về latency, failure và identity
+
+Proxy giữ cùng contract bề mặt với subject nhưng có thể đổi thời điểm/thành công của thao tác. Lazy proxy có thể ném lỗi khi truy cập lần đầu; cache proxy có thể trả stale data; remote proxy thêm timeout/network failure. Caller cần biết semantics này qua contract hoặc abstraction rõ, không thể coi proxy luôn “trong suốt”.
+
+Authorization proxy không thay authorization tại service/domain boundary nếu object có đường truy cập khác. Cache key phải bao gồm tenant/permission context khi dữ liệu phân quyền; tránh cache cross-user. Lazy ORM proxy có thể tạo N+1 query khi property access ẩn round-trip.
+
+Test lần đầu/lần sau, concurrency khi khởi tạo lazy object, lỗi backend, invalidation và bypass path. Dùng proxy khi kiểm soát lifecycle/access là mục tiêu; nếu chỉ thêm behavior, decorator thường là tên chính xác hơn.

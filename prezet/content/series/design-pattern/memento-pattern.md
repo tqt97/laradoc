@@ -96,7 +96,7 @@ $editor->type("World!");
 echo $editor->getContent(); // Hello World!
 
 $editor->restore($history->pop()); // Hoàn tác
-echo $editor->getContent(); // Hello 
+echo $editor->getContent(); // Hello
 ```
 
 ## 4. Liên hệ Laravel
@@ -136,3 +136,11 @@ Mặc dù ở level DB, nhưng tư duy `commit` (lưu memento) và `rollback` (k
 ## Kết luận
 
 Memento Pattern là "bảo hiểm" cho dữ liệu của bạn. Hãy sử dụng nó để xây dựng những trải nghiệm người dùng tuyệt vời với khả năng quay ngược thời gian, sửa sai và khám phá các phiên bản dữ liệu một cách an toàn.
+
+## Snapshot cần có version, ownership và giới hạn kích thước
+
+Memento lưu trạng thái để khôi phục, nhưng snapshot nào là hợp lệ phụ thuộc semantics: full copy, delta, event history hay database version. `clone` nông trong PHP không clone object lồng nhau; snapshot chứa tham chiếu mutable có thể thay đổi cùng origin. Dùng immutable values/serialization có schema hoặc explicit snapshot DTO, không serialize tùy tiện object graph có resource/secret.
+
+Undo/redo thường cần command history hoặc event sourcing khi cần audit/replay; Memento đơn giản phù hợp state nhỏ trong process. Với persistence, đặt giới hạn số snapshot, retention, compression và encryption; snapshot nhạy cảm có thể kéo dài tuổi thọ dữ liệu cần xóa.
+
+Test round-trip `restore(snapshot(state)) == state`, snapshot isolation sau khi origin đổi, schema version migration và hành vi khi snapshot hỏng. Định nghĩa rõ khôi phục state có phát lại side effect hay chỉ thay state trong memory.

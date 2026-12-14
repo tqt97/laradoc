@@ -142,3 +142,11 @@ Dùng cho các quy trình phức tạp, cần quản lý transition và history.
 ## Kết luận
 
 State Pattern biến những khối code logic rối rắm thành một sơ đồ trạng thái (Finite State Machine) rõ ràng và khoa học. Hãy dùng nó để nâng tầm hệ thống quản lý quy trình (Workflow) của bạn.
+
+## State machine cần transition graph, guard và persistence rule
+
+Tách class State không đủ để bảo đảm transition hợp lệ. Mô hình hóa tập trạng thái, cạnh được phép, guard condition và action khi vào/ra trạng thái. Transition phải được commit nguyên tử cùng dữ liệu liên quan; concurrent requests có thể cùng đọc `pending` rồi cả hai chuyển trạng thái nếu thiếu version/lock hoặc conditional update.
+
+Đặt transition ở domain method như `approve()` thay vì setter `setStatus('approved')`; lưu actor, timestamp và reason khi audit cần. Event phát ra sau transition phải có ordering/idempotency rõ. Với workflow nhiều ngày và external systems, state machine bền vững với persisted transition thường phù hợp hơn state object transient.
+
+State pattern hợp lý khi behavior phụ thuộc state và transition có logic; nếu chỉ là enum hiển thị hoặc vài nhánh đơn giản, enum + method rõ ràng ít phức tạp hơn. Test mọi cạnh hợp lệ, cạnh bị cấm, guard fail và race conditions ở tầng persistence.

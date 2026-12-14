@@ -129,3 +129,11 @@ User::cursor()->each(function ($user) {
 ## Kết luận
 
 Iterator Pattern là "xương sống" của việc xử lý dữ liệu trong Laravel. Hãy tận dụng sức mạnh của Collections và Generators để viết code xử lý tập hợp một cách chuyên nghiệp và tối ưu hiệu suất.
+
+## Iterator, generator và collection không có cùng semantics
+
+Iterator cung cấp traversal protocol; generator là cách thuận tiện tạo iterator lazy; collection thường giữ dữ liệu và hỗ trợ nhiều thao tác/random access. Generator không đảm bảo O(1) memory nếu consumer tích lũy phần tử, và một generator thường chỉ iterate một lần. Hợp đồng cần nói rõ repeatability, ordering, snapshot/live view và resource lifetime.
+
+Iterator gắn với database cursor có thể giữ connection/transaction trong suốt vòng lặp. Nếu consumer dừng sớm, đóng cursor/resource và tránh trả iterator qua boundary có lifetime dài hơn connection. API `iterable` linh hoạt nhưng caller không biết có thể count/rewind hay không; dùng interface cụ thể nếu các khả năng đó là contract.
+
+Test empty input, exception giữa vòng lặp, consumer dừng sớm và dữ liệu thay đổi trong lúc duyệt. Với dữ liệu lớn, đo toàn pipeline producer-consumer chứ không chỉ memory của iterator.

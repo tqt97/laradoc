@@ -96,7 +96,7 @@ $validation = new ValidationHandler();
 
 $auth->setNext($validation); // Xây dựng chuỗi
 
-$result = $auth->handle("guest"); 
+$result = $auth->handle("guest");
 echo $result; // Dừng lại: Bạn chưa đăng nhập!
 ```
 
@@ -148,3 +148,11 @@ Mỗi Middleware giống như một mắt xích trong chuỗi. Nó xử lý requ
 ## Kết luận
 
 Chain of Responsibility biến code của bạn thành một dây chuyền sản xuất chuyên nghiệp. Hãy sử dụng nó để chế ngự những hàm `if/else` lồng nhau phức tạp và xây dựng các hệ thống Pipeline mạnh mẽ như Laravel.
+
+## Hợp đồng “continue”, “handle” và “reject”
+
+Một chain cần quy định rõ handler có thể xử lý, từ chối hay chuyển tiếp; không nên dùng `null` cho cả ba nghĩa. Dùng result type rõ ràng hoặc một middleware contract thống nhất. Chain kết thúc mà chưa xử lý phải có policy: trả 404/validation error, ném exception nghiệp vụ, hoặc xác nhận không handler nào chịu trách nhiệm.
+
+Thứ tự là một phần của behavior và bảo mật. Auth trước business handler, size limit trước parse payload lớn, và idempotency/authz phải đặt ở boundary thích hợp. Log correlation ID xuyên các handler; tránh mỗi handler ghi log payload nhạy cảm. Middleware có short-circuit nên test cả đường dừng sớm, handler throw, handler không khớp và thứ tự lắp ráp.
+
+Laravel pipeline/middleware là ứng dụng gần với chain, nhưng chain tổng quát có thể cho một handler xử lý hoàn toàn hoặc không nhận; middleware thường wrap `next` để chạy logic trước/sau downstream. Đừng đánh đồng hai semantics chỉ vì cả hai có chuỗi.

@@ -96,8 +96,8 @@ foreach ($posts as $post) {
 
 Trong thế giới Laravel/PHP, Visitor Pattern thường xuất hiện trong các thư viện xử lý code (Static Analysis) hoặc các bộ Parser:
 
-**1. PHP-Parser (Thư viện Laravel dùng bên dưới):**
-Khi Laravel parse các file Blade hoặc code PHP để phân tích, nó dùng Visitor để duyệt qua cây cú pháp (Abstract Syntax Tree - AST). Mỗi "Vị khách" sẽ lo một việc: tìm class, đổi tên biến, hoặc kiểm tra lỗi bảo mật.
+**1. AST tooling:**
+Parser/static-analysis tool có thể biểu diễn source thành AST và dùng visitor để duyệt node, tìm symbol hoặc kiểm tra rule. Đây là ví dụ chung của Visitor; không mặc định mọi framework Laravel đều dùng cùng một parser/thư viện cho Blade và PHP.
 
 **2. File System Crawler:**
 Khi bạn dùng `File::allFiles()`, bạn có thể kết hợp với Visitor để thực hiện các thao tác khác nhau trên từng file (nén ảnh, xóa file rác, đổi định dạng) mà không cần viết loop lồng nhau phức tạp.
@@ -119,7 +119,7 @@ Khi bạn dùng `File::allFiles()`, bạn có thể kết hợp với Visitor đ
 **Nhược điểm:**
 
 * **Khó thay đổi cấu trúc:** Nếu bạn thêm một loại Post mới, bạn phải sửa tất cả các class Visitor hiện có để thêm hàm `visit` mới.
-* **Lộ bí mật:** Visitor cần truy cập vào các dữ liệu bên trong của đối tượng để xử lý, đôi khi buộc bạn phải để các thuộc tính là `public`.
+* **Lộ bí mật:** Visitor cần API đủ để thao tác; expose accessor/capability có thể giữ encapsulation tốt hơn public mutable fields.
 
 ## 7. Câu hỏi phỏng vấn
 
@@ -130,3 +130,11 @@ Khi bạn dùng `File::allFiles()`, bạn có thể kết hợp với Visitor đ
 ## Kết luận
 
 Visitor Pattern là giải pháp tối thượng cho bài toán mở rộng tính năng mà không muốn làm "nát" code cũ. Hãy sử dụng nó khi bạn bắt đầu thấy các class của mình bị "phình to" bởi những hàm tiện ích không liên quan trực tiếp đến nghiệp vụ chính.
+
+## Visitor đổi chiều chi phí tiến hóa
+
+Visitor thuận lợi khi tập element ổn định nhưng số operation tăng: thêm exporter/validator mới mà không sửa từng element. Khi thêm element type, mọi visitor phải cập nhật; đây là compile-time pressure có ích nếu hệ thống muốn exhaustiveness, nhưng chi phí bảo trì cao khi schema biến động nhanh.
+
+Visitor không nhất thiết buộc property thành public. Element có thể expose các accessor/capability cần thiết hoặc visitor hoạt động trên immutable public contract. Cẩn thận với dữ liệu nhạy cảm và side effect: exporter nhận quyền truy cập rộng không nên mặc nhiên có quyền ghi/xóa.
+
+Trong PHP, interface visitor liệt kê concrete types tạo coupling hai chiều có chủ đích. Nếu loại node mở rộng do plugin bên ngoài, dispatch map/registry hoặc pattern matching có thể phù hợp hơn. Test mỗi element với mọi visitor quan trọng; khi thêm element, dùng static analysis/test để phát hiện visitor chưa xử lý.

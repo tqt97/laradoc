@@ -130,3 +130,11 @@ Laravel cung cấp một hệ thống Bus để quản lý và thực thi các C
 ## Kết luận
 
 Command Pattern biến "hành động" thành "dữ liệu". Đây là nền tảng để xây dựng những hệ thống có khả năng mở rộng cao, hỗ trợ xử lý nền (Background processing) và giao diện dòng lệnh chuyên nghiệp.
+
+## Command là dữ liệu yêu cầu; Queue là cơ chế vận chuyển
+
+Một command có thể chạy đồng bộ trong process hiện tại. Đưa command vào queue mới tạo vận chuyển bất đồng bộ; queue không tự biến command thành idempotent, durable hoặc exactly-once. Nếu command có thể retry, thiết kế idempotency key, unique constraint, trạng thái xử lý và cách xử lý side effect ngoài DB.
+
+Command nên biểu diễn ý định (`CapturePayment`, `RebuildSearchIndex`) cùng dữ liệu cần thiết, thay vì serialize cả service graph hoặc object ORM đã gắn connection. Với job lâu dài, payload versioning và tương thích schema là yêu cầu vận hành. Không đưa secret hoặc dữ liệu nhạy cảm vào payload/log nếu không cần.
+
+Undo không phải tính năng miễn phí. Muốn undo cần lưu đủ thông tin bù trừ và xử lý các tác động không đảo được; với tài chính thường dùng compensating command thay vì xóa lịch sử. Test command ở ba lớp: validation/authorization, handler nghiệp vụ, và retry/duplicate delivery.

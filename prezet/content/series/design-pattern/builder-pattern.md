@@ -132,3 +132,11 @@ Khi bạn cấu hình Mail, Notification, hay Filesystem, Laravel cũng dùng c�
 ## Kết luận
 
 Builder Pattern là "vũ khí" hạng nặng để xử lý sự phức tạp trong khởi tạo. Nếu bạn thấy mình đang viết những constructor quá dài hoặc gọi quá nhiều setter rải rác, đó là lúc nên nghĩ đến việc xây dựng một Builder.
+
+## Builder mutable và immutable có semantics khác nhau
+
+Fluent chaining chỉ là cú pháp, không tự biến object thành Builder pattern. Builder thường có state trung gian và bước `build()` xác nhận object cuối hợp lệ. Với builder mutable, tái sử dụng cùng instance có thể rò option giữa hai lần build; cung cấp `reset()` rõ ràng hoặc tạo builder mới cho mỗi lần. Với immutable builder, mỗi method trả bản sao nên dễ share nhưng tạo nhiều object trung gian.
+
+Đừng để validation chỉ chạy ở `build()` nếu setter có thể làm state bất hợp lệ và state đó được dùng ở nơi khác. `build()` nên enforce invariant cuối cùng và trả object không còn phụ thuộc builder. Với option bắt buộc, staged builder có thể ép thứ tự ở type level nhưng làm tăng số interface; dùng khi lỗi cấu hình có chi phí cao.
+
+Laravel Query Builder là fluent query construction API, không đồng nghĩa mọi chain method là GoF Builder. Hãy phân biệt API chaining với việc dựng một sản phẩm phức tạp qua các bước.

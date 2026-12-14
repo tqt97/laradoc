@@ -19,7 +19,7 @@ Hãy tưởng tượng bạn đang xây dựng một hệ thống hiển thị b
 **Vấn đề:** Nếu bạn tạo ra 1 triệu đối tượng `new Tree()`, mỗi đối tượng đều chứa cả hình ảnh và tọa độ → App của bạn sẽ ngốn hàng chục GB RAM và "chết" ngay lập tức.
 
 **Naive Solution:** Khởi tạo mọi thứ trong mỗi object.
-**Hệ quả:** Memory Leak và hiệu năng cực thấp.
+**Hệ quả:** Bộ nhớ tăng theo số object dù nhiều object giữ cùng intrinsic state; đây là allocation growth, chưa chắc là memory leak.
 
 ## 2. Định nghĩa
 
@@ -52,10 +52,11 @@ class TreeType {
 
 ```php
 class TreeFactory {
+    // Ví dụ đơn giản cho process ngắn; worker dài hạn cần giới hạn/eviction.
     private static array $treeTypes = [];
 
     public static function getTreeType(string $name, string $color, string $texture): TreeType {
-        $key = md5($name . $color . $texture);
+        $key = hash('sha256', json_encode([$name, $color, $texture], JSON_THROW_ON_ERROR));
         if (!isset(self::$treeTypes[$key])) {
             self::$treeTypes[$key] = new TreeType($name, $color, $texture);
         }
@@ -94,16 +95,16 @@ for ($i = 0; $i < 1000000; $i++) {
 
 ## 4. Liên hệ Laravel
 
-Flyweight Pattern xuất hiện trong Laravel dưới dạng các cơ chế **Caching** và **Shared Instances**:
+Caching/shared instances có thể tạo hiệu ứng giống Flyweight khi tách và chia sẻ intrinsic state, nhưng không phải cứ cache hay singleton là Flyweight:
 
 **1. Service Container (Singletons):**
-Khi bạn yêu cầu một service (ví dụ `db`, `config`) nhiều lần, Laravel trả về cùng một instance duy nhất. Đây là một dạng Flyweight giúp tiết kiệm bộ nhớ khởi tạo.
+Container singleton quản lý instance lifetime; nó chỉ là Flyweight nếu instance đại diện intrinsic state được chia sẻ giữa nhiều contextual objects.
 
 **2. Translation (Đa ngôn ngữ):**
-Hệ thống `__('auth.failed')` của Laravel load các file ngôn ngữ vào bộ nhớ một lần duy nhất (Intrinsic State) và chia sẻ nó cho toàn bộ các request cần dịch chuỗi đó.
+Các message/catalog có thể được cache và tái sử dụng trong một application lifecycle; cache đơn thuần là optimization, không đủ để kết luận Flyweight nếu không có intrinsic/extrinsic state split.
 
 **3. Eloquent Metadata:**
-Các thông tin về cấu trúc bảng (columns, types) được Eloquent cache lại và dùng chung cho tất cả các instance của Model đó.
+Metadata cache có thể tránh lặp công việc, nhưng chi tiết caching phụ thuộc framework/version/driver; không xem đây là minh chứng mặc định cho Flyweight.
 
 ## 5. Khi nào nên dùng
 
@@ -132,3 +133,11 @@ Các thông tin về cấu trúc bảng (columns, types) được Eloquent cache
 ## Kết luận
 
 Flyweight Pattern là bí quyết của những hệ thống "vô địch" về hiệu suất bộ nhớ. Hãy dùng nó khi bạn đang phải đối mặt với bài toán Big Data hoặc xử lý hàng triệu bản ghi trong một chu kỳ request.
+
+## Chia sẻ state bất biến, giữ state riêng ở extrinsic context
+
+Flyweight tách intrinsic state dùng chung (ví dụ font face, glyph shape) khỏi extrinsic state thay đổi theo occurrence (vị trí, màu riêng, owner). Chỉ cache object khi state dùng chung thực sự immutable hoặc được bảo vệ; nếu mutable shared state bị sửa, nhiều caller có thể bị ảnh hưởng chéo.
+
+Trong PHP request ngắn, object allocation thường không phải bottleneck mặc định. Flyweight có thể thêm lookup, serialization complexity và contention nếu cache chia sẻ. Đo peak memory/CPU trên workload thật, xác định key canonicalization và eviction; cache không giới hạn sẽ biến tối ưu thành memory leak trong worker sống lâu.
+
+Thường dùng interning/cache cho dữ liệu lặp lớn; phân biệt với object pool, vốn tái sử dụng object mutable và có nguy cơ state leakage. Test equality/canonicalization, eviction và isolation giữa hai context.

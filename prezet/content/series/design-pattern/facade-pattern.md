@@ -113,3 +113,11 @@ Trong Laravel, Facades cho phép bạn truy cập các service trong Service Con
 ## Kết luận
 
 Facade Pattern là nghệ thuật của sự đơn giản. Hãy dùng nó khi bạn muốn xây dựng những thư viện, module chuyên sâu nhưng lại muốn cung cấp cho đồng nghiệp một cách sử dụng "mì ăn liền" và tinh tế nhất.
+
+## Facade giảm kiến thức cần biết, không tự giảm coupling
+
+Facade tốt định nghĩa use case rõ, phối hợp subsystem và giữ policy ở đúng boundary. Nếu facade có hàng chục method không liên quan, nó trở thành god object. Nếu nó chỉ forward mọi method, client vẫn bị coupling với subsystem, chỉ đổi chỗ coupling.
+
+Laravel Facade thường là static proxy tới object trong service container, không phải GoF Facade theo nghĩa nghiêm ngặt trong mọi trường hợp. Cú pháp tĩnh có thể làm dependency khó thấy và test isolation phức tạp; constructor injection phù hợp hơn cho application service có dependency rõ. Facade framework tiện cho entry point hoặc API ổn định, nhưng không nên dùng để che mọi dependency.
+
+Đánh giá facade bằng câu hỏi: nó có giới hạn public API, điều phối lifecycle/error, và cho phép subsystem đổi nội bộ không? Kiểm tra log, transaction và exception qua facade để không vô tình nuốt failure.

@@ -85,7 +85,7 @@ class ExcelExporter extends DataExporter {
 
 // Sử dụng
 $pdf = new PdfExporter();
-$pdf->export(); 
+$pdf->export();
 ```
 
 ## 4. Liên hệ Laravel
@@ -129,3 +129,11 @@ Lập trình viên thường tạo một `BaseController` định nghĩa các h�
 ## Kết luận
 
 Template Method Pattern là bí quyết để xây dựng các class `Base` chuyên nghiệp. Hãy sử dụng nó để áp đặt kỷ luật cho hệ thống của bạn, đảm bảo mọi quy trình đều chạy đúng "đường ray" mà bạn đã thiết kế.
+
+## Khóa invariant ở template, mở hook có giới hạn
+
+Nếu thứ tự các bước là invariant, template method nên là `final` khi phù hợp để subclass không bỏ qua bước thiết yếu. Hooks nên có tên/contract rõ, xác định có thể ném lỗi hay không, và không để subclass thay đổi security check hoặc transaction lifecycle ngoài ý muốn.
+
+Template Method gắn variation với inheritance: một subclass thường chọn một bộ bước cố định. Strategy composition phù hợp hơn khi cần hoán đổi runtime, kết hợp nhiều policy độc lập hoặc tránh base class phình to. Đừng gọi Laravel `handle()` là Template Method chỉ vì framework gọi nó; cần một skeleton algorithm ở superclass và hook override mới đúng cấu trúc pattern.
+
+Contract test cho subclass cần xác nhận thứ tự, số lần gọi, cleanup khi một bước lỗi và postcondition. Nếu abstraction buộc nhiều subclass override hook thành no-op, xem lại template contract.

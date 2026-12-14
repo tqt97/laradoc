@@ -119,3 +119,11 @@ Cùng một hàm `Socialite::driver($provider)->user()`, nhưng có các Adapter
 ## Kết luận
 
 Adapter Pattern là bí quyết để code của bạn "bất tử" trước sự thay đổi của các thư viện bên ngoài. Hãy luôn thiết kế một Interface chuẩn cho các service của mình và dùng Adapter để bọc các implementation cụ thể.
+
+## Adapter là anti-corruption boundary, không chỉ đổi tên method
+
+Một adapter chất lượng chuyển cả semantics: đơn vị tiền, timezone, trạng thái lỗi, retryability, pagination, nullability và idempotency. Nếu provider A trả “accepted” còn provider B trả “delivered”, ép cả hai thành `void send()` sẽ làm mất thông tin cần cho nghiệp vụ. Thiết kế port theo nhu cầu của application; mapping chi tiết vendor nằm trong adapter.
+
+Adapter nên translate exception ở mức có ý nghĩa, giữ exception gốc làm `previous`, và không retry mặc định mọi lỗi. Timeout, rate limit, lỗi xác thực và lỗi validation có policy khác nhau. Contract tests dùng chung cho từng adapter giúp bảo đảm semantics; integration tests với sandbox xác minh giao thức thật.
+
+Đừng tạo interface/provider adapter chỉ để phòng một khả năng đổi vendor chưa có giá trị. Nếu chỉ có một implementation và không có boundary cần cô lập, wrapper có thể trở thành pass-through không thêm bảo vệ nào.

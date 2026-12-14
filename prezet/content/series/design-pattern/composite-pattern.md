@@ -142,3 +142,11 @@ Duyệt thư mục và file. Cả Folder và File đều có thể có các phư
 ## Kết luận
 
 Composite Pattern là "chiếc đũa thần" giúp bạn xử lý những cấu trúc dữ liệu lồng nhau phức tạp một cách nhẹ nhàng. Hãy dùng nó để biến những hệ thống Menu, Danh mục hay Tổ chức phòng ban của bạn trở nên chuyên nghiệp và dễ bảo trì.
+
+## Cây là cấu trúc dữ liệu có invariant
+
+Composite đơn giản hóa client bằng một abstraction chung cho leaf và group, nhưng dễ làm interface quá rộng. Nếu `render()`, `delete()` và `move()` có nghĩa khác nhau giữa node, tách capability thay vì để leaf ném `UnsupportedOperationException`. Quy định cây có cho phép shared child, cycle, node nhiều parent hay chỉ là tree thật; mỗi lựa chọn ảnh hưởng traversal, ownership và xóa dữ liệu.
+
+Với cây do user điều khiển, chặn cycle, giới hạn depth/node count và kiểm tra quyền trên mọi node được duyệt. Recursive traversal có thể tràn stack với input sâu; dùng iterative traversal khi depth không đáng tin. Các query như tổng tiền cần quy định rounding và cách bỏ qua node disabled.
+
+Test tính chất cấu trúc: không cycle, leaf không có children, group aggregation đúng, traversal xác định và thao tác cập nhật giữ invariant. Dùng Composite khi client thật sự cần xử lý đồng nhất; nếu khác biệt leaf/group quan trọng, pattern có thể che khuất quy tắc nghiệp vụ.

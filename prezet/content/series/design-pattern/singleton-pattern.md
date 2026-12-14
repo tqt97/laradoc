@@ -104,8 +104,8 @@ public function register()
 
 ## 5. Khi nào nên dùng
 
-* **Shared Resources:** Kết nối Database, Logger, File System, Configuration.
-* **Cần kiểm soát truy cập đồng thời:** Tránh việc nhiều instance cùng ghi đè vào một file.
+* **Shared Resources:** Logger/config immutable có thể được container quản lý theo scope phù hợp; database connection lifecycle thường nên để framework/driver quản lý, không tự biến thành global singleton.
+* Không dùng Singleton để giải quyết concurrency; lock/atomic file operation/database constraint mới kiểm soát cạnh tranh giữa process.
 
 ## 6. Tips & Best Practices
 
@@ -125,9 +125,17 @@ public function register()
 
 1. **Tại sao phải đặt `__construct` là private?** (Để ngăn chặn việc tạo đối tượng bằng từ khóa `new`).
 2. **Singleton có vi phạm Single Responsibility Principle không?** (Có, vì nó vừa lo logic nghiệp vụ, vừa lo quản lý vòng đời của chính nó).
-3. **Làm thế nào để xử lý Singleton trong môi trường đa luồng (Multi-threading)?** (Trong PHP không quá lo lắng, nhưng trong Java/C# cần dùng `lock` hoặc `double-checked locking`).
+3. **Làm thế nào để xử lý Singleton trong môi trường đa luồng (Multi-threading)?** (PHP-FPM thường cô lập worker theo process, nhưng queue worker sống lâu và shared storage vẫn có race giữa process; synchronization phải nằm ở resource/lock phù hợp.)
 4. **Tại sao Laravel Service Container lại ưu tiên dùng Singleton binding thay vì code Singleton thuần?** (Vì tính linh hoạt, hỗ trợ Mocking và Dependency Injection).
 
 ## Kết luận
 
 Singleton là con dao hai lưỡi. Hãy dùng nó khi bạn thực sự cần một "điểm tin cậy duy nhất" (Single Source of Truth) cho tài nguyên hệ thống, nhưng hãy ưu tiên quản lý chúng qua **Service Container** của Laravel để code sạch và dễ test hơn.
+
+## Singleton scope không phải connection pool hay concurrency control
+
+Singleton trong PHP chỉ đảm bảo một instance theo phạm vi process/runtime đã định nghĩa. PHP-FPM có nhiều worker process; mỗi worker có instance riêng. Queue worker sống lâu giữ instance qua nhiều job. Vì vậy singleton không tạo một connection dùng chung toàn cluster, không tự cung cấp pool, và không đồng bộ truy cập giữa process.
+
+Mutable singleton có thể rò tenant, user, locale hoặc request state giữa jobs. Nếu cần shared resource, dùng service lifecycle do container quản lý và API thread/process-safe phù hợp; nếu cần một giá trị immutable như config, object scoped/shared có thể đủ. Database connection thường do framework quản lý, không nên tự làm singleton global tùy tiện.
+
+Test reset/isolation và worker lifecycle; ưu tiên dependency injection để thay implementation. Singleton pattern (constructor private/static accessor) khác service container binding singleton (lifetime scope) dù tên gần nhau.

@@ -53,7 +53,7 @@ class EmailNotifier implements NotifierInterface {
 ```php
 abstract class NotifierDecorator implements NotifierInterface {
     public function __construct(protected NotifierInterface $notifier) {}
-    
+
     public function send(string $message): void {
         $this->notifier->send($message);
     }
@@ -82,7 +82,7 @@ $stack = new EmailNotifier();
 $stack = new SmsDecorator($stack);
 $stack = new SlackDecorator($stack);
 
-$stack->send("Có đơn hàng mới!"); 
+$stack->send("Có đơn hàng mới!");
 // Kết quả: Gửi Email -> Gửi SMS -> Gửi Slack
 ```
 
@@ -132,3 +132,11 @@ Ngoài ra, Laravel sử dụng Decorator trong hệ thống **Filesystem** hoặ
 ## Kết luận
 
 Decorator Pattern là "nghệ thuật sắp xếp" các lớp bọc. Hãy nghĩ đến nó khi bạn thấy mình đang bắt đầu viết những class có tên dài loằng ngoằng như `AuthAndLogAndCacheRepository`. Hãy chia nhỏ chúng ra và bọc chúng lại!
+
+## Decorator phải bảo toàn contract của component
+
+Decorator cùng interface với component nhưng có thể thay đổi latency, exception, ordering và side effects. Cache decorator cần định nghĩa cache key, invalidation, stale data policy và hành vi khi cache backend lỗi. Retry decorator chỉ retry lỗi tạm thời và chỉ khi operation idempotent; logging decorator cần redaction và không nên nuốt exception.
+
+Thứ tự lồng nhau có ý nghĩa: `Retry(Cache(Client))` khác `Cache(Retry(Client))`; metrics bên ngoài retry đếm logical request, bên trong retry đếm attempt. Viết composition root rõ ràng và test decorator độc lập bằng fake component, sau đó test stack theo thứ tự production.
+
+Decorator phù hợp khi muốn thêm capability theo object/runtime. Nếu chỉ cần cấu hình một pipeline cố định qua middleware, pipeline pattern có thể dễ đọc hơn. Đừng gọi mọi wrapper là decorator: adapter đổi contract, proxy kiểm soát truy cập/lifecycle, facade đơn giản hóa nhiều collaborator.

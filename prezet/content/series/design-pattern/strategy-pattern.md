@@ -238,3 +238,11 @@ Strategy Pattern là nền tảng để:
 * Thiết kế hệ thống linh hoạt
 
 👉 Đây là pattern quan trọng nhất cho backend developer
+
+## Lựa chọn strategy là policy có kiểm soát
+
+Strategy tách thuật toán hoán đổi được, nhưng không nên để request gửi tên class hoặc service container key tùy ý. Chọn qua enum/value đã validate và registry allowlist; strategy phải tương thích semantics, error model và side-effect contract. Nếu mỗi strategy cần hàng loạt dependency khác nhau, inject collaborator riêng vào từng strategy qua composition root.
+
+Strategy tốt khi có nhiều biến thể ổn định và caller cần chọn chúng. Với một điều kiện nhỏ chỉ có hai nhánh, `match` có thể rõ hơn. Với lựa chọn phụ thuộc dữ liệu/tenant, ghi log strategy đã chọn mà không lộ dữ liệu nhạy cảm để điều tra kết quả.
+
+Contract tests dùng chung giúp đảm bảo tất cả thuật toán tuân thủ rounding, boundary và failure policy. Benchmark từng strategy nếu hiệu năng là lý do chọn; pattern không tự làm hệ thống nhanh hơn.
