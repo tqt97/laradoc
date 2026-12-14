@@ -1,9 +1,9 @@
 ---
 title: Law of Demeter là gì? Giải thích chi tiết + áp dụng Laravel
-excerpt: "Tìm hiểu Law of Demeter (LoD) từ cơ bản đến nâng cao: giảm coupling, tối ưu thiết kế, tránh N+1 trong Laravel, kèm ví dụ PHP thực tế và cách refactor chuẩn Senior/Architect."
+excerpt: "Tìm hiểu Law of Demeter như một heuristic kiểm soát knowledge/coupling, phân biệt object graph với lazy query và cách áp dụng có ngữ cảnh trong PHP/Laravel."
 tags: [law-of-demeter, coupling, encapsulation, laravel]
 date: 2025-10-09
-order: 8
+order: 12
 image: /prezet/img/ogimages/series-clean-code-principles-core-law-demeter.webp
 ---
 
@@ -41,7 +41,7 @@ Chỉ cần đổi `TaxRules` → toàn bộ hệ thống có thể vỡ
 
 ## 3. Chi phí ẩn khi vi phạm LoD
 
-### 3.1 Code cực kỳ dễ vỡ
+### 3.1 Code có thể dễ vỡ khi client phụ thuộc structure nội bộ
 
 ```php
 $order->customer->address->country->taxRules->vatRate;
@@ -65,15 +65,13 @@ Bạn KHÔNG thể:
 
 vì quá nhiều nơi phụ thuộc sâu
 
-### 3.3 Performance issue trong Laravel
+### 3.3 Query behavior trong Laravel
 
 ```php
 $order->customer->address->country;
 ```
 
-Có thể gây **N+1 query** mà bạn không nhận ra
-
-Đây là lỗi rất phổ biến ở dev mid-level
+Truy cập relation có thể kích hoạt lazy query nếu chưa eager-load; N+1 chỉ phát sinh khi mẫu truy cập lặp trên nhiều parent record. Đây là vấn đề query behavior cần đo riêng, không phải định nghĩa của vi phạm LoD.
 
 ## 4. Ví dụ PHP thuần (phân tích chi tiết)
 
@@ -165,7 +163,7 @@ class Order
 * Customer che Address
 * Address che Country
 
-Đây chính là encapsulation đúng nghĩa
+Đây là một cách encapsulate behavior nếu Customer/Address thực sự sở hữu policy được gọi
 
 ## 6. Nguyên lý nền tảng liên quan
 
@@ -275,7 +273,7 @@ Laravel cho phép:
 $user->posts->first()->comments;
 ```
 
-technically sai LoD
+có thể làm lộ object graph; cần xem caller đang phụ thuộc behavior hay chỉ đọc projection
 
 Nhưng chấp nhận khi:
 
@@ -286,7 +284,7 @@ Nhưng chấp nhận khi:
 
 | Context        | Áp dụng LoD  |
 | -------------- | ------------ |
-| Business logic | BẮT BUỘC     |
+| Business logic | Giữ policy gần owner; tránh lộ object graph không cần thiết |
 | Controller     | Cân nhắc     |
 | Blade view     | Có thể relax |
 
@@ -298,7 +296,7 @@ Nhưng chấp nhận khi:
 ->()->()->()
 ```
 
-> > 2 level → cảnh báo
+> Chain sâu là tín hiệu xem xét coupling; số dấu chấm không phải vi phạm tự động.
 
 ### Bước 2: Đưa behavior vào trong
 
@@ -358,13 +356,13 @@ giảm coupling, tăng encapsulation
 
 Eloquent chain có vi phạm không?
 
-Có, nhưng chấp nhận trong read
+Không thể kết luận chỉ từ cú pháp; xem caller có phụ thuộc structure hay cần một projection/capability.
 
 ### Q3
 
 LoD ảnh hưởng performance thế nào?
 
-N+1 query
+Không trực tiếp; lazy-loaded relation có thể tạo N+1 nếu lặp trên collection.
 
 ### Q4
 
@@ -381,3 +379,11 @@ Là cách áp dụng LoD trong behavior
 Mindset Senior:
 
 **"Object nên expose behavior, không expose structure."**
+
+## Law of Demeter không phải bộ đếm dấu chấm
+
+Một chain dài là tín hiệu xem xét, không phải bằng chứng vi phạm. `Money::currency()->code()` trên immutable value object có thể không gây coupling đáng kể; một method ngắn gọi hidden global service lại tạo dependency mạnh hơn. Hãy hỏi caller đang ra quyết định dựa trên structure nội bộ hay gửi command/capability cho collaborator.
+
+Đọc qua DTO/projection hoặc dựng query trong read model có thể hợp lý mà không cần tạo getter trung gian cho từng thuộc tính. `Order -> Customer -> Address -> Country` không tự động làm N+1: với Eloquent, vấn đề chỉ xuất hiện khi relation lazy-load lặp theo tập record; kiểm tra query log, eager loading và query plan.
+
+Không đưa method xuống object chỉ để xóa dấu chấm nếu object đó không sở hữu policy. Thuế có thể thuộc domain service theo jurisdiction; địa chỉ không nhất thiết phải biết toàn bộ tax rules. LoD giúp kiểm soát knowledge, còn cohesion và domain ownership quyết định method nên ở đâu.

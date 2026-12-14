@@ -3,7 +3,7 @@ title: Fail Fast là gì? Áp dụng nguyên tắc fail fast trong PHP & Laravel
 excerpt: Phân tích chuyên sâu Fail Fast Principle, cách validate sớm, bảo vệ dữ liệu và thiết kế hệ thống an toàn trong PHP và Laravel.
 tags: [fail-fast, error-handling, validation]
 date: 2025-10-05
-order: 6
+order: 14
 image: /prezet/img/ogimages/series-clean-code-principles-core-fail-fast.webp
 ---
 
@@ -203,7 +203,7 @@ if ($product->stock < $qty) {
 }
 ```
 
-#### 3. DB Transaction
+#### 3. Database transaction
 
 ```php
 DB::transaction(function () {
@@ -215,7 +215,7 @@ DB::transaction(function () {
 
 ```php
 renderable(function (ValidationException $e) {
-    return response()->json(['error' => $e->getMessage()], 400);
+    return response()->json(['error' => $e->getMessage()], 422);
 });
 ```
 
@@ -319,3 +319,11 @@ Mà là:
 > phát hiện lỗi sớm để bảo vệ hệ thống
 
 Nếu hệ thống của bạn xử lý tiếp khi data sai → bạn đang tích lũy bug và technical debt.
+
+## Fail fast không có nghĩa là ném lỗi đầu tiên ở mọi boundary
+
+Form validation thường nên trả nhiều lỗi field cùng lúc để người dùng sửa một lần; fail-fast ở đây nghĩa là không bắt đầu side effect khi request không hợp lệ. Phân biệt validation error có thể khắc phục, business rejection, lỗi dependency tạm thời và invariant bị phá. Chọn result/exception và status mapping theo boundary, không dùng `Exception` chung cho mọi loại.
+
+Đọc tài nguyên/ghi DB sau khi validate cấu trúc và quyền phù hợp, nhưng không thể kiểm tra trước mọi điều kiện cạnh tranh: tồn kho có thể đổi sau validation. Ràng buộc cuối cùng phải được kiểm tra nguyên tử khi ghi (conditional update, transaction, unique/check constraint). Retry chỉ áp dụng cho operation idempotent hoặc có idempotency key.
+
+Laravel JSON validation thường map về 422; browser form có thể redirect với error bag. Không đặt status 400 cố định như ví dụ cũ cho mọi `ValidationException`. Error response không nên tiết lộ stack trace hoặc thông tin nhạy cảm.

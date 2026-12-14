@@ -3,7 +3,7 @@ title: DRY là gì? Code Extraction trong PHP & Laravel từ cơ bản đến n�
 excerpt: Hiểu sâu nguyên lý DRY và kỹ thuật code extraction trong PHP và Laravel, từ ví dụ cơ bản đến kiến trúc hệ thống, best practices và pitfalls.
 category: Clean Code Principles
 date: 2025-10-02
-order: 3
+order: 5
 image: /prezet/img/ogimages/series-clean-code-principles-core-dry-extraction.webp
 ---
 
@@ -242,7 +242,7 @@ class StrongPassword implements Rule {
 
 #### Rule of 3
 
-* Lặp 3 lần → extract
+* Lặp lại là tín hiệu xem xét semantics và change ownership; không có ngưỡng số lần bắt buộc.
 
 #### Khi logic có ý nghĩa
 
@@ -333,3 +333,11 @@ Nó là:
 > Giảm số nơi chứa logic.
 
 Nếu 1 rule tồn tại ở 2 nơi → system của bạn đang có bug tiềm ẩn.
+
+## Refactor duplication an toàn theo behavior
+
+Trước khi thay nhiều call site bằng helper chung, viết characterization tests cho output, lỗi, rounding, ordering và side effect hiện tại. Nếu hai luồng đang khác nhau do bug hay chủ ý nghiệp vụ, test sẽ buộc team quyết định thay vì vô tình xóa khác biệt. Trích xuất từng consumer, chạy test, rồi xóa code cũ; tránh một commit vừa đổi semantics vừa đổi cấu trúc nếu không cần.
+
+`Rule of Three` là tín hiệu để xem lại abstraction, không yêu cầu phải chờ ba bản copy. Một rule compliance có thể cần centralize ngay ở hai nơi; formatting giống nhau ở ba nơi vẫn có thể không cùng knowledge. Tên helper nên nói domain behavior, không nói cách triển khai chung kiểu `processData()`.
+
+Với Laravel, FormRequest phù hợp HTTP boundary; job/CLI cần reuse rule ở application/domain layer thay vì gọi FormRequest như validator dùng chung. Validation cú pháp input và business invariant có thể có policy/error semantics khác nhau.

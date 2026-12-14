@@ -3,7 +3,7 @@ title: YAGNI - Features là gì? Tránh speculative features, ship nhanh và thi
 excerpt: "Hiểu sâu YAGNI khi xây dựng feature: tránh speculative features, tối ưu delivery, giảm technical debt, áp dụng trong PHP và Laravel với mindset Senior/Architect, kèm case study thực tế và interview questions"
 tags: [YAGNI, premature-abstraction, simplicity]
 date: 2025-10-11
-order: 11
+order: 7
 image: /prezet/img/ogimages/series-clean-code-principles-core-yagni-features.webp
 ---
 
@@ -58,7 +58,7 @@ Ví dụ bạn đưa là điển hình:
 * Tăng bug surface
 * Tăng chi phí maintain
 
-> 50%+ speculative features KHÔNG BAO GIỜ được dùng
+> Feature không có evidence vẫn mang chi phí build, test, support và migration; không cần gắn một tỷ lệ cố định để thấy rủi ro đó.
 
 ## 3. Tư duy đúng: Build → Measure → Learn
 
@@ -305,3 +305,11 @@ YAGNI trong feature giúp bạn:
 * Product fit hơn
 
 Đây là mindset quan trọng để chuyển từ dev sang product-minded engineer.
+
+## YAGNI áp dụng sau khi xác định yêu cầu và rủi ro
+
+YAGNI không phải lý do trì hoãn security control, audit bắt buộc, backup, data retention hay khả năng rollback đã được xác định. Những việc này là yêu cầu hiện tại dù người dùng không nhìn thấy UI. Với thay đổi schema khó đảo, compatibility trong rolling deployment và migration strategy cũng là phần của feature đang làm.
+
+Feature flag không làm feature “miễn phí”: flag cần owner, expiry/removal, test cho các nhánh và kế hoạch rollback. Dùng flag cho rollout/risk control có thời hạn; không tạo một ma trận cấu hình cho các giả định chưa được xác nhận. Metric cần gắn với giả thuyết có thể bác bỏ, không chỉ ghi “đo feedback”.
+
+Trước khi build, viết problem, user/actor, outcome đo được, negative cases và điều kiện dừng. Ship vertical slice nhỏ nhất đáp ứng contract đó; sau khi có evidence mới mở rộng. YAGNI giảm speculative scope nhưng không thay discovery và threat modeling.

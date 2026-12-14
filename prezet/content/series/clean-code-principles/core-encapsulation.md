@@ -3,7 +3,7 @@ title: Encapsulation là gì? Áp dụng trong PHP & Laravel để bảo vệ bu
 excerpt: Hướng dẫn chuyên sâu về Encapsulation, từ PHP thuần đến Laravel, giúp bảo vệ dữ liệu, enforce business rule và thiết kế hệ thống bền vững.
 tags: [encapsulation, information-hiding, data-protection]
 date: 2025-10-04
-order: 5
+order: 10
 image: /prezet/img/ogimages/series-clean-code-principles-core-encapsulation.webp
 ---
 
@@ -23,13 +23,13 @@ Encapsulation là:
 #### Ví dụ bản chất
 
 ```php
-$account->balance = 1000;
+$account->balanceMinor = 1000;
 ```
 
 → Sai
 
 ```php
-$account->deposit(1000);
+$account->deposit(1000); // amountMinor
 ```
 
 → Đúng
@@ -39,20 +39,20 @@ $account->deposit(1000);
 ```php
 class BankAccount {
     public string $accountNumber;
-    public float $balance;
+    public int $balanceMinor;
     public array $transactions = [];
 }
 
 $account = new BankAccount();
 
 // ❌ phá vỡ rule
-$account->balance = -999999;
+$account->balanceMinor = -999999;
 
 // ❌ không có audit
-$account->balance += 1000;
+$account->balanceMinor += 1000;
 
 // ❌ fake transaction
-$account->transactions[] = ['amount' => 1000000];
+$account->transactions[] = ['amount_minor' => 1000000];
 ```
 
 #### Vấn đề
@@ -68,16 +68,16 @@ $account->transactions[] = ['amount' => 1000000];
 ```php
 class BankAccount {
     private string $accountNumber;
-    private float $balance;
+    private int $balanceMinor;
     private array $transactions = [];
 
-    public function __construct(string $accountNumber, float $balance) {
-        if ($balance < 0) {
+    public function __construct(string $accountNumber, int $balanceMinor) {
+        if ($balanceMinor < 0) {
             throw new Exception('Invalid balance');
         }
 
         $this->accountNumber = $accountNumber;
-        $this->balance = $balance;
+        $this->balanceMinor = $balanceMinor;
     }
 }
 ```
@@ -85,15 +85,15 @@ class BankAccount {
 #### Step 2: Expose behavior
 
 ```php
-public function deposit(float $amount): void {
-    if ($amount <= 0) {
+public function deposit(int $amountMinor): void {
+    if ($amountMinor <= 0) {
         throw new Exception('Invalid amount');
     }
 
-    $this->balance += $amount;
+    $this->balanceMinor += $amountMinor;
     $this->transactions[] = [
         'type' => 'deposit',
-        'amount' => $amount
+        'amount_minor' => $amountMinor
     ];
 }
 ```
@@ -101,24 +101,28 @@ public function deposit(float $amount): void {
 #### Step 3: Business rule
 
 ```php
-public function withdraw(float $amount): void {
-    if ($amount <= 0) {
+public function withdraw(int $amountMinor): void {
+    if ($amountMinor <= 0) {
         throw new Exception('Invalid amount');
     }
 
-    if ($amount > $this->balance) {
+    if ($amountMinor > $this->balanceMinor) {
         throw new Exception('Insufficient funds');
     }
 
-    $this->balance -= $amount;
+    $this->balanceMinor -= $amountMinor;
+    $this->transactions[] = [
+        'type' => 'withdraw',
+        'amount_minor' => $amountMinor,
+    ];
 }
 ```
 
 #### Step 4: Read-only access
 
 ```php
-public function getBalance(): float {
-    return $this->balance;
+public function getBalanceMinor(): int {
+    return $this->balanceMinor;
 }
 ```
 
@@ -128,32 +132,32 @@ public function getBalance(): float {
 
 Invariant:
 
-* balance >= 0
+* balance không âm trong domain; ở database cần constraint/concurrency strategy tương ứng
 
 #### 2. Encapsulation = enforce rule
 
 * Không ai bypass được withdraw
 
-#### 3. Encapsulation = control side-effect
+#### 3. Encapsulation = kiểm soát side effect trong object
 
-* transaction luôn được ghi lại
+* mutation và audit có thể được phối hợp trong process; lưu bền vững vẫn cần transaction/constraint phù hợp
 
 ## Phần 4: Advanced - Value Object
 
 ```php
 class Money {
-    private float $amount;
+    private int $amountMinor;
 
-    public function __construct(float $amount) {
-        if ($amount < 0) {
+    public function __construct(int $amountMinor) {
+        if ($amountMinor < 0) {
             throw new Exception('Money cannot be negative');
         }
 
-        $this->amount = $amount;
+        $this->amountMinor = $amountMinor;
     }
 
     public function add(Money $money): Money {
-        return new Money($this->amount + $money->amount);
+        return new Money($this->amountMinor + $money->amountMinor);
     }
 }
 ```
@@ -186,7 +190,7 @@ class User extends Model {
 
 ```php
 protected $casts = [
-    'balance' => 'float'
+    'balance_minor' => 'integer'
 ];
 ```
 
@@ -206,7 +210,7 @@ public function setEmailAttribute($value) {
 
 ```php
 class BankService {
-    public function deposit(User $user, float $amount) {
+    public function deposit(User $user, int $amountMinor) {
         // logic ở đây
     }
 }
@@ -319,3 +323,11 @@ Mà là:
 > kiểm soát cách data được thay đổi
 
 Nếu bất kỳ code nào có thể sửa state trực tiếp → hệ thống của bạn đang rất dễ lỗi.
+
+## Invariant trong object chưa đủ bảo vệ invariant trong database
+
+Encapsulation chặn caller hợp lệ sửa state tùy tiện trong process, nhưng không ngăn hai request đồng thời cùng đọc balance rồi ghi đè nhau, raw SQL, mass assignment hay một worker khác. Invariant quan trọng phải được bảo vệ ở mọi boundary phù hợp: domain method, authorization, transaction/locking/version check, unique/check constraint và audit trail.
+
+Ví dụ dùng integer minor units để tránh binary floating-point; production vẫn phải gắn currency/scale/rounding policy và xử lý overflow rõ. Không lưu balance và transaction history bằng hai thao tác rời nếu yêu cầu atomicity: transaction database, ledger model và concurrency control cần được thiết kế cùng nhau.
+
+Trong Eloquent, `private` property không tự tạo aggregate boundary nếu controller có thể gọi `fill()`/`update()` tùy tiện hoặc model được sửa qua query builder. Giới hạn mass assignment, expose command methods cho rule quan trọng và test cả đường persistence thực.

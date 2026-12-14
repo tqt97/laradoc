@@ -3,7 +3,7 @@ title: Single Source of Truth là gì? Áp dụng DRY trong PHP & Laravel từ c
 excerpt: Phân tích chuyên sâu nguyên tắc Single Source of Truth (SSOT) trong PHP và Laravel, từ code cơ bản đến kiến trúc hệ thống, tránh magic value, config drift.
 tags: [DRY, single-source-of-truth, constants, configuration]
 date: 2025-10-02
-order: 4
+order: 6
 image: /prezet/img/ogimages/series-clean-code-principles-core-dry-single-source.webp
 ---
 
@@ -309,3 +309,11 @@ Nó là nền tảng của:
 * scalability
 
 > Nếu 1 giá trị xuất hiện ở 2 nơi → system của bạn đang có bug tiềm ẩn.
+
+## SSOT cần ownership và quy tắc đồng bộ
+
+Một “source of truth” phải có owner, write path, version và cách xử lý stale replicas. Cache, read model, search index, analytics warehouse và client copy đều là replica có thể trễ; gọi chúng là nhiều SSOT chỉ làm mờ trách nhiệm. Trong distributed system, thường có một authority cho từng loại dữ liệu cùng quy trình đồng bộ/eventual consistency, không có một database duy nhất là chân lý cho mọi domain.
+
+Không centralize mọi logic vào một package chung chỉ để đạt “một nơi”. Shared library tạo release coupling; schema/API được version có thể là contract chung tốt hơn. Cấu hình bí mật phải có nguồn quản lý phù hợp (secret manager/deploy environment), không sao chép giá trị vào constants và `.env` lẫn lộn.
+
+Review SSOT bằng câu hỏi: ai được phép ghi, replica cập nhật bằng cách nào, conflict được giải quyết ra sao, rollback phiên bản nào, và consumer có biết độ trễ hay không?

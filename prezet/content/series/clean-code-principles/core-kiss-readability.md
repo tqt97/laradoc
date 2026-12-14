@@ -1,9 +1,9 @@
 ---
 title: KISS Principle - Viết Code Dễ Đọc, Dễ Hiểu (Best Practices cho Developer)
 excerpt: "Hiểu sâu nguyên lý KISS trong lập trình: cách viết code dễ đọc, tránh code “thông minh quá mức”, áp dụng trong PHP và Laravel với ví dụ thực tế và phân tích nâng cao."
-tags: [fail-fast, error-handling, validation]
+tags: [KISS, readability, maintainability]
 date: 2025-10-05
-order: 6
+order: 2
 image: /prezet/img/ogimages/series-clean-code-principles-core-kiss-readability.webp
 ---
 
@@ -15,7 +15,7 @@ Nhưng trong thực tế production:
 
 Một sự thật quan trọng:
 
-> Code được **đọc nhiều hơn viết gấp 10–20 lần**
+> Code thường được đọc nhiều lần trong quá trình review và bảo trì
 
 Vì vậy:
 
@@ -86,9 +86,7 @@ function calculateActiveOrderValue(array $orders): int
 
 Code càng “clever” → càng tốn brain CPU
 
-👉 Mục tiêu:
-
-> Người đọc hiểu code **trong 5–10 giây**
+👉 Mục tiêu: người đọc nắm được intent, contract và failure path mà không phải giải mã cú pháp hoặc lần quá nhiều file.
 
 ### 4.2 Self-Documenting Code
 
@@ -379,3 +377,11 @@ KISS giúp bạn:
 * Viết code dễ maintain
 * Giảm bug
 * Tăng tốc team
+
+## Một cách review có thể lặp lại
+
+Với mỗi function, người đọc cần xác định: input contract, result, state thay đổi, exception/error, và thứ tự side effect. Tên tốt giúp điều hướng nhưng không thay thế contract. Comment nên giải thích “vì sao” (ví dụ quy tắc rounding hoặc workaround provider), không diễn giải lại từng dòng.
+
+Hãy dùng formatter/linter/static analysis để nhất quán cú pháp và dành review cho semantics. Trong Laravel, query scope có thể làm query dễ đọc nếu tên thể hiện business concept; scope generic `active()` không nên ngầm thay đổi timezone, tenant hoặc authorization. Đọc query từ controller/model vẫn cần biết số query, eager loading và nullability.
+
+Tối ưu biểu đạt theo người duy trì module, không theo quy tắc độ dài hàm cứng. Nếu cần comment dài để giải thích một biểu thức, cân nhắc đặt tên cho concept hoặc tách decision boundary; nếu helper làm flow bị phân mảnh, giữ logic tại chỗ.

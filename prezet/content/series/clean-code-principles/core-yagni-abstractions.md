@@ -1,9 +1,9 @@
 ---
 title: YAGNI trong Abstraction là gì? Tránh over-engineering và thiết kế đúng chuẩn Senior/Architect
-excerpt: "Hiểu sâu YAGNI khi thiết kế abstraction: tránh over-engineering, áp dụng Rule of Three, refactor đúng thời điểm trong PHP và Laravel, kèm ví dụ thực tế và kinh nghiệm production."
+excerpt: "Đánh giá abstraction theo contract, ownership và chi phí thay đổi; dùng YAGNI để tránh speculative design trong PHP và Laravel."
 tags: [YAGNI, premature-abstraction, simplicity]
 date: 2025-10-10
-order: 10
+order: 8
 image: /prezet/img/ogimages/series-clean-code-principles-core-yagni-abstractions.webp
 ---
 
@@ -121,3 +121,11 @@ Không có nhiều implementation → abstraction dư thừa
 ## 8. Kết luận
 
 YAGNI giúp hệ thống giữ được sự đơn giản, tránh over-engineering và cho phép design tiến hóa theo nhu cầu thực tế.
+
+## Quyết định tạo abstraction theo chi phí thay đổi
+
+Đếm implementation không đủ để quyết định. Một implementation có thể cần port ngay để cô lập hệ thống ngoài, bảo vệ domain khỏi SDK thay đổi hoặc thay bằng fake ở test; nhiều implementation vẫn có thể chia sẻ sai abstraction nếu semantics khác nhau. “Rule of Three” là câu nhắc xem các use case thực tế, không phải tiêu chuẩn để trì hoãn boundary quan trọng.
+
+Trước khi tạo interface, ghi rõ consumer cần capability nào, ai sở hữu contract, lỗi nào biểu diễn được và implementation nào có thể thay. Sau đó kiểm tra adapter mới có thực sự thay thế được hay interface chỉ phản ánh method của một thư viện cụ thể. Nếu chưa biết semantics chung, duplication nhỏ có thể giữ quyền tiến hóa độc lập.
+
+Test isolation không phải lý do duy nhất: dùng fake database để test query SQL có thể cho cảm giác an toàn sai. Unit test domain thuần và integration test adapter/database giải quyết hai câu hỏi khác nhau.

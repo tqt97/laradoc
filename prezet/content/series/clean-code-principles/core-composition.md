@@ -4,7 +4,7 @@ excerpt: Hiểu rõ nguyên tắc Composition Over Inheritance, cách áp dụng
 category: Clean Code Principles
 tags: [composition, inheritance, flexibility, design]
 date: 2025-10-01
-order: 2
+order: 9
 image: /prezet/img/ogimages/series-clean-code-principles-core-composition.webp
 ---
 
@@ -97,7 +97,7 @@ class Penguin {
 
 ## Phân tích cực sâu
 
-#### 1. Đây chính là Dependency Injection
+#### 1. Object construction dùng constructor injection
 
 ```php
 new Duck(new BirdFlyer());
@@ -106,7 +106,7 @@ new Duck(new BirdFlyer());
 * Không hardcode logic bên trong
 * Inject từ ngoài vào
 
-#### 2. Đây chính là Strategy Pattern
+#### 2. Strategy là một trường hợp composition khi thuật toán hoán đổi
 
 ```php
 $duck = new Duck(new JetFlyer());
@@ -114,7 +114,7 @@ $duck = new Duck(new JetFlyer());
 
 → đổi behavior runtime
 
-#### 3. Đây chính là DIP
+#### 3. DIP được hỗ trợ khi dependency direction đi qua abstraction
 
 ```php
 public function __construct(Flyer $flyer)
@@ -126,7 +126,7 @@ public function __construct(Flyer $flyer)
 
 | Kiểu        | Inheritance  | Composition |
 | ----------- | ------------ | ----------- |
-| Quyết định  | Compile time | Runtime     |
+| Quyết định  | Thường cố định theo type hierarchy | Có thể thay collaborator lúc compose; không mặc nhiên runtime switch |
 | Flexibility | Thấp         | Cao         |
 
 ## Phần 2: Nâng cấp design (real-world PHP)
@@ -265,25 +265,25 @@ Pipeline = chain behavior
 
 ## Best Practices
 
-* Luôn inject qua constructor
+* Inject dependency bắt buộc qua constructor khi điều đó làm contract rõ hơn
 * Không new cứng trong class
 * Interface nhỏ, rõ ràng
 * Delegate logic
 
 ## Advanced Insight
 
-#### 1. Composition = nền tảng của Clean Architecture
+#### 1. Composition có thể hỗ trợ kiến trúc phân lớp
 
-* Use case độc lập
-* Infrastructure tách rời
+* Dependency có thể được compose tại outer boundary
+* Policy và infrastructure cần contract phù hợp; composition một mình không tạo Clean Architecture
 
-#### 2. Composition = enable microservice thinking
+#### 2. Composition giúp tổ chức module nội bộ
 
-* Module hóa system
+* Tổ chức collaborator trong một process; không tự tạo service boundary hay microservice
 
 #### 3. Composition = giảm blast radius
 
-* Change 1 component → không ảnh hưởng hệ thống
+* Có thể khoanh vùng thay đổi nếu collaborator có contract ổn định; không bảo đảm thay đổi không lan truyền
 
 ## Câu hỏi phỏng vấn
 
@@ -296,9 +296,9 @@ Pipeline = chain behavior
 
 **Deep:**
 
-* Runtime flexibility
-* Loose coupling
-* Testable
+* Có thể thay collaborator nếu composition boundary cho phép
+* Contract rõ giúp kiểm soát coupling
+* Test behavior qua capability
 
 </details>
 
@@ -334,9 +334,14 @@ Pipeline = chain behavior
 
 ## Kết luận
 
-Composition không phải là option.
+Composition là lựa chọn mặc định hữu ích khi behavior cần phối hợp/hoán đổi; inheritance vẫn phù hợp khi subtype bảo toàn contract và hierarchy biểu đạt domain ổn định.
 
-Nó là **default mindset** khi thiết kế system hiện đại.
+> Thấy `extends` lần thứ hai là lúc kiểm tra contract và trục thay đổi, không phải bằng chứng hierarchy sai.
 
-> Nếu bạn thấy mình đang viết extends lần thứ 2 → hãy dừng lại.
-> 90% khả năng bạn đang design sai.
+## Composition, DI, Strategy và DIP là các khái niệm liên quan, không đồng nghĩa
+
+Composition là cấu trúc một object sử dụng các collaborator; dependency injection là cách cung cấp collaborator từ bên ngoài; Strategy là một pattern cho họ thuật toán hoán đổi được; DIP là nguyên tắc dependency direction. Một object compose concrete collaborator vẫn là composition nhưng chưa chắc DI hay DIP. Một implementation được inject một lần lúc bootstrap chưa chứng minh cần runtime strategy.
+
+Không phải mọi behavior đều nên inject qua interface. Nếu behavior cố định, nhỏ và không tạo boundary cần test/replace, field/method nội bộ có thể rõ hơn. Kế thừa phù hợp khi subtype bảo toàn contract và quan hệ “is-a” có nghĩa; composition không phải lệnh cấm `extends`.
+
+Ví dụ `Bird/Flyer` minh họa capability, nhưng các loài chim không chia thành bay/không bay bằng một class hierarchy duy nhất trong domain thực. Chọn behavior theo use case và invariant, không khái quát từ ví dụ. Composition giảm coupling chỉ khi contract được thiết kế tốt; nó cũng có thể tạo nhiều wrapper và indirection.

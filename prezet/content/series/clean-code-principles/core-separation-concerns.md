@@ -3,7 +3,7 @@ title: Separation of Concerns là gì? Giải thích từ cơ bản đến Archi
 excerpt: "Hiểu sâu Separation of Concerns (SoC): cách tách lớp, giảm coupling, tăng testability, áp dụng chuẩn trong PHP và Laravel theo tư duy Senior/Architect, kèm ví dụ thực tế và anti-pattern phổ biến."
 tags: [law-of-demeter, coupling, encapsulation, laravel]
 date: 2025-10-10
-order: 9
+order: 11
 image: /prezet/img/ogimages/series-clean-code-principles-core-separation-concerns.webp
 ---
 
@@ -210,10 +210,18 @@ class OrderController extends Controller
 
 **Deep:**
 
-* SRP là implementation của SoC
+* SRP là một heuristic liên quan, không bao trùm toàn bộ SoC
 
 </details>
 
 ## 10. Kết luận
 
 SoC là nền tảng của mọi hệ thống lớn, giúp code sạch, dễ mở rộng và dễ bảo trì.
+
+## Separation of Concerns là cách quản lý biến động
+
+Tách concern không đồng nghĩa tạo một class/layer cho mỗi bước. Một boundary hữu ích thường có contract, owner, lifecycle và lý do thay đổi nhận diện được. Nếu một use case bị phân tán qua Controller, Service, Manager, Handler, Processor và Repository nhưng không boundary nào bảo vệ invariant, số layer chỉ làm flow khó lần theo.
+
+Concerns có thể tách theo policy/implementation, input/output, sync/async, security boundary hoặc ownership team. Chọn theo change scenario: thay provider có cần sửa domain? thay quy tắc giá có phải sửa transport? lỗi notification có được phép rollback đơn hàng? Những câu trả lời này xác định boundary tốt hơn sơ đồ tầng chung.
+
+SoC rộng hơn SRP nhưng không phải “SRP là implementation” theo quan hệ bắt buộc. SRP là một heuristic cụ thể về lý do thay đổi ở module/class; LoD tập trung knowledge/coupling giữa object. Một thiết kế có thể thỏa một nguyên tắc nhưng vẫn cần xem tổng thể.

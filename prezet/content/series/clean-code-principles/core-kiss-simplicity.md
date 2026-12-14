@@ -3,7 +3,7 @@ title: KISS Principle - Đơn giản hóa thiết kế và code (Tránh over-eng
 excerpt: "Hiểu sâu KISS (Simplicity): cách chọn giải pháp đơn giản nhất, tránh over-engineering, áp dụng thực tế với PHP thuần và Laravel."
 tags: [KISS, simplicity, over-engineering, maintainability]
 date: 2025-10-07
-order: 7
+order: 3
 image: /prezet/img/ogimages/series-clean-code-principles-core-kiss-simplicity.webp
 ---
 
@@ -61,39 +61,49 @@ class AccessManager {
 ### ✅ Giải pháp đơn giản
 
 ```php
+function hasRequiredLevel(string $grantedLevel, string $action): bool
+{
+    $rankByLevel = ['read' => 1, 'write' => 2, 'admin' => 3];
+    $requiredRankByAction = ['read' => 1, 'write' => 2, 'delete' => 3];
+
+    $grantedRank = $rankByLevel[$grantedLevel] ?? null;
+    $requiredRank = $requiredRankByAction[$action] ?? null;
+
+    // Không biết action/level thì deny; không fallback sang admin.
+    if ($grantedRank === null || $requiredRank === null) {
+        return false;
+    }
+
+    return $grantedRank >= $requiredRank;
+}
+
 function canUserAccessDocument(array $user, array $document, string $action): bool
 {
-    // Admin toàn quyền
-    if ($user['role'] === 'admin') {
+    // Validate action trước cả nhánh admin/owner.
+    if (!in_array($action, ['read', 'write', 'delete'], true)) {
+        return false;
+    }
+
+    $userId = $user['id'] ?? null;
+    if ($userId === null) {
+        return false;
+    }
+
+    if (($user['role'] ?? null) === 'admin') {
         return true;
     }
 
-    // Owner toàn quyền
-    if ($document['owner_id'] === $user['id']) {
+    if (($document['owner_id'] ?? null) === $userId) {
         return true;
     }
 
-    // Tìm permission
-    foreach ($document['permissions'] as $permission) {
-        if ($permission['user_id'] === $user['id']) {
-            return hasRequiredLevel($permission['level'], $action);
+    foreach ($document['permissions'] ?? [] as $permission) {
+        if (($permission['user_id'] ?? null) === $userId) {
+            return hasRequiredLevel((string) ($permission['level'] ?? ''), $action);
         }
     }
 
     return false;
-}
-
-function hasRequiredLevel(string $level, string $action): bool
-{
-    $hierarchy = ['read', 'write', 'admin'];
-
-    $required = [
-        'read' => 'read',
-        'write' => 'write',
-        'delete' => 'admin'
-    ][$action] ?? 'admin';
-
-    return array_search($level, $hierarchy) >= array_search($required, $hierarchy);
 }
 ```
 
@@ -315,3 +325,11 @@ KISS giúp:
 * Ship nhanh
 * Ít bug
 * Maintain dễ
+
+## Đơn giản là giảm tổng chi phí sở hữu
+
+Giải pháp ít class nhất không luôn đơn giản nhất nếu nó giấu policy, làm authorization không kiểm chứng được hoặc dồn nhánh vào một hàm khổng lồ. Hãy tính cả chi phí vận hành, observability, security review và migration. Một policy engine có thể hợp lý khi rule được quản trị/version hóa bởi nghiệp vụ; một hàm thuần đủ tốt khi rule ít và thay đổi cùng code.
+
+Ví dụ permission cần fail closed: action hoặc level không biết phải bị từ chối, không được map mặc định thành `admin`. Với production, dùng type/enum và dữ liệu đã validate thay vì associative array tùy ý; kiểm tra authorization ở server và giữ rule ở một boundary có thể test. Đừng hy sinh correctness để có một ví dụ ngắn.
+
+YAGNI không loại bỏ các yêu cầu đã biết như audit, authorization, data retention hay compatibility. Nó ngăn xây capability chưa có bằng chứng; quyết định cần ghi cả chi phí bỏ qua và chi phí chuẩn bị trước.

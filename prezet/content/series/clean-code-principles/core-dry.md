@@ -41,7 +41,8 @@ class OrderService {
         $total = 0;
 
         foreach ($items as $item) {
-            $total += $item['price'] * $item['quantity'];
+            // Ví dụ dùng float cho dễ đọc; không dùng float cho tiền production.
+        $total += $item['price'] * $item['quantity'];
         }
 
         // ❌ duplicated rule
@@ -221,7 +222,7 @@ config('pricing.discount_rate');
 
 #### Rule of Three
 
-* Lặp 3 lần → extract
+* Lặp lại là tín hiệu review, không phải ngưỡng bắt buộc để extract.
 
 #### Khi là business rule
 
@@ -324,4 +325,12 @@ Mà là:
 
 > giảm số nơi chứa sự thật
 
-Nếu một rule tồn tại ở nhiều nơi → system của bạn đang có rủi ro bug rất lớn.
+Nếu cùng một knowledge/rule có nhiều bản authoritative và chúng có thể drift, hãy xác định owner hoặc chấp nhận duplication có chủ đích giữa các boundary độc lập.
+
+## DRY là đồng bộ tri thức, không phải gom mọi đoạn giống nhau
+
+Hai đoạn giống cú pháp có thể biểu diễn hai quyết định khác nhau; một rule nghiệp vụ giống nhau có thể được lặp dưới hai cách viết khác nhau. DRY cần được đánh giá theo lý do thay đổi và semantics, không theo diff text. Nếu hai rule đang có owner/roadmap khác nhau, ép chúng dùng chung implementation có thể tạo coupling và khiến một thay đổi phá consumer còn lại.
+
+“Rule of Three” chỉ là heuristic để chờ hiểu thêm use case, không phải ngưỡng bắt buộc. Trích xuất sớm vẫn đúng khi invariant quan trọng cần một boundary duy nhất; giữ duplication có chủ ý cũng đúng khi hai miền độc lập. Trước khi extract, liệt kê consumer và chốt contract; sau đó test hành vi từng use case thay vì chỉ test helper.
+
+Bài này bao quát khái niệm DRY và trade-off. Bài Extraction tập trung quy trình refactor; bài SSOT tập trung ownership, source of truth và replication ở nhiều boundary. Ba bài dùng chung khái niệm nhưng có câu hỏi thiết kế khác nhau.
