@@ -39,6 +39,20 @@ return [
         ],
     ],
 
+    'laravel_tips' => [
+        'enabled' => env('FEATURE_LARAVEL_TIPS_ENABLED', true),
+        'roles' => [],
+        'show' => true,
+        'location' => 'header-left',
+        'description' => 'Laravel tips có giải thích và ví dụ code có thể sao chép.',
+        'ui' => [
+            'text' => 'Laravel Tips',
+            'route' => 'laravel-tips.index',
+            'route_active' => 'laravel-tips*',
+            'icon' => 'prezet.icon-laravel-tip',
+        ],
+    ],
+
     'knowledge' => [
         'enabled' => env('FEATURE_KNOWLEDGE_ENABLED', true),
         'roles' => [],
@@ -82,6 +96,7 @@ return [
 
     'snippets' => [
         'enabled' => env('FEATURE_SNIPPETS_ENABLED', true),
+        'show_in_header' => env('FEATURE_SNIPPETS_SHOW_IN_HEADER', false),
         'roles' => [],
         'show' => true,
         'location' => 'header-left',

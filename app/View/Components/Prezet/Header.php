@@ -36,6 +36,10 @@ class Header extends Component
         $items = [];
 
         foreach ($features as $key => $config) {
+            if (! config("features.{$key}.show_in_header", true)) {
+                continue;
+            }
+
             $ui = $config['ui'] ?? [];
 
             $route = $ui['route'] ?? '#';

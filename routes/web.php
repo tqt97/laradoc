@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\FeatureController as AdminFeatureController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\ImageGalleryController;
 use App\Http\Controllers\KnowledgeController;
+use App\Http\Controllers\LaravelTipController;
 use App\Http\Controllers\LinkController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\PermissionController;
@@ -70,6 +71,14 @@ Route::middleware('feature:snippets')->group(function () {
     Route::get('snippets/{slug}', [SnippetController::class, 'show'])->name('snippets.show');
     Route::get('snippets/{slug}/edit', [SnippetController::class, 'edit'])->name('snippets.edit');
     Route::put('snippets/{slug}', [SnippetController::class, 'update'])->name('snippets.update');
+});
+
+// Curated Laravel tips
+Route::middleware('feature:laravel_tips')->group(function () {
+    Route::get('laravel-tips', [LaravelTipController::class, 'index'])->name('laravel-tips.index');
+    Route::get('laravel-tips/{slug}', [LaravelTipController::class, 'show'])
+        ->where('slug', '[a-z0-9-]+')
+        ->name('laravel-tips.show');
 });
 
 // Ideas feature
