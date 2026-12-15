@@ -9,18 +9,14 @@ tags: [api, performance, optimization, pagination]
 
 API chậm có thể do queueing, DB, downstream, serialization, network hoặc client render. Trước khi đổi code, ghi baseline p50/p95/p99, throughput, error rate, query count/time, payload bytes và dependency latency. Tối ưu thành phần chiếm critical path; giảm số query mà làm mỗi query trả hàng triệu row chưa phải cải thiện.
 
-## Pagination là contract
-
-Offset pagination dễ hiểu và hỗ trợ nhảy trang, nhưng offset lớn có thể buộc DB scan/skip nhiều row và kết quả dịch chuyển khi dữ liệu thay đổi. Cursor/keyset pagination dựa trên ordering ổn định (thường gồm timestamp và unique tie-breaker) để lấy trang kế tiếp; không thể mặc định chỉ dùng `id > last_id` nếu sort theo cột khác, key không unique hoặc cần nhảy đến trang tùy ý.
-
-Giới hạn page size, validate cursor và định nghĩa behavior khi record bị insert/update giữa các page. Index phải hỗ trợ filter + ordering theo thứ tự phù hợp. Cursor token nên được encode/sign nếu caller không được phép sửa điều kiện/query state; authorization vẫn kiểm tra ở mỗi request.
+Pagination tác động query plan, payload và client navigation cùng lúc. Chọn offset khi cần nhảy trang/tổng trang; chọn keyset khi duyệt tuần tự được và có ordering/index ổn định. Page size phải có trần, còn token phải gắn với đúng filter/sort và không thay authorization. Chi tiết thứ tự, continuation predicate, consistency khi dữ liệu đổi và cursor integrity nằm trong [API Cursor Pagination](/blogs/api/api-pagination-cursor-contract).
 
 ## Query, payload và compression
 
-Eager loading giải quyết N+1 khi endpoint cần relation, nhưng chỉ select field cần và tránh tải graph không được serialize. API Resource/DTO làm rõ public contract và ngăn vô tình lộ column; chúng không tự giảm query. Đo SQL plan, cardinality và hydration time riêng.
+Eager loading giải quyết N+1 khi endpoint cần relation, nhưng chỉ select field cần và tránh tải graph không được serialize. API Resource/DTO làm rõ public contract và ngăn vô tình lộ column; chúng không tự giảm query. Đo SQL plan, cardinality và hydration time riêng; xem [N+1 và Eloquent hydration](/blogs/experience/n-plus-1-hieu-lam) khi bottleneck nằm ở relation loading.
 
 Compression có lợi cho payload đủ lớn và client/network phù hợp, nhưng tiêu tốn CPU và có thể vô ích với nội dung đã nén. Cấu hình ở edge/server có gzip/Brotli theo `Accept-Encoding`, kiểm `Vary`, cache variant và tránh nén response nhạy cảm trong bối cảnh compression side-channel. Không mặc định payload giảm một tỷ lệ cố định.
 
-Cache theo semantics: key phải bao gồm mọi dimension ảnh hưởng response (tenant, locale, permission, filter); invalidation/freshness phải có contract. HTTP conditional requests (`ETag`, `If-None-Match`) có thể giảm transfer nhưng không giảm chi phí tính response nếu server vẫn làm toàn bộ truy vấn.
+Cache theo semantics: key phải bao gồm mọi dimension ảnh hưởng response (tenant, locale, permission, filter); invalidation/freshness phải có contract. Conditional request giúp giảm transfer khi representation chưa đổi, nhưng không giảm chi phí tính response nếu server vẫn làm toàn bộ truy vấn. Xem [ETag và HTTP cache](/blogs/api/api-caching-etag) cho validator/revalidation và [Laravel Cache](/blogs/laravel/laravel-cache) cho cache-aside, invalidation và stampede.
 
 Với export lớn, ưu tiên asynchronous job + object storage/download token khi latency/response size không phù hợp request đồng bộ. Streaming giảm buffer ở một số tầng nhưng không làm dữ liệu nhỏ hơn, và cần xử lý client disconnect, timeout, backpressure, transaction lifetime, driver buffering và partial response. Đo lại end-to-end sau mỗi thay đổi và kiểm regression trên endpoint tương tự.
