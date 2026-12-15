@@ -9,6 +9,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class IncrementPostView implements ShouldQueue
 {
@@ -18,7 +19,9 @@ class IncrementPostView implements ShouldQueue
      * Create a new job instance.
      */
     public function __construct(
-        public int $postId
+        public int $postId,
+        public string $eventId = '',
+        public ?string $viewedAt = null,
     ) {}
 
     /**
@@ -26,9 +29,22 @@ class IncrementPostView implements ShouldQueue
      */
     public function handle(): void
     {
-        // Sử dụng model PrezetDocument đã được cấu hình connection 'prezet'
-        PrezetDocument::where('id', $this->postId)->increment('views', 1, [
-            'real_views' => DB::raw('real_views + 1'),
-        ]);
+        $connection = DB::connection('prezet');
+
+        $connection->transaction(function () use ($connection): void {
+            $inserted = $connection->table('document_view_events')->insertOrIgnore([
+                'id' => $this->eventId ?: (string) Str::uuid(),
+                'document_id' => $this->postId,
+                'viewed_at' => $this->viewedAt ?? now()->toDateTimeString(),
+            ]);
+
+            if ($inserted === 0) {
+                return;
+            }
+
+            PrezetDocument::whereKey($this->postId)->increment('views', 1, [
+                'real_views' => DB::raw('real_views + 1'),
+            ]);
+        });
     }
 }

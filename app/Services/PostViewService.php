@@ -46,7 +46,7 @@ class PostViewService
         Cache::put($cacheKey, true, now()->addMinutes($this->ttl));
 
         // 4. Queueing: Đẩy vào queue để xử lý tăng view ngầm, không block request của người dùng
-        IncrementPostView::dispatch($doc->id);
+        IncrementPostView::dispatch($doc->id, (string) Str::uuid(), now()->toDateTimeString());
     }
 
     /**
