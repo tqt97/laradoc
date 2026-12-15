@@ -20,6 +20,9 @@
                     <x-nav-link :href="route('roles.index')" :active="request()->routeIs('roles.index')">
                         {{ __('Roles & Permissions') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('admin.analytics.views')" :active="request()->routeIs('admin.analytics.*')">
+                        {{ __('Lượt truy cập') }}
+                    </x-nav-link>
                     @endrole
                     
                     @feature('dashboard_analytics')
@@ -89,6 +92,9 @@
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('admin.features.index')" :active="request()->routeIs('admin.features.*')">
                 {{ __('Features') }}
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('admin.analytics.views')" :active="request()->routeIs('admin.analytics.*')">
+                {{ __('Lượt truy cập') }}
             </x-responsive-nav-link>
             @endrole
 

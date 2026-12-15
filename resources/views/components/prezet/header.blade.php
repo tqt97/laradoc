@@ -157,6 +157,10 @@
                                 </svg>
                                 Features
                             </a>
+                            <a href="{{ route('admin.analytics.views') }}"
+                                class="flex items-center gap-3 px-4 py-3 text-sm font-bold text-zinc-700 dark:text-zinc-300 hover:bg-primary-50/80 dark:hover:bg-zinc-900 rounded-2xl transition-all">
+                                Lượt truy cập
+                            </a>
                             @endrole
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf

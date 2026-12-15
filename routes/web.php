@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\FeatureController as AdminFeatureController;
+use App\Http\Controllers\Admin\ViewAnalyticsController;
 use App\Http\Controllers\IdeaController;
 use App\Http\Controllers\ImageGalleryController;
 use App\Http\Controllers\KnowledgeController;
@@ -33,6 +34,7 @@ Route::middleware(['auth', 'role:super-admin'])->group(function () {
     Route::delete('permissions/{permission}', [PermissionController::class, 'destroy'])->name('permissions.destroy');
 
     Route::resource('features', AdminFeatureController::class, ['as' => 'admin']);
+    Route::get('admin/analytics/views', [ViewAnalyticsController::class, 'index'])->name('admin.analytics.views');
 });
 
 // Breeze Auth Routes (must be before Prezet wildcard)

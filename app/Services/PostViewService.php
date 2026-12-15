@@ -20,6 +20,10 @@ class PostViewService
      */
     public function track(PrezetDocument $doc): void
     {
+        if (in_array(request()->ip(), config('analytics.excluded_ips', []), true)) {
+            return;
+        }
+
         // 1. Bot Detection: Bỏ qua nếu là bot hoặc crawler
         if ($this->isBot()) {
             return;

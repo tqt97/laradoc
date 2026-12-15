@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 
 class IncrementPostView implements ShouldQueue
 {
@@ -26,6 +27,8 @@ class IncrementPostView implements ShouldQueue
     public function handle(): void
     {
         // Sử dụng model PrezetDocument đã được cấu hình connection 'prezet'
-        PrezetDocument::where('id', $this->postId)->increment('views');
+        PrezetDocument::where('id', $this->postId)->increment('views', 1, [
+            'real_views' => DB::raw('real_views + 1'),
+        ]);
     }
 }
