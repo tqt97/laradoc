@@ -51,6 +51,10 @@ State ánh xạ Terraform address với remote object và có thể chứa secre
 
 Locking ngăn nhiều apply đồng thời trên cùng state; nó không thay review hay tách blast radius. Chia state theo boundary ownership/permission/recovery có ý nghĩa, không chia tùy tiện để tránh quản lý dependency. Trước import/state surgery, backup state, xác nhận account/region/workspace và hiểu rõ lệnh chỉ bỏ tracking hay thực sự destroy resource.
 
+Remote state cần ba thuộc tính được kiểm tra riêng: chỉ đúng principal/environment đọc hoặc ghi; có cơ chế khóa được backend hỗ trợ để serialize thao tác; và có phiên bản/backup cùng quyền phục hồi độc lập với quyền apply. Mã hóa backend không xóa độ nhạy của state. Không đưa state hoặc saved plan lên artifact công khai, ticket hay log CI; plan có thể chứa giá trị nhạy cảm ngay cả khi terminal che bớt chúng.
+
+Workspace là cách phân biệt state cùng cấu hình trong một số workflow, không phải ranh giới bảo mật tự động. Nếu production cần IAM, approval, backend key và lịch phục hồi khác staging, hãy chứng minh các ranh giới đó tồn tại trong cấu hình/backend thay vì chỉ dựa vào tên workspace. Không để pipeline chọn account/region chỉ từ biến có thể bị PR không tin cậy sửa.
+
 ## Drift và thay đổi ngoài Terraform
 
 Console hotfix tạo drift. Trước lần apply sau, so plan với thay đổi mong muốn: import resource, sửa configuration để phản ánh thực tế, hoặc revert hotfix theo quy trình. Không xóa state entry để “đồng bộ”; thao tác đó có thể khiến Terraform tạo lại resource hoặc mất liên kết quản lý. Ghi owner và cách xử lý emergency change để drift không thành trạng thái lâu dài.
@@ -59,4 +63,10 @@ Console hotfix tạo drift. Trước lần apply sau, so plan với thay đổi 
 
 PR có thể chạy `fmt`, validate và plan với credential tối thiểu cần thiết. Apply production nên dùng protected environment/approval và identity ngắn hạn khi hạ tầng hỗ trợ. Lưu ai áp dụng, commit/plan được duyệt, account/region/state key và kết quả apply. Tách quyền deploy ứng dụng khỏi quyền thay IAM/network nếu mô hình rủi ro yêu cầu.
 
+Plan chỉ là ảnh chụp dự kiến tại thời điểm tạo; remote resource hoặc state có thể đổi trước lúc apply. Nếu workflow áp dụng saved plan, bảo vệ file, thời hạn và identity tạo nó; nếu tạo plan mới ở bước apply, review trước đó không còn chứng minh chính xác cùng tập thay đổi. Không tự động approve mọi plan của pull request: code HCL có thể mở network, cấp IAM rộng, thay encryption hoặc destroy dữ liệu. Policy-as-code có thể chặn mẫu rủi ro lặp lại, nhưng cần exception có owner và audit.
+
+Khi apply thất bại giữa chừng, một phần resource có thể đã thay đổi và state có thể đã cập nhật từng phần. Đừng chạy lại mù quáng hoặc xóa state để “reset”. Lấy state hiện tại, kiểm resource ngoài thực tế, đọc lỗi provider, rồi tạo plan mới trước khi hành động. Với resource tạo thủ công, import phải gắn đúng remote ID vào address dự kiến; sau import, điều chỉnh HCL để plan không thay thế resource ngoài ý muốn.
+
 Thử flow trên sandbox trước khi quản lý resource có dữ liệu: tạo, update, destroy, import và restore state. Thay đổi IAM/network/DB có thể gây outage hoặc mất dữ liệu; Terraform không tự cung cấp rollback cho mọi resource. Viết kế hoạch phục hồi riêng cho thao tác phá hủy và kiểm phương án backup/restore.
+
+Chọn module boundary theo vòng đời và quyền sở hữu: module hóa lặp lại có contract ổn định, không bọc mọi resource thành module nhỏ khó truy vết. Giữ module input/output rõ, tránh output secret nếu caller không cần và nâng module/provider theo đợt có diff review. Với thay đổi phá hủy, chia pha nếu có thể: tạo resource mới, chuyển traffic/data, xác nhận rồi mới bỏ cũ. Nếu nhà cung cấp không hỗ trợ rollback, đường phục hồi là một thay đổi mới hoặc restore dữ liệu, không phải “terraform undo”.
