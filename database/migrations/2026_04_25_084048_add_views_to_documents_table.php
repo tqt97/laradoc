@@ -11,9 +11,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::connection('prezet')->table('documents', function (Blueprint $table) {
-            $table->unsignedBigInteger('views')->default(0)->after('content_type');
-        });
+        $schema = Schema::connection('prezet');
+
+        if (! $schema->hasColumn('documents', 'views')) {
+            $schema->table('documents', function (Blueprint $table): void {
+                $table->unsignedBigInteger('views')->default(0)->after('content_type');
+            });
+        }
     }
 
     /**
@@ -21,8 +25,12 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::connection('prezet')->table('documents', function (Blueprint $table) {
-            $table->dropColumn('views');
-        });
+        $schema = Schema::connection('prezet');
+
+        if ($schema->hasColumn('documents', 'views')) {
+            $schema->table('documents', function (Blueprint $table): void {
+                $table->dropColumn('views');
+            });
+        }
     }
 };
