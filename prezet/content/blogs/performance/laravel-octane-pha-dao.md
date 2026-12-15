@@ -1,6 +1,6 @@
 ---
-title: "Laravel Octane: Phá bỏ giới hạn hiệu năng của PHP-FPM"
-excerpt: "Tìm hiểu sâu về Laravel Octane, cách nó sử dụng Swoole và RoadRunner để giữ ứng dụng luôn trong RAM, xử lý hàng nghìn request mỗi giây và những lưu ý \"sống còn\" về State Management."
+title: "Laravel Octane: worker dài hạn, state isolation và rollout"
+excerpt: "Đánh giá Octane theo bootstrap cost và concurrency; kiểm state qua request, memory growth, dependency lifecycle và khả năng rollback."
 date: 2026-04-18
 category: Performance
 image: /prezet/img/ogimages/blogs-performance-laravel-octane-pha-dao.webp
@@ -9,39 +9,42 @@ tags: [laravel, octane, performance, swoole, roadrunner, high-availability]
 
 Trong mô hình PHP-FPM phổ biến, request mới chạy qua lifecycle ứng dụng mới; OPcache có thể giữ compiled bytecode nên “đọc lại hàng trăm file” không đồng nghĩa parse/compile lại toàn bộ source. Laravel vẫn chịu chi phí bootstrap/container cho request. Octane giữ worker sống qua nhiều request để khấu hao một phần chi phí khởi tạo, đổi lại ứng dụng phải quản lý state và lifetime dài hơn.
 
-## 1. Cơ chế hoạt động: Từ "Request-based" sang "Worker-based"
+## Runtime đổi từ request lifecycle sang worker dài hạn
 
-Trong mô hình PHP-FPM truyền thống, PHP là một ngôn ngữ "Shared-nothing": mỗi request là một thế giới riêng, chạy xong rồi chết (stateless).
+PHP-FPM worker process có thể phục vụ nhiều request tuần tự. Framework khởi tạo và kết thúc request/application lifecycle cho từng request; OPcache giữ bytecode nhưng không đồng nghĩa giữ nguyên application container an toàn giữa các request. Không nên mô tả process PHP là “mỗi request khởi động rồi chết”.
 
-Laravel Octane thay đổi luật chơi bằng cách chạy ứng dụng dưới dạng **Worker**.
+Octane giữ application worker sống và tái sử dụng qua nhiều request để khấu hao bootstrap. Tác động hiệu năng phụ thuộc tỷ lệ bootstrap trên critical path; nếu request chủ yếu chờ DB hoặc upstream, Octane không làm dependency nhanh hơn. Nếu tăng concurrency, DB connection pool và downstream capacity có thể thành bottleneck sớm hơn.
 
-- Nó boot Laravel framework **duy nhất 1 lần** và giữ toàn bộ instance đó trong RAM.
-- Khi có request đến, Worker chỉ việc thực thi logic nghiệp vụ (Controller/Action) và trả về kết quả ngay lập tức.
-- Kết quả phụ thuộc tỷ trọng bootstrap so với DB/network/CPU, server config và concurrency. Không có latency/throughput cố định do bật Octane; benchmark cùng endpoint, payload, PHP extension, số worker và dependency trước/sau.
+| Dữ liệu/đối tượng | Lifetime mong muốn | Rủi ro khi giữ qua request |
+|---|---|---|
+| Config bất biến và compiled metadata | Worker/application | Thay đổi runtime có thể không được thấy cho đến khi worker restart |
+| Authenticated user, request, locale | Request | Request kế tiếp có thể quan sát principal/context cũ |
+| Mutable collection/static cache không bounded | Có giới hạn hoặc request-scoped | Tăng memory theo thời gian, dữ liệu cũ hoặc cross-request leak |
+| DB client/HTTP client | Worker nếu connection lifecycle hỗ trợ | Stale connection, timeout và cleanup phải theo driver |
 
-## 2. Swoole vs RoadRunner: Chọn phe nào?
+Không phải mọi singleton đều lỗi. Rủi ro là state mutable phụ thuộc request bị giữ trong object sống lâu, hoặc resource ngoài không được quản lý qua reconnect/recycle.
 
-Octane hỗ trợ 2 "động cơ" chính:
+## Chọn runtime theo compatibility và vận hành
+
+Octane có thể chạy với các application server như Swoole hoặc RoadRunner:
 
 - **Swoole:** PHP extension cung cấp server/runtime và coroutine APIs. Coroutine concurrency không đồng nghĩa code PHP tùy ý chạy song song trên nhiều thread; phải hiểu hook, blocking call và extension compatibility.
-- **RoadRunner:** Worker PHP được quản lý bởi binary Go và giao tiếp qua process protocol. Cả hai runtime đều có yêu cầu version, deployment và lifecycle riêng; lựa chọn theo extension cần dùng, operating model và khả năng debug, không theo tuyên bố “ổn định hơn” chung chung.
+- **RoadRunner:** Worker PHP được quản lý bởi binary Go và giao tiếp qua process protocol. Cả hai runtime có yêu cầu version, extension và lifecycle riêng; kiểm đúng phiên bản Octane/runtime cùng dependency của ứng dụng trước khi chọn.
 
-## 3. "Hố tử thần": Vấn đề về State Management
+Chạy test compatibility cho extension, signal handling, graceful shutdown, health check, worker restart và deploy artifact. Không suy ra coroutine/concurrency an toàn chỉ từ việc cài Swoole: blocking I/O có thể vẫn chặn worker, và coroutine không làm mọi đoạn PHP tự chạy song song.
 
-Vì ứng dụng nằm trong RAM mãi mãi, bạn không còn sự bảo vệ của mô hình "Shared-nothing". Đây là nơi các bug Senior xuất hiện:
+## Kiểm soát state và memory qua nhiều request
 
-### 3.1 Memory Leak
+Không lưu principal, request, mutable collection hay per-request cache vào property sống lâu. Truyền context vào method; nếu dependency cần reset, dùng lifecycle hook được hỗ trợ bởi đúng version và xác nhận bằng test trên cùng worker.
 
-Nếu bạn thêm một phần tử vào mảng `static` trong class ở mỗi request, mảng đó sẽ to dần lên theo thời gian và làm server hết RAM (OOM).
+Thiết kế test state isolation bằng hai request tuần tự trên cùng worker: user A rồi user B; tenant A rồi tenant B; locale A rồi locale B. So cả response, log context và query scope. Test chạy mỗi request trên process mới có thể bỏ sót lỗi này.
 
-### 3.2 State Leak (Rò rỉ dữ liệu)
+Theo dõi RSS/memory theo số request xử lý, không chỉ memory ở thời điểm startup. Một đường tăng ổn định có thể chỉ ra reference bị giữ, cache không bounded hoặc buffer; đặt ngưỡng recycle theo khả năng vận hành và điều tra nguyên nhân thay vì xem recycle là cách sửa leak.
 
-Service sống lâu có thể giữ mutable request/user data nếu developer ghi dữ liệu đó vào property static/singleton. Request kế tiếp trên cùng worker có thể quan sát state cũ nếu lifecycle không reset. Không phải mọi singleton đều unsafe; rủi ro nằm ở state phụ thuộc request được giữ qua boundary. Không lưu principal, request, mutable collection hay per-request cache vào object sống lâu trừ khi framework bảo đảm reset và behavior đó đã được kiểm chứng.
+## Benchmark và rollout
 
-## 4.Câu hỏi nhanh
+So cùng request contract trên runtime thực tế: validation, authorization, serialization, DB và downstream đều giữ nguyên. Tách warm/cold start; cố định PHP build/extensions, worker count, concurrency, payload, connection pool và dataset. Ghi p50/p95/p99, throughput, error rate, CPU, RSS theo thời gian, DB connections, queueing và upstream latency.
 
-Không dựa vào một cấu hình “flush mọi custom singleton” nếu chưa xác minh trên Octane version/worker đang chạy. Cách an toàn nhất thường là stateless service: truyền dữ liệu request vào method, không giữ nó trong property. Nếu dependency cần reset, dùng lifecycle hook/documented listener của đúng version, viết test hai request liên tiếp trên cùng worker với hai user khác nhau và quan sát state đã được xóa.
+Canary một phần traffic, kiểm error rate và memory sau nhiều chu kỳ request, thử graceful restart trong deploy rồi giữ đường rollback về FPM. Đọc đúng tài liệu phiên bản đang deploy cho worker recycling, lifecycle callback và process manager; không sao chép config từ version khác.
 
-## 5. Kết luận
-
-Chỉ cân nhắc Octane khi profile cho thấy bootstrap/runtime overhead đáng kể và workload có đủ concurrency để lợi ích vượt chi phí vận hành. Trước rollout, kiểm state leakage, memory growth, worker recycle, graceful shutdown, extension compatibility và queue/HTTP lifecycle. Đo p95/p99, throughput, CPU/memory và error rate; giữ canary/rollback. Persistent worker không tự giải quyết DB bottleneck, và PHP-FPM có thể phù hợp hơn nếu ứng dụng stateless nhưng chủ yếu chờ I/O.
+Chọn Octane khi profile cho thấy bootstrap là phần đáng kể của latency và team có thể vận hành worker dài hạn. Nếu DB/network chiếm phần chính, tối ưu query, pool và downstream trước; FPM có thể là lựa chọn đơn giản hơn. Quyết định cần dựa trên lợi ích đo được sau khi tính chi phí state isolation, capacity và rollout.

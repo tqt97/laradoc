@@ -1,38 +1,42 @@
 ---
-title: "PHP Fiber & Concurrency: Kỷ nguyên lập trình bất đồng bộ mới"
-excerpt: "Tìm hiểu sâu về Fiber trong PHP 8.1, cách nó thay đổi tư duy lập trình tuần tự và so sánh với Coroutines trong Go hay Event Loop của Node.js."
+title: "PHP Fibers: primitive suspend/resume, không phải async runtime"
+excerpt: "Hiểu ranh giới của Fiber, scheduler và non-blocking I/O; tránh nhầm concurrency với parallelism hoặc loại bỏ race condition."
 date: 2026-04-18
 category: PHP
 image: /prezet/img/ogimages/blogs-php-php-fiber-concurrency.webp
 tags: [php, fiber, concurrency, asynchronous, internals]
 ---
 
-Trước PHP 8.1, lập trình bất đồng bộ (Async) trong PHP thường dựa trên các extension như Swoole hoặc thư viện như ReactPHP/Amp với cú pháp Callback hoặc Promise khá cồng kềnh. **Fiber** xuất hiện như một "low-level primitive" giúp quản lý các luồng thực thi (concurrency) một cách tự nhiên hơn.
+Fiber là primitive cho phép suspend một call stack PHP và resume nó sau đó. Nó không tự tạo event loop, scheduler, non-blocking socket, cancellation policy hay thread pool. Muốn chờ nhiều I/O đồng thời, ứng dụng cần runtime/thư viện điều phối Fiber và các API I/O có thể nhường quyền.
 
-## 1. Fiber là gì?
+## Quan sát vòng đời suspend/resume
 
-Fiber là các "luồng" nhẹ (lightweight threads) cho phép bạn tạm dừng (suspend) một hàm và tiếp tục (resume) nó tại chính thời điểm đó. Khác với luồng (Thread) của hệ điều hành, Fiber được quản lý hoàn toàn bởi PHP Engine (Zend Engine), giúp tiết kiệm tài nguyên cực lớn.
+```php
+<?php
 
-## 2. Bản chất: "Cooperative Multitasking"
+$fiber = new Fiber(static function (): string {
+    $value = Fiber::suspend('waiting');
 
-Fiber không chạy song song (parallel) thực sự như đa nhân CPU. Nó hoạt động theo cơ chế "hợp tác": Một Fiber phải chủ động nhường quyền điều khiển thì Fiber khác mới được chạy. Điều này giúp tránh hoàn toàn lỗi **Race Condition** mà các ngôn ngữ đa luồng như Java thường gặp phải.
+    return 'received: '.$value;
+});
 
-## 3. Tại sao Fiber lại quan trọng?
+$suspendedValue = $fiber->start();       // 'waiting'
+$fiber->resume('response from caller');
+$result = $fiber->getReturn();            // 'received: response from caller'
+```
 
-Nó cho phép các Framework (như Laravel Octane hoặc ReactPHP) xử lý hàng nghìn kết nối I/O (gọi DB, gọi API) mà không làm "block" toàn bộ server.
+`start()` chạy Fiber đến khi nó suspend hoặc kết thúc. `resume()` tiếp tục tại điểm suspend; giá trị truyền vào trở thành kết quả của lời gọi `Fiber::suspend()`. `getReturn()` chỉ đọc được sau khi Fiber kết thúc bình thường. Vòng đời, mapping Fiber với request và cách chuyển exception vẫn là trách nhiệm của lớp điều phối.
 
-## 4.Câu hỏi nhanh
+## Fiber không đồng nghĩa với concurrency tự động
 
-**Câu hỏi:** Phân biệt sự khác biệt về mặt kiến trúc giữa **Fiber** của PHP và **Goroutine** của Go?
+Nếu chương trình gọi một hàm blocking thông thường bên trong Fiber, lời gọi đó vẫn block thread/process đang chạy. Chỉ các API được tích hợp với scheduler mới có thể suspend thay vì chặn. Vì vậy đổi một vòng lặp tuần tự thành nhiều Fiber mà không có scheduler và non-blocking I/O thường không giảm latency.
 
-**Trả lời:**
+Concurrency là xen kẽ tiến trình; parallelism là thực thi đồng thời trên nhiều core. Fiber tự thân không chạy PHP code song song trên nhiều core. Runtime khác có thể dùng process/thread để đạt parallelism, nhưng đó là tầng khác với primitive Fiber.
 
-- **Go (Preemptive):** Goroutine được điều phối bởi Scheduler của Go. Runtime có thể ngắt một Goroutine bất cứ lúc nào để ưu tiên luồng khác. Nó có thể chạy song song thực sự trên nhiều nhân CPU.
-- **PHP Fiber (Cooperative):** PHP Fiber chỉ dừng lại khi bạn gọi `Fiber::suspend()`. Nó chạy trên một luồng duy nhất của tiến trình PHP. Nó tập trung vào việc tối ưu hóa I/O chờ đợi hơn là tính toán song song.
+Cooperative scheduling cũng không loại race condition. Hai Fiber có thể xen kẽ giữa các điểm suspend: một đoạn “đọc số dư, rồi ghi số dư” có thể bị Fiber khác chen vào nếu thao tác chứa điểm nhường hoặc đi qua scheduler. Bảo vệ invariant bằng transaction, atomic operation, lock/fencing hay version check tùy tài nguyên; đừng dựa vào giả định “một thread nên không thể có race”.
 
-**Câu hỏi mẹo:** Fiber có giúp xử lý mảng 10 triệu phần tử nhanh hơn không?
-**Trả lời:** Không. Fiber giải quyết bài toán "đợi" (I/O Bound). Với bài toán tính toán (CPU Bound), Fiber thậm chí còn làm chậm hơn một chút do chi phí chuyển đổi ngữ cảnh (Context Switching).
+## Khi nào dùng và cần kiểm gì
 
-## 5. Kết luận
+Fiber hữu ích cho thư viện/runtime muốn giữ cú pháp tuần tự trong khi scheduler quản lý I/O chờ, hoặc để xây abstraction concurrency cấp cao. Ở tầng ứng dụng, ưu tiên API concurrency của framework/runtime nếu nó cung cấp giới hạn, timeout, exception propagation và cancellation rõ ràng; tự điều phối Fiber là thêm một scheduler cần vận hành.
 
-Fiber không dành cho tất cả mọi người, nhưng nếu bạn đang xây dựng các hệ thống cần throughput cao, hiểu về Fiber là chìa khóa để làm chủ hiệu năng PHP hiện đại.
+Trước khi áp dụng, xác nhận các dependency I/O thật sự non-blocking và được tích hợp; đặt giới hạn số tác vụ đồng thời; truyền deadline; xử lý lỗi từng tác vụ và hủy công việc còn lại theo contract. Kiểm cùng lúc hai loại workload: I/O chờ nhiều và CPU-bound. Đo end-to-end latency, throughput, memory, connection count, error và hành vi khi một upstream timeout. Fiber không làm phép tính CPU-bound nhanh hơn; overhead và mức tăng concurrency có thể làm DB/upstream quá tải nếu không giới hạn.

@@ -1,35 +1,61 @@
 ---
-title: "Promises & Async/Await: Bất đồng bộ tinh gọn"
-excerpt: "Giải mã cơ chế bất đồng bộ, từ Promise tới Async/Await. Tránh 'Callback Hell' và hiểu sâu về Event Loop."
+title: "JavaScript Promise: concurrency, failure propagation và cancellation"
+excerpt: "Chọn tuần tự, song song hay bounded concurrency; hiểu combinator semantics, cleanup và lý do Promise không tự cancel công việc."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-async-promises.webp
-tags: [javascript, async, promise, performance]
+tags: [javascript, async, promise, concurrency]
 ---
 
-## 1. Bản chất
+Promise biểu diễn kết quả có thể hoàn tất trong tương lai; nó không tự tạo thread và không đảm bảo công việc chạy song song. `async` function luôn trả Promise; `await` tạm dừng continuation của function đó, không block toàn bộ event loop. I/O có concurrency theo runtime; CPU-bound JavaScript vẫn chiếm thread trừ khi chuyển sang worker/runtime phù hợp.
 
-- **Promise:** Một container chứa một kết quả (thành công hoặc thất bại) sẽ xảy ra trong tương lai.
-- **Async/Await:** "Cú pháp đẹp" (syntactic sugar) giúp code bất đồng bộ nhìn giống như code tuần tự, dễ đọc và dễ debug hơn nhiều so với `.then()`.
+## Lựa chọn theo dependency và tải
 
-## 2. Các trạng thái
+Tuần tự khi bước sau cần kết quả bước trước:
 
-- **Pending:** Đang chờ.
-- **Fulfilled:** Thành công.
-- **Rejected:** Thất bại.
+```js
+const user = await loadUser(id);
+const permissions = await loadPermissions(user.id);
+```
 
-## 3. Kinh nghiệm Senior
+Nếu thao tác độc lập, khởi tạo chúng trước rồi chờ cùng nhau:
 
-- **Đừng dùng `forEach` với `await`:** `forEach` không đợi Promise hoàn thành. Hãy dùng `for...of` hoặc `Promise.all()`.
-- **`Promise.all` vs `Promise.allSettled`:** Dùng `all` khi cần tất cả phải thành công. Dùng `allSettled` khi muốn đợi tất cả dù thành công hay lỗi (tránh việc 1 lỗi làm fail cả chuỗi).
+```js
+const [profile, settings] = await Promise.all([
+  loadProfile(id),
+  loadSettings(id),
+]);
+```
 
-## 4. Quizz Senior
+`Promise.all` giữ thứ tự output theo input, reject khi một promise reject nhưng không hủy các công việc còn lại. `Promise.allSettled` đợi tất cả và trả status/value/reason từng phần tử; `Promise.race` settle theo promise đầu tiên nhưng không cancel phần còn lại; `Promise.any` resolve theo fulfillment đầu tiên và chỉ reject khi tất cả reject.
 
-**Q: Tại sao `async/await` không chạy song song mặc định?**
-**A:** Vì bạn thường đặt `await` từng dòng. Để chạy song song, hãy trigger các promise trước, sau đó `await Promise.all([p1, p2])`.
+`array.map(async ...)` trả array các Promise, không phải kết quả đã resolve. `forEach` không await callback. Chọn `map + Promise.all` khi số tác vụ hữu hạn và concurrency đó an toàn; với lượng lớn, cần giới hạn concurrency/backpressure.
 
-## Thực hành và giới hạn
+## Worker pool đơn giản
 
-Promise đại diện cho kết quả tương lai, không tự biến code thành song song. `Promise.all` fail-fast và chạy các promise đã tạo; dùng tuần tự khi có dependency, dùng giới hạn concurrency khi gọi nhiều service để tránh thổi tải.
+```js
+async function mapLimit(items, limit, mapper) {
+  if (!Number.isInteger(limit) || limit < 1) throw new RangeError('limit must be positive');
+  const results = new Array(items.length);
+  let next = 0;
 
-Test resolve, reject, timeout và cleanup. Luôn có nhánh xử lý rejection; một promise không được await hoặc catch có thể biến lỗi nhỏ thành unhandled rejection.
+  async function worker() {
+    while (true) {
+      const index = next++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+```
+
+Ví dụ giữ tối đa `limit` mapper đang chạy và output theo input index; khi một mapper reject, `Promise.all` reject nhưng worker khác đã chạy vẫn tiếp tục. Production helper có thể cần stop scheduling sau lỗi, AbortSignal propagation, per-item result, timeout và fairness. Limit nên theo rate limit/service capacity, không chọn mặc định theo số CPU cho I/O.
+
+## Error và cancellation
+
+`try/catch` quanh `await` xử lý rejection tại điểm gọi; `finally` phù hợp cho cleanup. Đừng bỏ Promise không await/catch nếu lỗi có ý nghĩa. Promise chuẩn không có `cancel()`; công việc phải hỗ trợ cơ chế riêng như `AbortController` cho fetch hoặc cooperative cancellation. Abort client không chứng minh server đã dừng side effect. Thiết kế idempotency/retry ở boundary server khi operation có thể được gửi lại.
+
+Kiểm thử thứ tự khi có dependency, hai tác vụ độc lập, một nhánh reject, partial success, timeout và cleanup. Tránh `Promise.all` vô giới hạn trên input lớn: nó tạo toàn bộ công việc cùng lúc và có thể làm quá tải downstream.

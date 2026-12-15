@@ -1,30 +1,31 @@
 ---
-title: "React State Management: Chiến lược cho hệ thống lớn"
-excerpt: "Phân biệt Local State, Global State, và Server State. Khi nào dùng Context, Redux, hay React Query?"
+title: "React State Management: ownership, source of truth và invalidation"
+excerpt: "Chọn local state, context, external store hay server cache theo ai sở hữu dữ liệu, ai cập nhật và cách đồng bộ khi lỗi."
 date: 2026-04-18
 category: React
 image: /prezet/img/ogimages/blogs-react-state-management-patterns.webp
 tags: [react, state-management, architecture, frontend]
 ---
 
-## 1. Phân loại State
+“Global state” không phải một loại dữ liệu duy nhất. Trước khi chọn library, xác định source of truth, phạm vi consumer, vòng đời, tần suất update, persistence và conflict policy. Đẩy mọi thứ vào một store duy nhất làm cache, UI state và server state chia sẻ invalidation semantics không phù hợp.
 
-- **Local State:** Dùng `useState` (chỉ 1 component dùng).
-- **Global State:** Dùng Context/Redux/Zustand (chia sẻ nhiều nơi).
-- **Server State:** Dữ liệu từ API. **Kinh nghiệm:** Đừng lưu server state vào Redux nếu không cần thiết. Dùng `React Query` (TanStack Query) để quản lý caching, loading, refetching tự động.
+| Dữ liệu | Owner thường phù hợp | Câu hỏi cần trả lời |
+| --- | --- | --- |
+| Input đang nhập, modal, tab | Component/feature local state | Reset khi unmount/đổi entity thế nào? |
+| Theme, locale, session identity đã xác thực | Context/provider hoặc app store | Ai có quyền đổi, propagation scope và security boundary? |
+| API entities, query result | Server-state cache hoặc loader | Stale time, refetch, dedupe, mutation invalidation và offline behavior? |
+| URL filters, pagination, selected tab cần share/bookmark | URL/search params | Back/forward và deep link có khôi phục state đúng không? |
+| Form draft lớn | Form state library/local feature | Dirty/touched/errors, validation timing, server conflict? |
 
-## 2. Kiến trúc Clean React
+Context truyền value qua tree; consumer có thể render lại khi provider value identity đổi. Nó không “render mọi descendant” vô điều kiện: memoization, component boundaries và subscription shape ảnh hưởng. Tách context theo update frequency/ownership và giữ provider value ổn định khi hợp lý; external store với selector hữu ích khi nhiều consumer cần subscribe phần nhỏ state có update thường xuyên.
 
-- **Container/Presenter Pattern:** Tách Component "xử lý logic" (Container) và Component "chỉ hiển thị" (Presenter). Giúp component tái sử dụng cực cao.
-- **Custom Hooks:** Nơi chứa logic xử lý state phức tạp. Biến component thành nơi chỉ "gọi hook và render".
+Server state là snapshot có nguồn authoritative ở server, có latency, stale window và invalidation. Query cache cần key gồm mọi dimension ảnh hưởng response (tenant, filter, locale, permission), chống race khi đổi query và xử lý optimistic update rollback. Redux/Zustand/Context không tự cung cấp những semantics này; thư viện query không thay business authorization hoặc server validation.
 
-## 3. Phỏng vấn
+## Quy trình chọn
 
-**Q: Khi nào dùng Context thay vì Redux/Zustand?**
-**A:** Context tốt cho những dữ liệu ít thay đổi (Theme, Auth, Locale). Nếu dữ liệu thay đổi thường xuyên (real-time, form lớn), Context gây re-render cả cây Component con, hãy dùng Zustand/Redux để tối ưu hóa re-render.
+1. Vẽ writer/readers và xác định authoritative owner.
+2. Giữ state gần nơi dùng nhất; promote lên parent/URL/store chỉ khi có consumer hoặc lifecycle rõ.
+3. Xác định update conflict, reset, persistence và error/loading state.
+4. Đo re-render trước khi tối ưu selector/memoization.
 
-## Thực hành và giới hạn
-
-Chọn state theo phạm vi và vòng đời: local UI state không nên đẩy vào global store chỉ vì tiện. Server state cần cache/invalidation, còn form state cần validation và dirty tracking; ba loại này có failure mode khác nhau.
-
-Trước khi thêm thư viện, vẽ luồng đọc/ghi và xác định source of truth. Test stale data, loading/error, optimistic update thất bại và reset khi đổi route.
+Test chuyển account/tenant để không lẫn cache, stale response về sai thứ tự, optimistic mutation fail, refresh/back-forward, unmount cleanup và hydration. Nếu app chỉ có vài state nhỏ, `useState`/`useReducer` thường tốt hơn thêm global library.

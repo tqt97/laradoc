@@ -1,38 +1,38 @@
 ---
-title: "Currying & Composition: Tư duy lập trình hàm trong JS"
-excerpt: "Biến các hàm phức tạp thành các hàm nhỏ, linh hoạt bằng Currying và kết hợp chúng bằng Composition."
+title: "Currying và Function Composition: cấu hình function theo data flow"
+excerpt: "Phân biệt currying với partial application; compose theo thứ tự rõ ràng và nhận diện khi abstraction hàm làm code khó đọc hơn."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-currying-composition.webp
 tags: [javascript, functional-programming, composition, currying]
 ---
 
-## 1. Currying
+Currying biến function nhiều argument `f(a, b)` thành chuỗi function một argument `f(a)(b)`. Partial application cố định một phần argument để tạo function mới; currying là một cách biểu diễn cho phép partial application theo từng bước, nhưng hai thuật ngữ không đồng nghĩa.
 
-Biến hàm `f(a, b)` thành `f(a)(b)`.
-
-- **Tác dụng:** Cấu hình hàm trước, thực thi sau. Cực mạnh cho các Validator hoặc Middleware.
-
-```javascript
-const add = (a) => (b) => a + b;
-const add5 = add(5); // Cấu hình trước
-console.log(add5(10)); // Thực thi sau
+```js
+const multiply = (a, b) => a * b;
+const curriedMultiply = (a) => (b) => a * b;
+const multiplyByTax = curriedMultiply(1.1);
+multiplyByTax(100); // 110
 ```
 
-## 2. Composition (Kết hợp hàm)
+Currying hữu ích khi policy/configuration ổn định còn data đến sau, hoặc API cần tạo validator/reducer có thể tái sử dụng. JavaScript không tự preserve function arity/type contract qua generic curry helper; variadic curry phải biết expected arity và xử lý placeholder/default/rest parameters nếu muốn semantics đầy đủ. Không viết helper tổng quát nếu project chỉ cần một closure nhỏ.
 
-Đưa kết quả hàm A làm đầu vào hàm B (`f(g(x))`).
+## Composition và hướng dữ liệu
 
-```javascript
+Function composition nối output của function này vào input function khác. Quy ước toán học `compose(f, g)(x) = f(g(x))` chạy phải-sang-trái; pipeline thường đọc trái-sang-phải. Chọn một convention và đặt tên rõ:
+
+```js
 const compose = (f, g) => (x) => f(g(x));
-const shout = compose(exclaim, upper);
+const pipe = (f, g) => (x) => g(f(x));
+
+const normalize = (text) => text.trim();
+const slugify = (text) => text.toLowerCase().replaceAll(' ', '-');
+const toSlug = pipe(normalize, slugify);
 ```
 
-## 3. Tại sao cần cho Architect?
+Ví dụ giả định các function đồng bộ và unary. Async composition cần quy ước Promise/error propagation; function nhiều argument cần adapter/tupling; side effect làm referential transparency yếu đi. Compose không tự “làm function atomic” hoặc loại coupling nếu functions vẫn chia sẻ mutable global state.
 
-Khi hệ thống lớn, logic thường bị "dính chặt" vào nhau. Currying và Composition ép buộc bạn tách code thành các **hàm nguyên tử (atomic functions)**. Những hàm này cực dễ test và có thể ráp vào bất kỳ đâu như lắp ghép LEGO.
+## Khi nào dừng
 
-## 4. Quizz Senior
-
-**Q: "So sánh Currying với Dependency Injection?"**
-**A:** Currying là DI ở mức độ hàm (Functional). Cả hai đều cho phép bạn "inject" các cấu hình vào hàm mà không làm nó phụ thuộc vào dữ liệu toàn cục.
+Dùng composition khi data flow tuyến tính và từng bước có contract nhỏ. Dùng named function, class/service hoặc pipeline object khi cần branching, logging, retry, async cancellation hoặc domain state. Inline `f(g(h(x)))` có thể khó debug; đặt tên intermediate values nếu đó là điểm cần quan sát. Test pure function theo input/output và test composition để đảm bảo thứ tự, lỗi và side-effect đúng.

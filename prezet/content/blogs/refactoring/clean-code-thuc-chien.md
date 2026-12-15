@@ -39,11 +39,9 @@ $user->getPermissions(); // Class Admin và Member sẽ tự implement hàm này
 
 Nếu hàm của bạn nhận vào 5-7 tham số (`$name, $email, $phone, $address, $city, $zip`), hãy gom chúng lại thành một object `ContactInfo`. Code sẽ ngắn gọn, dễ đọc và dễ mở rộng hơn rất nhiều.
 
-## 3. Quy tắc "Trại hướng đạo" (Boy Scout Rule)
->
-> "Luôn để lại bãi trại sạch hơn lúc bạn mới đến."
+## 3. Refactor trong phạm vi thay đổi
 
-Đừng đợi đến khi có một đợt tổng refactor lớn (thường sẽ không bao giờ xảy ra). Hãy áp dụng **Surgical Refactoring**: mỗi khi bạn chạm vào một đoạn code cũ để sửa bug, hãy dành 5-10 phút để làm nó "sạch" hơn một chút.
+Boy Scout Rule chỉ nên được hiểu như một heuristic: cải thiện phần code đang cản trở thay đổi hiện tại, trong phạm vi có thể review và rollback. Nó không phải quota thời gian cho mỗi pull request. Trước khi sửa cấu trúc, xác định behavior cần giữ gồm input/output, side effect, thứ tự xử lý, lỗi và transaction boundary. Nếu behavior chưa được khóa bởi test, bổ sung characterization test hoặc chia thay đổi thành bước nhỏ có thể quan sát. Để migration, đổi API và dọn module không liên quan thành công việc riêng.
 
 ## 4.Câu hỏi nhanh
 

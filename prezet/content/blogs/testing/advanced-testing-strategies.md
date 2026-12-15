@@ -39,3 +39,9 @@ Red-Green-Refactor giúp kiểm tra giả thuyết nhỏ: test thất bại đú
 ## Bộ test cho lỗi không đồng bộ
 
 Với timeout sau khi gửi payment request, fake kiểm `Unknown` và state cần đối soát; test DB kiểm transaction/idempotency; contract test kiểm adapter/provider. Thử duplicate callback, retry cùng idempotency key, payload khác với key cũ, worker crash giữa commit và publish, cùng migration có worker cũ/new chạy song song. Đưa concurrency test vào DB/runtime tương ứng khi race là rủi ro; SQLite unit test không chứng minh locking của production engine.
+
+## Automation và exploratory testing
+
+Automation phù hợp với contract ổn định, regression lặp lại, boundary data và quyết định có expected result rõ. Exploratory/manual testing phù hợp để phát hiện usability issue, visual inconsistency, workflow bất ngờ hoặc giả thuyết mới chưa thành test case. Đây không phải lựa chọn loại trừ nhau: exploratory session phát hiện risk, sau đó tự động hóa regression có giá trị và giữ exploratory cho vùng thay đổi.
+
+Không đặt tỷ lệ E2E/unit cố định cho mọi sản phẩm. Chi phí test phụ thuộc fixture, flakiness, setup, thời gian feedback và hậu quả defect. Ưu tiên automated test ở nơi giá trị lỗi cao, test manual trên thiết bị/browser/context cần phán đoán người dùng, và giữ CI đủ nhanh để nhóm nhận feedback trước khi merge.

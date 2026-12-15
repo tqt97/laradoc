@@ -1,6 +1,6 @@
 ---
-title: "Closure & Lexical Scope: Bí mật của hàm JS"
-excerpt: "Hiểu cách hàm nhớ được môi trường xung quanh nó. Ứng dụng trong việc tạo biến private và quản lý state."
+title: "JavaScript Closure và Lexical Scope: binding, lifetime và stale state"
+excerpt: "Theo dõi binding mà closure đọc, vòng đời reference và cách tránh stale value trong callback bất đồng bộ."
 date: 2026-04-18
 category: JavaScript
 image: /prezet/img/ogimages/blogs-javascript-js-closure-lexical-scope.webp
@@ -40,5 +40,26 @@ for (let j = 0; j < 3; j++) independent.push(() => j);
 ```
 
 Closure đọc binding tại thời điểm thực thi, không chụp snapshot giá trị mặc định. Đây là nguồn lỗi stale state trong callback async: callback có thể giữ render-era value hoặc đọc mutable binding đã đổi. Chọn snapshot rõ ràng, functional state update hoặc token/version tùy semantics.
+
+```javascript
+function scheduleLabel(label, delay) {
+  const capturedLabel = label;
+  return setTimeout(() => console.log(capturedLabel), delay);
+}
+```
+
+Ở đây mỗi lần gọi tạo lexical environment riêng và callback giữ binding `capturedLabel`. Nếu thay bằng một biến mutable dùng chung, nhiều callback có thể cùng đọc giá trị cuối; nếu chủ đích muốn đọc trạng thái mới nhất, hãy biểu diễn trạng thái đó bằng một owner có lifecycle rõ thay vì vô tình dựa vào mutation.
+
+## Callback lâu sống và object retention
+
+```javascript
+function subscribe(element, largeData) {
+  const onClick = () => useSelection(largeData);
+  element.addEventListener('click', onClick);
+  return () => element.removeEventListener('click', onClick);
+}
+```
+
+Closure có thể giữ `largeData` reachable trong suốt thời gian listener còn đăng ký. Cleanup phải giữ đúng function identity và chạy khi owner kết thúc; anonymous callback được tạo lại không thể dùng để remove listener. Trong framework, effect cleanup hoặc subscription handle nên sở hữu vòng đời này. Xác nhận leak bằng heap snapshot/retainer path: thấy closure trong heap không đủ kết luận có leak nếu nó còn reachable có chủ đích.
 
 Closure không tự động gây memory leak. Leak hình thành khi một reference sống lâu (timer, listener, registry, cache) giữ closure và từ đó giữ object graph không còn cần. Hủy đúng resource owner; không đặt `null` tùy tiện vì còn alias khác và nulling không thay thế cleanup lifecycle.

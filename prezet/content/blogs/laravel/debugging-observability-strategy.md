@@ -1,32 +1,39 @@
 ---
-title: "Debug & Traceability: Làm chủ hệ thống trong Production"
-excerpt: "Bí kíp debug, trace lỗi và xây dựng hệ thống logging tập trung để không bao giờ phải 'đoán' lỗi ở đâu."
+title: "Laravel Observability: trace request, queue và dependency"
+excerpt: "Kết nối log, metric và trace bằng context ổn định; điều tra latency/error mà không làm lộ dữ liệu hoặc tạo cardinality bùng nổ."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-debugging-observability-strategy.webp
-tags: [laravel, debugging, logging, observability, monitoring]
+tags: [laravel, debugging, observability, logging, tracing]
 ---
 
-## 1. Tư duy Debug chuyên nghiệp
+Observability là khả năng suy ra trạng thái nội bộ từ telemetry đủ cấu trúc. Logs ghi sự kiện có ngữ cảnh; metrics đo xu hướng/độ phân bố theo dimension giới hạn; traces nối các span của một operation qua service. Không công cụ nào tự giải thích nguyên nhân nếu thiếu contract, sampling và ownership.
 
-- **Log Level:** Đừng chỉ dùng `info()`. Hãy phân tách `error()`, `warning()`, `debug()` để dễ dàng filter trên Sentry hoặc ELK Stack.
-- **Context:** Khi log, luôn truyền thêm `context` (User ID, Request ID).
+## Theo dõi một request và job
+
+Tạo request/trace ID ở edge hoặc middleware, validate ID từ upstream theo policy và gắn vào structured log. Khi dispatch job, truyền correlation/trace context có giới hạn vào payload; worker tạo span mới liên kết trace cha thay vì giả định HTTP request còn sống. Ghi route template, queue, job class và dependency operation; tránh dùng raw URL/user input làm metric label.
 
 ```php
-Log::error('Order failed', ['order_id' => $id, 'user_id' => $user->id]);
+Log::warning('Payment provider timeout', [
+    'request_id' => $requestId,
+    'payment_id' => $paymentId,
+    'provider' => 'primary',
+    'attempt' => $attempt,
+]);
 ```
 
-## 2. Traceability: Đừng để request bị mất dấu
+Không log authorization header, password, reset token, raw payment data hoặc toàn bộ request body. User ID/email có thể là PII và tạo high-cardinality; dùng định danh pseudonymous/controlled context theo policy. Correlation ID không phải secret và không được dùng làm authorization.
 
-- **Correlation ID:** Mỗi request cần một ID duy nhất (`X-Correlation-ID`). Hãy lưu nó vào header và truyền qua mọi service/log. Khi lỗi xảy ra, chỉ cần search ID này là thấy toàn bộ hành trình của request.
+## Từ tín hiệu đến điều tra
 
-## 3. Đọc lỗi & Debug
+- **Metrics:** request rate, error ratio, p95/p99 latency, DB/dependency latency, queue age/backlog, retry/dead-letter count. Dùng labels có cardinality giới hạn như route template/status family.
+- **Logs:** lỗi có stack trace và business identifier đã redact; giữ exception class, deploy version, request/trace ID.
+- **Traces:** span cho middleware/controller/DB/external call/queue handoff; ghi duration, status và retry. Sampling phải giữ trace lỗi/chậm theo policy, không ghi mọi payload.
 
-- **Sentry/Flare:** Là bắt buộc cho môi trường Production.
-- **Debugbar:** Tuyệt đối không để chạy trên Production. Nó leak memory cực khủng.
-- **`php artisan tail`:** Cách nhanh nhất để xem log thời gian thực trên server.
+Tách latency user-facing khỏi queue wait và job execution. Nếu endpoint trả 202, trace kết thúc ở acceptance; job có trace/span riêng. Một correlation ID giúp tìm log, nhưng distributed tracing cần propagation context đúng giữa HTTP, broker và worker.
 
-## 4. Câu hỏi nhanh
+## Alert và debug workflow
 
-**Q: Sự khác biệt giữa `Log::info` và `Log::channel('slack')->info`?**
-**A:** `Log::info` là default channel. `channel()` cho phép routing log tới nơi phù hợp (Slack, Papertrail, Sentry), giúp việc monitor trở nên chủ động.
+Alert theo SLO/error budget và symptom người dùng thay vì mọi exception. Khi incident: xác nhận blast radius/time window, so deploy/config, trace một request đại diện, xác định bottleneck, kiểm downstream saturation và chọn mitigation có rollback. Debug toolbar/profiler chỉ bật an toàn ở local/staging; production instrumentation phải bảo vệ endpoint, giới hạn sampling và không leak nội bộ.
+
+Kiểm telemetry khi log sink down, trace exporter chậm, queue retry và deploy mới. Monitoring pipeline cũng tiêu tốn CPU/network/storage; đo overhead và retention. Một stack observability đắt tiền không bù cho log không có context, metric label vô hạn hay thiếu runbook/owner.

@@ -1,31 +1,35 @@
 ---
-title: "Gate & Policy: Hệ thống Authorization tinh gọn"
-excerpt: "Phân tích cơ chế kiểm tra quyền truy cập của Laravel và cách tối ưu chúng cho hệ thống RBAC phức tạp."
+title: "Laravel Gate và Policy: quyết định quyền trên resource"
+excerpt: "Tổ chức authorization theo ability/resource, phân biệt boolean check với authorize exception và kiểm đủ owner, tenant, guest, override."
 date: 2026-04-18
 category: Laravel
 image: /prezet/img/ogimages/blogs-laravel-gate-policy-internals.webp
-tags: [laravel, auth, gate, policy, rbac]
+tags: [laravel, authorization, gate, policy, security]
 ---
 
-## 1. Bản chất
+Gate là hệ thống đánh giá ability; Policy gom các ability gắn với một resource/model. Đây là quy ước tổ chức, không phải quy tắc rằng mọi model phải có policy. Quyết định quyền nên nằm ở server-side boundary và nhận actor cùng resource cần kiểm; ẩn nút trong Blade chỉ là UX.
 
-- **Gate:** Dùng cho các logic đơn giản, không gắn liền với Model (VD: `Gate::define('access-dashboard', ...)`).
-- **Policy:** Gắn liền với một Model (VD: `PostPolicy` cho `Post` Model).
+```php
+final class InvoicePolicy
+{
+    public function view(User $user, Invoice $invoice): bool
+    {
+        return $user->tenant_id === $invoice->tenant_id
+            && ($user->id === $invoice->owner_id || $user->hasRole('billing-admin'));
+    }
+}
+```
 
-## 2. Cách hoạt động
+Trong thực tế, tránh gắn cứng role string nếu permission model có abstraction riêng; luôn kiểm tenant/ownership trước khi cho phép admin override theo đúng domain. Query scoping có thể giảm khả năng lộ resource existence, còn Policy quyết định action; hai lớp có thể bổ trợ nhau.
 
-Laravel sử dụng `Illuminate\Auth\Access\Gate`. Khi bạn gọi `can()`, Gate sẽ tự động map class Model với Policy tương ứng thông qua **Policy Mapping**.
+## Boolean check, response và exception
 
-## 3. Câu hỏi nhanh
+`Gate::allows()`/`$user->can()` trả boolean. `Gate::authorize()`/`$this->authorize()` thường throw authorization exception khi bị từ chối để framework map sang HTTP response. Không mô tả `can()` như luôn throw. `Gate::inspect()` có thể giữ authorization response/message khi caller cần lý do có kiểm soát; không đưa nội dung nhạy cảm ra client.
 
-**Q: Tại sao nên ưu tiên dùng Policy hơn Gate?**
-**A:** Policy tổ chức code tốt hơn (S/O trong SOLID). Mỗi model có 1 file Policy riêng, tránh làm phình to `AuthServiceProvider`.
+Ability nên nhận đúng arguments và contract: `viewAny` không có model instance, `view/update/delete` thường có resource. Auto-discovery/mapping, before hook và guest behavior phụ thuộc cấu hình/version; kiểm route thực tế và không giả định tên method tự động bảo vệ mọi entry point.
 
-**Q: Làm sao để kiểm tra quyền mà không throw ra Exception?**
-**A:** Sử dụng `Gate::allows()` hoặc `Gate::check()` thay vì `$user->can()`. `can()` sẽ ném `AuthorizationException` nếu quyền không được cấp.
+## Kiểm thử theo ma trận quyền
 
-## Thực hành và giới hạn
+Với mỗi resource, kiểm guest, owner cùng tenant, user khác tenant, cùng role nhưng sai ownership, admin override, resource missing và route model binding failure. Assert cả quyết định lẫn HTTP status/JSON/redirect theo route. Test queue/job/command riêng vì chúng không tự có authenticated HTTP actor; truyền actor/context tường minh hoặc thiết kế service boundary thích hợp.
 
-Gate phù hợp với quyền không gắn vào một model cụ thể; Policy phù hợp với các hành động trên một resource. Đừng chỉ kiểm tra quyền ở Blade: controller, route model binding và job chạy nền đều phải có boundary riêng.
-
-Case cần test gồm user chưa đăng nhập, user đúng role nhưng sai owner, admin override và model không tồn tại. Authorization thất bại phải trả về status/redirect đúng contract của route.
+Role-based permission không thay object-level authorization. Nếu permission phụ thuộc trạng thái, amount, relation hoặc thời gian, đặt invariant vào Policy/domain rule và test cạnh tranh/state change. Không cache quyết định quyền lâu hơn vòng đời của role/ownership nếu không có invalidation rõ.

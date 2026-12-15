@@ -15,6 +15,12 @@ Trong PHP-FPM, worker process có thể xử lý nhiều request tuần tự, nh
 
 Request đi từ web server/FastCGI vào front controller, bootstrap ứng dụng, resolve route/middleware, chạy action, tạo response và kết thúc request hooks. Framework thêm bước và object resolution, nhưng bottleneck có thể nằm ở SQL, network, filesystem, serialization hoặc CPU trong application code. Đo từng span trước khi tối ưu framework.
 
+## Source, opcodes và JIT
+
+PHP parser chuyển source thành cấu trúc cú pháp rồi compiler tạo opcode cho Zend VM thực thi. OPcache giữ opcode đã biên dịch để tránh lặp phần compile trong các request sau; nó không giữ nguyên trạng thái ứng dụng như container hay object graph. Chi tiết triển khai thay đổi theo PHP version/build, vì vậy tránh dựa vào kích thước `zval` hay layout bộ nhớ cố định để dự đoán RAM của một ứng dụng.
+
+JIT có thể biên dịch một số đường thực thi sang machine code, nhưng không loại thời gian chờ DB/network và không tự biến PHP thành runtime song song. Với endpoint I/O-bound, query plan, round trip hoặc payload thường chi phối. Chỉ đánh giá JIT bằng benchmark CPU-bound có profile, cùng PHP build và workload; kiểm latency/throughput lẫn CPU/memory thay vì bật như một cờ tối ưu mặc định.
+
 ## Value, object handle và memory
 
 PHP dùng refcounting cho nhiều giá trị và copy-on-write cho array/string ở những đường phù hợp. `unset()` bỏ reference của biến nhưng allocator có thể giữ vùng nhớ để tái sử dụng trong process. Object variable thường giữ handle tới object; truyền object vào hàm không tạo deep copy tự động.
