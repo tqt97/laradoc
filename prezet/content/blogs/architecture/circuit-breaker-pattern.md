@@ -7,7 +7,7 @@ image: /prezet/img/ogimages/blogs-architecture-circuit-breaker-pattern.webp
 tags: [architecture, distributed-systems, reliability, microservices]
 ---
 
-Checkout gọi dịch vụ báo phí giao hàng. Khi upstream mất phản hồi, mỗi request giữ một slot đến hết timeout. Luồng lấy hàng tại cửa hàng vẫn cần phục vụ. Circuit breaker dùng lịch sử lỗi để từ chối sớm lượt gọi mới đến dependency. [Rate limiter](/blogs/architecture/rate-limit) bảo vệ quota theo lượt nhận kể cả khi dependency đang khỏe.
+Checkout gọi dịch vụ báo phí giao hàng. Khi upstream mất phản hồi, mỗi request giữ một slot đến hết timeout. Luồng lấy hàng tại cửa hàng vẫn cần phục vụ. Circuit breaker dùng lịch sử lỗi để từ chối sớm lượt gọi mới đến dependency. [Rate limiter](/blogs/architecture/rate-limit) bảo vệ quota theo lượt nhận kể cả khi dependency đang khỏe; [Bulkhead](/blogs/architecture/bulkhead-isolation) giữ riêng concurrency và backlog theo failure domain.
 
 ## Chạy thử theo đồng hồ giả
 

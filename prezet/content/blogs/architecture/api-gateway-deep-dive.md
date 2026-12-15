@@ -11,6 +11,8 @@ Trang chi tiết đơn hàng trên mobile cần trạng thái đơn và gợi ý
 
 Ingress gateway sở hữu route công khai, xác thực credential và quota theo client. Mobile BFF sở hữu hình dạng phản hồi và mức suy giảm UI chấp nhận được. Orders service kiểm quyền trên từng đơn và sở hữu trạng thái nghiệp vụ. Token đã qua gateway vẫn có thể bị Orders từ chối nếu đơn thuộc tài khoản khác. [Service mesh](/blogs/architecture/api-gateway-mesh-system) quản lý chính sách mạng giữa các workload.
 
+Deadline phân bổ giới hạn thời gian chờ; [bulkhead isolation](/blogs/architecture/bulkhead-isolation) giới hạn số call đồng thời và backlog theo nhánh. Một cơ chế không thay cơ chế kia: timeout ngắn vẫn có thể làm cạn worker nếu fan-out quá lớn, còn pool riêng không ngăn một call đơn lẻ giữ slot quá lâu.
+
 ## Một deadline cho cả cây gọi
 
 Giả sử client đợi 2.000 ms và dành 150 ms cho phần xử lý ở biên và gửi phản hồi. Fan-out có tối đa 1.850 ms, còn phải trừ thời gian đã dùng trước khi gọi. Đặt trần minh họa 900 ms cho Orders và 350 ms cho gợi ý, chạy song song sau khi xác định scope tài khoản. Nếu Orders xong ở 260 ms mà gợi ý quá 350 ms, BFF trả 200 với đơn và trạng thái gợi ý tạm thiếu. Danh sách gợi ý rỗng do truy vấn thành công mang ý nghĩa khác. Nếu cần mã vận đơn do Orders trả về để gọi tiếp, bước kế tiếp lấy deadline còn lại tại lúc bắt đầu.

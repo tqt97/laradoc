@@ -44,7 +44,7 @@ Script cùng key đưa kiểm đếm và ghi thành một lượt thực thi tr�
 
 **Quota cứng.** Đóng admission cho cửa sổ bị ảnh hưởng và ngăn nguồn cũ tiếp tục cấp lượt. Mở lại trong cùng cửa sổ chỉ khi khôi phục được số lượt đã cấp hoặc một cận trên đáng tin cậy, gồm các lượt có thể đã được tính trước khi mất ACK. Khởi tạo store mới theo số đã đối soát rồi chỉ cấp phần còn lại. Nếu số cũ vẫn chưa xác định được, coi cửa sổ hiện tại đã hết quota. Mở ở cửa sổ mới khi mốc thời gian dùng chung đã chuyển và chỉ một nguồn có quyền cấp lượt cho cửa sổ đó.
 
-Quota giới hạn tốc độ nhận. Concurrency cap giới hạn số job đang chạy. Queue age cho biết job đang chờ bao lâu. Để chặn backlog tăng vô hạn, đặt trần số job đang chờ và kiểm tra sức chứa ngay tại bước enqueue. Khi queue đầy, endpoint có thể từ chối tạm thời với 503 và thời điểm thử lại theo hợp đồng. Theo dõi p95 quyết định quota, số lần từ chối, độ tuổi job và traffic dùng fallback. Kiểm TTL, eviction và failover theo topology thật.
+Quota giới hạn tốc độ nhận. Concurrency cap giới hạn số job đang chạy. Queue age cho biết job đang chờ bao lâu. Để chặn backlog tăng vô hạn, đặt trần số job đang chờ và kiểm tra sức chứa ngay tại bước enqueue. Khi queue đầy, endpoint có thể từ chối tạm thời với 503 và thời điểm thử lại theo hợp đồng. Cô lập slot/queue giữa các dependency là [Bulkhead](/blogs/architecture/bulkhead-isolation), một cơ chế khác với quota. Theo dõi p95 quyết định quota, số lần từ chối, độ tuổi job và traffic dùng fallback. Kiểm TTL, eviction và failover theo topology thật.
 
 ## Khi bộ đếm local đã đủ
 

@@ -25,6 +25,8 @@ Dùng vòng giả lập 0–99. A, B, C ở 10, 45, 80. Key đi tới token đ�
 
 D nhận khoảng (45, 60], gồm 15 trong 100 vị trí. Hai trong bảy key mẫu đổi chủ. Với hash phân bố đều, 15% là kỳ vọng theo độ dài khoảng của fixture này. Modulo theo số node thay đổi phép chia nên có thể chuyển cả key nằm ngoài khoảng trên. Virtual node giúp chia khoảng đều hơn. Một key nóng vẫn tập trung ở một chủ nếu thiếu cache tầng trước hoặc khả năng chia lượt đọc.
 
+Trường hợp một token/node chỉ cho D đúng 15% không gian, thấp hơn mức trung bình 25% khi chia đều 4 node; đây là ví dụ tải lệch do vị trí token, không phải bảo đảm mỗi node nhận bằng nhau. Với token và key hash đều, thêm một node vào n node thường chuyển khoảng `1/(n+1)` key-space sang node mới theo kỳ vọng. Nhiều virtual node giảm phương sai của phần không gian mỗi physical node nhận; số token có thể tỷ lệ với capacity, nhưng vẫn phải đo request-weighted load vì key popularity thường lệch. Virtual node làm tăng metadata, rebalance work và số segment phải theo dõi.
+
 | Sự cố | Hành vi và chủ phục hồi |
 | --- | --- |
 | Node mới lạnh hoặc node cũ timeout | Cache owner đặt deadline đọc cache, giới hạn lượt rơi về DB, dùng single-flight theo key để giảm việc nạp trùng |
@@ -32,7 +34,7 @@ D nhận khoảng (45, 60], gồm 15 trong 100 vị trí. Hai trong bảy key m�
 | Mất node đang giữ hot key | Đội vận hành xem request theo key và tải DB, giới hạn tốc độ warm-up, tránh retry cache đồng loạt |
 | Tác vụ nạp cache cũ hoàn tất sau một update | Giá trị cũ có thể được ghi lại. Đội ứng dụng dùng version có điều kiện hoặc TTL phù hợp độ cũ cho phép |
 
-Đo hit rate theo revision và tải DB theo thời gian. Việc đổi route xảy ra trước khi cache ấm. Nếu dữ liệu ở đây là dữ liệu chính, còn cần cơ chế sao chép, chuyển quyền ghi và đối soát.
+Đo key-remap ratio và request-weighted remap riêng; một phần nhỏ key có thể gánh phần lớn request. Theo dõi hit rate theo membership revision, cold-load QPS, DB fallback, hot-key skew và thời gian warm-up. Đổi route xảy ra trước khi cache ấm. Nếu dữ liệu ở đây là dữ liệu chính, consistent hashing chỉ định tuyến; vẫn cần replication, quorum/ownership, chuyển quyền ghi và đối soát.
 
 ## Khi routing có sẵn đã đủ
 
