@@ -28,3 +28,15 @@ JWT ngắn hạn giảm cửa sổ rủi ro nhưng không cung cấp thu hồi t
 Browser storage có trade-off: cookie `HttpOnly`, `Secure`, `SameSite` giảm khả năng đọc token bằng JavaScript nhưng cookie tự gửi theo request nên cần thiết kế CSRF/origin; local storage dễ truy cập bằng script bị XSS. Không đưa bearer token vào URL vì có thể lộ qua history, logs và referrer. JWT vẫn có thể bị replay nếu bị đánh cắp; TLS, audience/scope hẹp, expiry ngắn, rotation và kiểm soát phía client giảm rủi ro nhưng không xóa nó.
 
 Với một ứng dụng web cùng domain, session cookie opaque có thể đơn giản hơn và cho phép revoke tập trung. Dùng JWT khi cần interoperability hoặc phân phối verification phù hợp, không chỉ vì nhãn “stateless”. Test signature sai, key/algorithm không khớp, issuer/audience sai, hết hạn, token purpose nhầm, key rotation, refresh reuse và quyền revoke theo session.
+
+## Tách access token khỏi refresh token
+
+Access token nên có audience và scope hẹp theo resource server, thời hạn phù hợp với độ nhạy của thao tác, và không mang dữ liệu cá nhân không cần thiết. Mọi claim trong JWS có thể đọc được bởi người giữ token; chữ ký bảo vệ tính toàn vẹn chứ không mã hóa nội dung. Authorization vẫn phải kiểm tra quyền hiện tại ở resource server khi quyền có thể bị thu hồi trước khi token hết hạn.
+
+Refresh token có vòng đời dài và giá trị như credential. Một thiết kế rotation thường lưu trạng thái phiên/token family ở server: mỗi lần đổi, vô hiệu hóa token cũ và phát token mới trong cùng một thao tác có kiểm soát. Nếu token cũ xuất hiện lại, có thể đó là reuse sau khi bị đánh cắp; revoke cả family hoặc yêu cầu đăng nhập lại theo threat model. Xử lý retry đồng thời từ client cần được định nghĩa để request hợp lệ không tự làm mất phiên, nhưng không được cho phép token cũ dùng lại vô hạn.
+
+## Kịch bản rotation và xác minh
+
+Với signing key bình thường, phát hành bằng key mới trước, phân phối verify key tới mọi consumer, rồi duy trì key cũ ít nhất bằng tuổi thọ token tối đa cộng clock skew và độ trễ cập nhật cache/JWKS. Sau cửa sổ đó mới gỡ key cũ. Khi key bị lộ, thời gian chờ này không còn phù hợp: thu hồi khẩn cấp có thể làm token hợp lệ bị từ chối, nên cần chấp nhận tác động đăng nhập lại và có kế hoạch thông báo/khôi phục.
+
+Kiểm thử theo ma trận issuer × audience × purpose × trạng thái key thay vì chỉ kiểm một token hợp lệ. Bao gồm key ID không biết, chữ ký bị sửa, clock lệch, token refresh gửi tới API resource, refresh replay đồng thời và verifier cache key cũ quá lâu. Log lý do từ chối ở dạng mã sự kiện, không ghi bearer token hoặc toàn bộ claims vào log.
