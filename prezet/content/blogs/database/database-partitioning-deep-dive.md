@@ -1,6 +1,6 @@
 ---
-title: "Database Partitioning: Chia để trị dữ liệu lớn"
-excerpt: "Phân tích kỹ thuật Partitioning (Range, List, Hash) giúp tối ưu I/O và query performance trên các bảng dữ liệu hàng trăm triệu record."
+title: "Database Partitioning: pruning, retention và constraint trade-off"
+excerpt: "Chọn partition key theo predicate và vòng đời dữ liệu; kiểm unique constraint, DDL, pruning và ranh giới với sharding theo engine."
 date: 2026-04-18
 category: Database
 image: /prezet/img/ogimages/blogs-database-database-partitioning-deep-dive.webp

@@ -9,17 +9,9 @@ tags: [database, eloquent, performance, sql, laravel]
 
 Tối ưu Eloquent bắt đầu bằng workload có thể quan sát: số query, thời gian từng query, rows examined/returned, memory peak và endpoint p95. Ít query không luôn nhanh hơn; một eager-load khổng lồ có thể tốn bộ nhớ và truyền nhiều dữ liệu hơn vài truy vấn có index tốt.
 
-## N+1 và eager loading có chọn lọc
+## Query shape trước khi chọn ORM API
 
-```php
-$users = User::query()
-    ->select(['id', 'name'])
-    ->with(['posts:id,user_id,title'])
-    ->where('active', true)
-    ->get();
-```
-
-Eager load giảm truy vấn lặp theo từng user, nhưng khi chỉ cần count hãy dùng `withCount('posts')`; khi cần một field aggregate, không hydrate toàn bộ relation. Khi giới hạn columns, luôn giữ primary key và foreign key cần để Eloquent ghép parent với relation. `preventLazyLoading` trong development/test phát hiện đường truy cập ngoài dự kiến; việc bật production phụ thuộc policy/framework version và cách ứng dụng xử lý exception.
+Query count là tín hiệu, không phải mục tiêu độc lập. Khi relation thật sự cần hiển thị, eager load đúng relation/cột và giữ primary/foreign key cần để Eloquent ghép parent-child. Nếu chỉ cần số lượng hoặc aggregate, tránh hydrate toàn bộ relation; chọn SQL aggregate/projection tương ứng. N+1, lazy-loading guard và fixture kiểm số truy vấn được phân tích riêng trong [bài N+1 Query](/blogs/experience/n-plus-1-hieu-lam). `preventLazyLoading` trong development/test giúp phát hiện đường truy cập ngoài dự kiến; policy production phụ thuộc framework version và cách ứng dụng xử lý exception.
 
 ## Bộ nhớ và tính nhất quán của export
 

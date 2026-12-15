@@ -7,7 +7,7 @@ image: /prezet/img/ogimages/blogs-database-database-deadlock-handling.webp
 tags: [database, transactions, deadlock, mysql, laravel]
 ---
 
-Deadlock xảy ra khi các transaction tạo thành chu trình chờ khóa. Ví dụ T1 giữ row X và chờ Y, trong khi T2 giữ Y và chờ X. Database phát hiện chu trình, chọn một transaction làm victim và rollback để giải phóng hệ thống; request bị chọn thường nhận lỗi, không phải “database treo vĩnh viễn”. Lock wait timeout là một tình huống khác: một transaction chờ quá thời hạn mà chưa nhất thiết có chu trình.
+Deadlock xảy ra khi các transaction tạo thành chu trình chờ khóa. Ví dụ T1 giữ row X và chờ Y, trong khi T2 giữ Y và chờ X. Database phát hiện chu trình, chọn một transaction làm victim và rollback để giải phóng hệ thống; request bị chọn thường nhận lỗi, không phải “database treo vĩnh viễn”. Lock wait timeout là tình huống khác: một transaction chờ quá thời hạn mà chưa nhất thiết có chu trình. Rollback scope và lỗi có thể retry khác nhau theo engine/config; không gom mọi lock error thành một retry policy.
 
 ## Chẩn đoán từ transaction thực tế
 
@@ -17,7 +17,7 @@ Deadlock thường tăng khi transaction giữ khóa lâu, truy cập nhiều ro
 
 ## Giảm xác suất tạo chu trình
 
-1. Mọi code path cập nhật cùng nhóm tài nguyên theo cùng thứ tự ổn định, chẳng hạn sort account ID rồi khóa/cập nhật lần lượt.
+1. Mọi code path cập nhật cùng nhóm tài nguyên theo cùng thứ tự ổn định, chẳng hạn sort account ID rồi khóa/cập nhật lần lượt. `ORDER BY` giúp xác định thứ tự kết quả nhưng không tự chứng minh thứ tự engine lấy mọi lock; đọc deadlock report và plan của statement thực tế.
 2. Giữ transaction ngắn; đọc/validate ngoài transaction khi không làm sai invariant, nhưng kiểm tra lại điều kiện phụ thuộc concurrency bên trong transaction.
 3. Dùng index phù hợp và khóa đúng tập row; `SELECT ... FOR UPDATE` chỉ có ý nghĩa trong transaction và phạm vi khóa phụ thuộc database/isolation/query plan.
 4. Tránh để hai luồng thực hiện các thao tác nhiều bảng theo thứ tự đảo ngược.
@@ -26,7 +26,7 @@ Thứ tự khóa nhất quán giảm một lớp chu trình phổ biến nhưng 
 
 ## Retry có điều kiện
 
-Retry chỉ lỗi deadlock có thể retry, giới hạn số lần và dùng backoff/jitter khi contention cao. Retry toàn bộ transaction, không chạy tiếp từ giữa chừng. Callback phải an toàn khi thực thi lại: không gửi email, gọi API thanh toán hay tạo side effect ngoài DB trực tiếp trong đó. Các thao tác đó cần idempotency key hoặc transactional outbox. Laravel cho phép truyền số lần thử vào `DB::transaction`, nhưng chỉ dùng khi callback đáp ứng điều kiện idempotency; driver/phiên bản quyết định phân loại exception nào được framework retry.
+Retry chỉ lỗi deadlock có thể retry, giới hạn số lần và dùng backoff/jitter khi contention cao. Retry toàn bộ transaction, không chạy tiếp từ giữa chừng. Callback phải an toàn khi thực thi lại: không gửi email, gọi API thanh toán hay tạo side effect ngoài DB trực tiếp trong đó. Các thao tác đó cần idempotency key hoặc transactional outbox. Laravel cho phép truyền số lần thử vào `DB::transaction`, nhưng `attempts` không tự định nghĩa backoff/jitter hay bảo đảm mọi lock timeout được phân loại như deadlock; kiểm framework/driver đang dùng. Retry toàn callback chỉ sau khi transaction cũ đã rollback, không tiếp tục từ giữa trạng thái dở dang.
 
 ```php
 DB::transaction(function () use ($fromId, $toId, $amount) {
