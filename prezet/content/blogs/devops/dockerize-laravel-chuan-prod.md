@@ -19,7 +19,7 @@ Multi-stage build giúp tách compiler, Node.js, Composer và header thư viện
 
 Ví dụ sau minh họa ranh giới các stage; danh sách extension, package hệ điều hành, PHP version, Node version và lệnh build phải khớp lock file cùng dependency thực tế của dự án. Không dùng `...` như một lệnh Docker có thể chạy.
 
-```dockerfile
+```docker
 FROM node:22-alpine AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
