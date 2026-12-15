@@ -1,46 +1,42 @@
 ---
-title: "Proxy Pattern: Đại diện ủy quyền"
-excerpt: "Proxy Pattern cung cấp một đối tượng đại diện cho một đối tượng khác để kiểm soát quyền truy cập."
+title: "Proxy Pattern: kiểm soát truy cập tới collaborator"
+excerpt: "Phân biệt lazy, protection, caching và remote proxy; giữ semantics, lỗi và security policy rõ ở boundary."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-proxy-pattern.webp
 tags: [design-patterns, php, structural, security]
 ---
 
-## 1. Vấn đề
-
-Đối tượng thực tế quá nặng (ví dụ: cần tải tệp tin lớn từ server) hoặc cần kiểm tra quyền trước khi thực thi lệnh.
-
-## 2. Định nghĩa
-
-Proxy Pattern cung cấp một đối tượng đại diện hoặc giữ chỗ (placeholder) cho một đối tượng khác để kiểm soát quyền truy cập, lazy loading, hoặc logging.
-
-## 3. Cách giải quyết
+Proxy implement cùng subject contract với object thật và thay mặt caller điều khiển cách truy cập. Có thể trì hoãn khởi tạo (virtual proxy), kiểm soát quyền (protection proxy), cache kết quả hoặc đại diện service từ xa. Proxy thường nên giữ semantics observable của subject; thêm cache/retry/authorization có thể thay đổi consistency, latency và failure behavior nên cần thể hiện trong contract.
 
 ```php
-class RealSubject { public function request() { echo "Data"; } }
+interface DocumentReader { public function read(DocumentId $id): string; }
 
-class ProxySubject {
-    protected $real;
-    public function request() {
-        if ($this->checkAccess()) {
-            if (!$this->real) $this->real = new RealSubject();
-            $this->real->request();
-        }
+final class AuthorizedDocumentReader implements DocumentReader
+{
+    public function __construct(
+        private DocumentReader $inner,
+        private Authorization $authorization,
+        private CurrentActor $actor,
+    ) {}
+
+    public function read(DocumentId $id): string
+    {
+        $this->authorization->assertCanRead($this->actor->id(), $id);
+        return $this->inner->read($id);
     }
 }
 ```
 
-## 4. Ứng dụng & Mẹo
+Protection proxy giúp đặt policy tại boundary này, nhưng không thay authorization ở mọi access path. Nếu cùng dữ liệu còn được đọc qua export/job/alternate API, policy phải được áp dụng ở đúng domain/resource boundary chứ không chỉ một decorator tình cờ.
 
-- **Ứng dụng:** Lazy loading hình ảnh lớn, Logging truy cập DB, Kiểm tra quyền (Auth).
-- **Mẹo:** Trong Laravel, `Deferred Service Providers` có thể coi là một dạng Proxy: nó chỉ load service thực sự khi bạn yêu cầu.
+## Các biến thể và chi phí
 
-## 5. Câu hỏi phỏng vấn
+- **Virtual/lazy proxy:** tạo resource nặng khi lần đầu dùng; phải xử lý concurrent initialization, exception retry và object lifecycle.
+- **Caching proxy:** xác định key, TTL, invalidation, tenant/permission dimension và stale behavior; cache có thể trả dữ liệu đã revoke nếu key/policy sai.
+- **Remote proxy:** che transport call nhưng không làm network thành local call; timeout, retry, serialization, partial failure và idempotency vẫn lộ qua behavior.
+- **Protection proxy:** kiểm quyền trước operation; phải tránh time-of-check/time-of-use khi quyền hoặc resource có thể đổi.
 
-- **Q: Khác biệt với Decorator?** Decorator thêm tính năng mới. Proxy quản lý quyền truy cập/kiểm soát đối tượng.
-- **Q: Proxy có làm tăng hiệu năng không?** Có, nếu nó dùng để Lazy Loading (chỉ load khi cần).
+Proxy khác Adapter: Adapter chuyển interface, Proxy chủ yếu kiểm soát access qua interface tương thích. Proxy khác Decorator ở ý đồ; Decorator thường thêm behavior compositionally, còn proxy thường giữ reference/identity/creation control cho subject. Ranh giới không tuyệt đối trong implementation.
 
-## 6. Kết luận
-
-Proxy là "người gác cổng" giúp hệ thống an toàn và tối ưu tài nguyên hơn.
+Lazy-loading ORM proxy không chứng minh mọi service provider deferred loading là Proxy pattern; cần chỉ ra object thay thế, subject contract và access interception thực tế. Dùng proxy khi caller cần contract thống nhất nhưng việc tạo/gọi/kiểm soát subject cần trì hoãn hoặc quản lý. Nếu nó che network trip, hidden query hay side effect, đặt observability và API đủ tường minh.

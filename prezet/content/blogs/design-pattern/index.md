@@ -56,8 +56,8 @@ Ví dụ: QuickSort, Binary Search
 | Pattern          | Mô tả ngắn                  | Link |
 | ---------------- | --------------------------- | ---- |
 | Singleton        | Đảm bảo chỉ có 1 instance   | [Xem chi tiết](/blogs/design-pattern/singleton-pattern-in-laravel) |
-| Factory Method   | Tạo object thông qua method | [Xem chi tiết](/blogs/design-pattern/factory-method-pattern) |
-| Abstract Factory | Tạo họ object liên quan     | [Xem chi tiết](/blogs/design-pattern/abstract-factory-pattern) |
+| Factory Method   | Subclass chọn một product; so sánh với Abstract Factory | [So sánh hai factory](/blogs/design-pattern/factory-patterns-decision-guide) |
+| Abstract Factory | Tạo một họ product tương thích | [So sánh hai factory](/blogs/design-pattern/factory-patterns-decision-guide) |
 | Builder          | Xây dựng object phức tạp    | [Xem chi tiết](/blogs/design-pattern/builder-pattern-deep-dive) |
 | Prototype        | Clone đối tượng linh hoạt   | [Xem chi tiết](/blogs/design-pattern/prototype-pattern) |
 

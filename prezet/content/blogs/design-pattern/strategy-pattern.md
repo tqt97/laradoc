@@ -67,3 +67,9 @@ Bind implementations ở provider/container hoặc truyền registry đã valida
 - Integration test riêng cho payload/auth/status mapping từng provider.
 
 Nếu chỉ một strategy tồn tại, chưa có biến thể dự kiến và không có boundary test riêng, function/match thường đọc rõ hơn. Thêm abstraction khi nó giảm coupling hoặc giới hạn blast radius đã quan sát được.
+
+## Refactor từ conditional mà không tạo abstraction sớm
+
+Trước khi tách, lập bảng từng nhánh: điều kiện chọn, dữ liệu cần, side effect và invariant chung. Nếu nhánh chỉ đổi rate/constant, đưa giá trị thành cấu hình hoặc data table. Nếu mỗi nhánh có dependency, failure semantics hoặc lifecycle riêng, tách thành strategy sau khi có test khóa behavior hiện tại. Giữ selector ở một boundary có allowlist; không chuyển input trực tiếp thành tên class để resolve.
+
+Đổi từng bước: thêm contract, bọc một nhánh cũ, so output/side effects với baseline, rồi chuyển nhánh kế tiếp. Bỏ conditional chỉ khi mọi variant cần thiết đã được map và default/unknown case có kết quả rõ. Strategy không làm business rule tự đúng; nó chỉ làm variation và ownership dễ quan sát hơn.

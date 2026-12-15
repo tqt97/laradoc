@@ -1,43 +1,37 @@
 ---
-title: "Template Method Pattern: Định nghĩa bộ khung xử lý"
-excerpt: "Định nghĩa khung của một thuật toán trong class cha, cho phép các class con ghi đè một số bước mà không thay đổi cấu trúc tổng thể."
+title: "Template Method: khóa trình tự, mở rộng các bước có chủ đích"
+excerpt: "Đặt invariant của workflow trong base class và giới hạn hook của subclass; so sánh với pipeline/composition khi bước cần thay đổi độc lập."
 date: 2026-04-18
 category: Design pattern
 image: /prezet/img/ogimages/blogs-design-pattern-template-method-pattern.webp
-tags: [design-patterns, php, laravel, behavioral]
+tags: [design-patterns, php, behavioral, inheritance]
 ---
 
-## 1. Vấn đề
-
-Bạn có nhiều thuật toán giống nhau đến 80% (ví dụ: các bước xuất file Excel, PDF, CSV: đều là: Lấy data -> Format data -> Xuất file). Việc lặp lại code ở mỗi class xuất file là không cần thiết.
-
-## 2. Định nghĩa
-
-Template Method (Nhóm Behavioral) định nghĩa khung của một thuật toán trong class cha, và các lớp con sẽ implement các "bước" cụ thể của thuật toán đó.
-
-## 3. Cách giải quyết
+Template Method đặt thứ tự của thuật toán trong base class, còn một số bước được subclass implement hoặc override. Nó hữu ích khi trình tự là invariant nhưng chi tiết từng bước có biến thể. Không phải cứ hai workflow có vài dòng giống nhau là nên tạo abstract base class.
 
 ```php
-abstract class ExportTemplate {
-    public function export() {
-        $data = $this->fetchData(); // Bước chung
-        $formatted = $this->format($data); // Bước con implement
-        return $formatted;
+abstract class ImportWorkflow
+{
+    final public function run(string $path): ImportResult
+    {
+        $rows = $this->read($path);
+        $validated = $this->validate($rows);
+        $this->persist($validated);
+        return new ImportResult(count($validated));
     }
-    abstract protected function format($data);
+
+    abstract protected function read(string $path): array;
+    abstract protected function validate(array $rows): array;
+    abstract protected function persist(array $rows): void;
 }
 ```
 
-## 4. Ứng dụng & Mẹo
+`final` trên template method bảo vệ thứ tự khỏi bị subclass vô tình thay đổi; trong hệ thống cần extension mạnh hơn, có thể để override nhưng phải test invariant. Ví dụ trên giữ toàn bộ dữ liệu trong memory; file lớn cần streaming/chunk, transaction/batch semantics và error report riêng. Pattern không quyết định các chính sách đó.
 
-- **Ứng dụng:** Xuất báo cáo, xử lý data flow, các tác vụ cron job có bước chung.
-- **Mẹo:** Trong Laravel, `Console\Command` là một template method lớn. Bạn kế thừa và chỉ cần tập trung viết logic trong `handle()`.
+## Khi nào nên dùng
 
-## 5. Câu hỏi phỏng vấn
+Base class hợp khi subclass thật sự là biến thể của cùng abstraction, có lifecycle chung và extension points nhỏ ổn định. Hook method nên có pre/postcondition rõ; state mutable trong base và gọi virtual method từ constructor dễ tạo trạng thái nửa khởi tạo hoặc hành vi khó trace.
 
-- **Q: Template Method khác Strategy thế nào?** Template Method dùng kế thừa (Class con). Strategy dùng Composition (Inject class).
-- **Q: Khi nào KHÔNG dùng?** Khi các thuật toán khác nhau quá nhiều, không thể tìm ra bộ khung chung.
+So với Strategy, Template Method dùng inheritance để thay một số bước trong một thuật toán; Strategy inject collaborator có thể hoán đổi ở runtime và composition rõ hơn. So với Pipeline, Template Method thường có thứ tự cố định trong class, còn pipeline biểu diễn danh sách bước có thể cấu hình/short-circuit. Nếu bước cần plugin động, retry riêng hoặc orchestration theo dữ liệu, composition/pipeline thường phù hợp hơn.
 
-## 6. Kết luận
-
-Template Method giúp bạn tránh lặp lại code trong cấu trúc thuật toán bằng cách tạo bộ khung cố định (Template) và để các bước chi tiết cho các lớp con hoàn thiện.
+Laravel Console Command có lifecycle framework, nhưng không nên gọi toàn bộ command là Template Method chỉ vì framework gọi `handle()`; cần chỉ ra base method nào khóa thuật toán và extension point cụ thể. Đánh giá bằng câu hỏi: invariant nào cần base class bảo vệ, số biến thể dự kiến, và có thể biểu diễn chúng bằng dependency/interface mà không dựng hierarchy mới không?
