@@ -1,84 +1,64 @@
 ---
-title: "N+1 Query: Những hiểu lầm tai hại và cách giải quyết triệt để"
-excerpt: "Phân tích lỗi N+1 Query trong Laravel Eloquent, tại sao Eager Loading đôi khi vẫn chậm và các kỹ thuật nâng cao để tối ưu hóa hiệu năng Database."
+title: "N+1 Query trong Eloquent: đo số truy vấn, hàng đọc và hydration"
+excerpt: "Phân biệt N+1 với tải quá nhiều dữ liệu, chọn eager loading, aggregate hay keyset theo contract và xác minh SQL thực thi."
 date: 2026-04-12
 category: Kinh nghiệm
 image: /prezet/img/ogimages/blogs-experience-n-plus-1-hieu-lam.webp
-tags: [laravel, n+1-query, eloquent, database, performance, optimization]
+tags: [laravel, n+1-query, eloquent, database, performance]
 ---
 
-Nếu bạn hỏi một lập trình viên Laravel về cách tối ưu performance, câu trả lời đầu tiên luôn là: "Dùng `with()` để tránh N+1". Tuy nhiên, N+1 Query có những biến thể "nguy hiểm" hơn bạn tưởng, và đôi khi `with()` lại chính là nguyên nhân làm hệ thống chậm đi.
+N+1 là lỗi số lần truy cập database tăng theo số record cha: lấy N model, sau đó phát thêm một query cho relation mỗi model. Cách sửa không phải luôn luôn gọi `with()`. Cần phân biệt **round trip**, **số hàng/bytes đọc**, **số model hydrate** và **chi phí query plan**; giảm query count có thể đồng thời làm RAM hoặc latency xấu đi.
 
-## 1. N+1 Query là gì? (Nhắc lại nhanh)
-
-Nó xảy ra khi bạn truy cập một quan hệ của Model bên trong một vòng lặp.
+## Phân biệt N+1 với tải thừa
 
 ```php
-$users = User::all(); // 1 Query lấy 100 users
+$users = User::query()->limit(100)->get();
+
 foreach ($users as $user) {
-    echo $user->profile->bio; // 100 Queries lấy profile
+    echo $user->profile?->bio;
 }
 ```
 
-**Tổng cộng:** 1 + 100 = 101 Queries. Đây là thảm họa.
+Nếu relation chưa được load và mỗi user có profile riêng, truy cập property có thể tạo 100 query bổ sung. Trước khi sửa, đo query thực thi trong đúng request, gồm eager-load query, global scope, accessor và observer. `toSql()` chỉ cho biết SQL builder đang dựng; listener như `DB::listen` cho biết query chạy, bindings và thời gian.
 
-## 2. Hiểu lầm 1: Cứ dùng `with()` là sẽ nhanh
-
-Giả sử bạn có 1 triệu bài viết và mỗi bài viết có hàng nghìn comment. Bạn chạy lệnh:
-`$posts = Post::with('comments')->get();`
-
-Laravel sẽ thực hiện:
-
-1. `SELECT * FROM posts;`
-2. `SELECT * FROM comments WHERE post_id IN (...);`
-
-Lệnh số 2 sẽ nạp **hàng triệu comment** vào RAM của PHP. Kết quả là server của bạn sẽ bị lỗi **Out of Memory (OOM)** trước khi kịp hiển thị trang web.
-
-*Giải pháp:* Sử dụng `withCount()` nếu chỉ cần số lượng, hoặc sử dụng **Lazy Eager Loading** có giới hạn.
-
-## 3. Hiểu lầm 2: Query Builder không bị N+1
-
-Nhiều người nghĩ N+1 chỉ là "đặc sản" của Eloquent. Thực tế, nếu bạn viết logic sai trong Query Builder, bạn vẫn gặp N+1 như thường:
+Eager load relation cần hiển thị thường biến N+1 thành một query cha và một query relation theo tập khóa:
 
 ```php
-$users = DB::table('users')->get();
-foreach ($users as $user) {
-    $profile = DB::table('profiles')->where('user_id', $user->id)->first();
-}
+$users = User::query()
+    ->select(['id', 'name'])
+    ->with('profile:id,user_id,bio')
+    ->limit(100)
+    ->get();
 ```
 
-Bản chất của N+1 là **Tư duy lặp (Iterative Thinking)** thay vì **Tư duy tập hợp (Set-based Thinking)** của Database.
+Khi giới hạn cột, giữ khóa cha và foreign key cần cho Eloquent ghép relation. Eager loading không làm dữ liệu miễn phí: nạp toàn bộ collection rất lớn vẫn tốn bytes, hydration, RAM và có thể tạo `IN` list lớn. Nếu chỉ cần số lượng, chọn aggregate thay vì hydrate relation. Nếu cần tập lớn, phân trang theo contract hoặc xử lý theo batch với khóa ổn định.
 
-## 4. Kỹ thuật nâng cao: `preventLazyLoading()`
+## Chọn hình dạng truy vấn theo đầu ra
 
-Để không bao giờ để lọt lỗi N+1 lên Production, hãy thêm dòng này vào `AppServiceProvider`:
+| Cần trả về | Hướng thường phù hợp | Chi phí cần kiểm |
+|---|---|---|
+| Một vài field của relation cho trang giới hạn | Eager load cột cần thiết | Số hàng con, bytes và memory peak |
+| Chỉ số lượng relation | Aggregate/count | Query plan và index trên foreign key/filter |
+| Một scalar như tiêu đề mới nhất | Correlated subquery hoặc projection tương đương | Query plan; một SQL không đồng nghĩa chi phí O(1) |
+| Nhiều hàng để export | Batch/keyset hoặc stream theo engine/driver | Buffering, thứ tự ổn định, transaction và backpressure |
 
-```php
-public function boot()
-{
-    Model::preventLazyLoading(! app()->isProduction());
-}
-```
-
-Trong môi trường Dev, Laravel sẽ **ném ra Exception** ngay lập tức nếu bạn quên không dùng `with()`. Đây là cách tốt nhất để rèn luyện kỷ luật viết code.
-
-## 5.Câu hỏi nhanh
-
-**Câu hỏi:** Làm thế nào để giải quyết N+1 khi bạn cần lấy "Bài viết mới nhất" của mỗi User trong danh sách 1000 người? (Lưu ý: `with('latestPost')` vẫn sẽ nạp rất nhiều dữ liệu không cần thiết).
-
-**Trả lời:**
-Sử dụng kỹ thuật **Subquery Select**. Thay vì Join hay Eager Loading thông thường, chúng ta nhúng một câu query con vào lệnh SELECT chính.
+Ví dụ subquery scalar giữ kết quả gọn khi cần tiêu đề gần nhất:
 
 ```php
-User::addSelect(['latest_post_title' => Post::select('title')
-    ->whereColumn('user_id', 'users.id')
-    ->latest()
-    ->take(1)
+$users = User::query()->addSelect([
+    'latest_post_title' => Post::query()
+        ->select('title')
+        ->whereColumn('user_id', 'users.id')
+        ->orderByDesc('created_at')
+        ->orderByDesc('id')
+        ->limit(1),
 ])->get();
 ```
 
-Cách này chỉ tốn **DUY NHẤT 1 câu query SQL**, và dữ liệu trả về cực kỳ gọn nhẹ (chỉ gồm thông tin User và 1 cột tiêu đề bài viết). Đây là đỉnh cao của tối ưu hóa Eloquent.
+Đây là một statement SQL, nhưng database vẫn có thể thực hiện công việc tương ứng cho từng user. Index ứng viên có thể bắt đầu từ `(user_id, created_at, id)`; xác nhận bằng `EXPLAIN` trên engine, cardinality và workload thật. Nếu client cần cả object bài viết, scalar projection không đáp ứng contract đó.
 
-## 6. Kết luận
+## Ngăn tái phát và kiểm chứng
 
-Đừng coi `with()` là liều thuốc vạn năng. Hãy hiểu bản chất của câu lệnh SQL mà Laravel sinh ra (dùng `toSql()` hoặc Debugbar) để đưa ra chiến lược nạp dữ liệu phù hợp nhất với quy mô dữ liệu của bạn.
+Lazy-loading prevention trong môi trường phát triển/test có thể phát hiện relation bị truy cập ngoài dự kiến. Đây là guardrail, không phải chứng minh performance: eager load quá rộng vẫn có thể chậm. Feature test có thể khóa query count cho fixture cố định, nhưng cần tránh kỳ vọng brittle khi framework thêm query nội bộ. Kết hợp với log truy vấn chậm, trace theo request và kiểm tra số hàng trả về.
+
+Với từng endpoint, so trước/sau trên cùng fixture: số query, tổng hàng đọc, payload, thời gian DB, thời gian hydrate và peak memory. Thử danh sách rỗng, một record, kích thước trang tối đa, relation thiếu, dữ liệu skew và quyền/tenant khác nhau. Chấp nhận thay đổi khi giảm bottleneck mục tiêu mà không đổi kết quả, thứ tự, visibility hay giới hạn bộ nhớ.
