@@ -1,31 +1,31 @@
 ---
-title: "Nested Sets & Adjacency List: Cách Laravel xử lý danh mục đa cấp"
-excerpt: "Giải mã thuật toán duyệt cây danh mục (Category Tree) trong Laravel. So sánh cách truy vấn đệ quy và kỹ thuật Nested Sets."
+title: "Laravel category tree: adjacency list, recursive query và nested set"
+excerpt: "Chọn mô hình cây theo read/write ratio, move frequency và database engine; tránh N+1 và bảo vệ invariant khi đổi parent."
 date: 2026-04-18
-category: Laravel
+category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-laravel-nested-sets.webp
-tags: [laravel, algorithms, database, tree, nested-sets]
+tags: [laravel, database, tree, nested-sets, modeling]
 ---
 
-## 1. Bài toán
-Bạn cần hiển thị danh mục sản phẩm 5 cấp. Truy vấn đệ quy `findChildren()` trong vòng lặp sẽ tạo ra lỗi **N+1 Query** kinh điển.
+Không có một schema cây tốt cho mọi workload. Hãy xác định thao tác chính: lấy direct children, ancestor path, toàn bộ subtree, move node, sort siblings, hay concurrent edits. N+1 thường đến từ recursive relation call trong loop, không phải adjacency list tự thân “chậm”.
 
-## 2. Giải pháp 1: Adjacency List (Dễ dùng)
-Dùng cột `parent_id`. 
-- **Cách xử lý:** Load toàn bộ bảng vào RAM (nếu ít danh mục) và dùng đệ quy hoặc một vòng lặp để build cây.
-- **Bản chất:** Đồ thị đơn giản.
+## Các representation
 
-## 3. Giải pháp 2: Nested Sets (Tối ưu cho Đọc)
-Mỗi node lưu `_lft` (trái) và `_rgt` (phải).
-- **Nguyên lý:** Mọi node con đều nằm trong khoảng `(_lft, _rgt)` của node cha.
-- **Ưu điểm:** Lấy toàn bộ cây con chỉ bằng 1 câu query SQL: `WHERE _lft > X AND _rgt < Y`. Cực nhanh!
+**Adjacency list** lưu `parent_id`. Đơn giản, move node thường đổi một FK; lấy subtree tùy DB có recursive CTE, hoặc application phải query theo tầng. Index `(tenant_id, parent_id, position)` hỗ trợ sibling lookup. Với Laravel, eager load giới hạn depth chỉ giảm N+1 đến depth đó; recursive CTE/package có semantics riêng.
 
-## 4. Ứng dụng trong Laravel
-Laravel không build-in Nested Sets, nhưng các package như `franzliedke/larastudent` hoặc `kalnoy/nestedset` là tiêu chuẩn ngành.
+**Nested set** lưu interval như `lft/rgt`; descendant query là range, nhưng insert/move có thể cập nhật nhiều boundary và lock nhiều row. Đọc subtree thuận tiện khi cây ít thay đổi; concurrent moves cần transaction/locking và kiểm consistency interval.
 
-## 5. Phỏng vấn Senior
-**Q: Khi nào chọn Adjacency List, khi nào chọn Nested Sets?**
-**A:** Adjacency List dễ quản lý nhưng `Read` chậm (đệ quy). Nested Sets cực nhanh để `Read` nhưng tốn kém khi `Insert/Move` (phải cập nhật `lft/rgt` của toàn bộ cây).
+**Closure table** lưu `(ancestor_id, descendant_id, depth)`, cho ancestor/descendant query rõ và hỗ trợ nhiều path nếu model thành DAG; đổi lại mỗi move cập nhật nhiều relation rows. **Materialized path** lưu path/encoded ancestry, dễ lấy ancestor/subtree theo prefix nhưng đổi parent thường sửa mọi descendant.
 
-**Q: Tại sao Laravel Collections lại giúp xử lý cây danh mục dễ hơn?**
-**A:** Nhờ `groupBy()` hoặc `recursive()` closure trong Collection, bạn có thể biến danh sách phẳng (flat) từ DB thành cấu trúc cây phức tạp chỉ trong vài dòng code mà không cần đụng tới đệ quy ở tầng DB.
+## Chọn cho ứng dụng Laravel
+
+| Workload | Hướng cân nhắc | Rủi ro chính |
+| --- | --- | --- |
+| Cây nhỏ, move thường xuyên, query theo parent | Adjacency list | Recursive traversal/query và cycle prevention |
+| Đọc subtree nhiều, cấu trúc đổi ít | Nested set | Write amplification, concurrent move, rebuild/repair |
+| Query ancestor thường, cần depth/path | Closure table | Storage/maintenance của transitive relations |
+| Cần prefix path và đổi cây theo batch | Materialized path | Escaping, path length, rewrite subtree |
+
+Laravel core không tự áp một nested-set model. Package cụ thể quyết định migration, APIs, locking, scope/tenant behavior và version compatibility; đọc docs/source package đang cài thay vì coi package là “standard ngành”.
+
+Mọi representation cần constraints: node không làm parent của chính nó, không tạo cycle, tenant boundary không bị xuyên, position/order deterministic. Test create/move/delete subtree dưới transaction, rollback giữa thao tác, hai concurrent moves, empty root, deep tree và consistency rebuild. Với bảng lớn đo query plan/index/rows changed và lock duration; không so “một query” với “nhiều query” nếu một truy vấn range đang khóa/scan nhiều hơn.

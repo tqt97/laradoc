@@ -1,38 +1,43 @@
 ---
-title: "Sliding Window: Tối ưu bài toán mảng con"
-excerpt: "Kỹ thuật cửa sổ trượt (Sliding Window) - cách giải quyết các bài toán mảng con (subarray) trong thời gian O(n)."
+title: "Sliding Window: invariant cho đoạn liên tiếp và giới hạn áp dụng"
+excerpt: "Tối ưu bài toán subarray bằng state cửa sổ; phân biệt fixed window với variable window và điều kiện monotonicity."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-sliding-window-pattern.webp
-tags: [algorithms, array, sliding-window, optimization]
+tags: [algorithms, arrays, sliding-window, complexity]
 ---
 
-## 1. Vấn đề
+Sliding window duy trì thông tin của một đoạn liên tiếp `[left, right]` khi biên dịch chuyển. Tối ưu từ O(nk) xuống O(n) khi state có thể cập nhật bằng cách thêm phần tử mới và bỏ phần tử cũ trong O(1), đồng thời mỗi pointer chỉ tiến tối đa n lần.
 
-Tìm mảng con có tổng lớn nhất với độ dài cố định `k` trong một mảng `n`. Cách ngây thơ là tính tổng từng đoạn, độ phức tạp O(n*k).
+## Fixed-size window
 
-## 2. Định nghĩa
-
-**Sliding Window** là kỹ thuật duy trì một "cửa sổ" trượt trên mảng. Khi trượt sang phải, ta chỉ cần trừ đi phần tử cũ bên trái và cộng thêm phần tử mới bên phải. Độ phức tạp: O(n).
-
-## 3. Code mẫu
+Với window dài k, khởi tạo aggregate cho `[0,k)`, sau đó mỗi bước bỏ `a[i-k]`, thêm `a[i]`. Thời gian O(n), bộ nhớ phụ O(1) cho sum; tránh gọi `array_slice` lặp lại vì nó tạo bản sao và có thể đưa complexity/memory lên cao.
 
 ```php
-function maxSubarraySum($arr, $k) {
-    $currentSum = array_sum(array_slice($arr, 0, $k));
-    $maxSum = $currentSum;
-    for ($i = $k; $i < count($arr); $i++) {
-        $currentSum += $arr[$i] - $arr[$i - $k];
-        $maxSum = max($maxSum, $currentSum);
+function maxWindowSum(array $values, int $k): ?int
+{
+    $n = count($values);
+    if ($k <= 0 || $k > $n) return null;
+
+    $sum = 0;
+    for ($i = 0; $i < $k; $i++) $sum += $values[$i];
+    $best = $sum;
+
+    for ($right = $k; $right < $n; $right++) {
+        $sum += $values[$right] - $values[$right - $k];
+        $best = max($best, $sum);
     }
-    return $maxSum;
+
+    return $best;
 }
 ```
 
-## 4. Câu hỏi nhanh
+Code hỗ trợ số âm vì window có size cố định; `null` biểu thị input k không hợp lệ. Với integer có thể overflow theo nền tảng/domain, chọn numeric representation phù hợp.
 
-**Q: Khi nào cửa sổ "co giãn" (Variable window)?**
-**A:** Khi bạn cần tìm mảng con ngắn nhất/dài nhất thỏa mãn điều kiện (ví dụ: mảng con có tổng >= S). Ta mở rộng window bên phải, nếu điều kiện thỏa mãn thì co window bên trái lại để tối ưu.
+## Variable window và monotonicity
 
-**Q: Lợi ích lớn nhất?**
-**A:** Biến bài toán O(n²) thành O(n). Cực kỳ quan trọng trong xử lý dữ liệu stream.
+Mẫu co giãn thường mở rộng `right`, rồi tăng `left` khi constraint bị vi phạm hoặc khi có thể rút ngắn mà vẫn thỏa mãn. Nó áp dụng khi việc loại phần tử bên trái có tác động đơn điệu để không bỏ mất nghiệm tối ưu. Ví dụ minimum-length subarray có sum ≥ S chỉ dùng quy tắc sum tăng khi mở rộng và giảm khi thu hẹp nếu các giá trị không âm.
+
+Với số âm, thêm phần tử có thể làm sum giảm; điều kiện không còn monotonic và thuật toán hai con trỏ có thể sai. Khi đó cân nhắc prefix sum + monotonic deque hoặc cấu trúc khác theo yêu cầu. Tương tự, “distinct count ≤ K” cần frequency map và số lần xuất hiện để bỏ giá trị khỏi set đúng lúc.
+
+Sliding window hợp với subarray/substring liên tiếp, không phải tập con tùy ý. Xác định invariant (sum, frequency, distinct count, max/min), thời điểm cập nhật đáp án và điều kiện dịch từng biên. Kiểm empty input, k=0, k>n, duplicate, negative values và điều kiện không bao giờ thỏa mãn.

@@ -1,38 +1,24 @@
 ---
-title: "Trie (Prefix Tree): Sức mạnh của tìm kiếm từ khóa"
-excerpt: "Tìm hiểu cấu trúc dữ liệu Trie, ứng dụng trong tính năng Auto-complete và kiểm tra từ điển siêu tốc."
+title: "Trie và Radix Tree: autocomplete, prefix query và memory trade-off"
+excerpt: "Mô hình hóa từ khóa theo prefix; phân tích lookup, enumeration, Unicode normalization và cách xếp hạng kết quả autocomplete."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-trie-prefix-tree.webp
-tags: [algorithms, trie, search, optimization]
+tags: [algorithms, trie, search, data-structures]
 ---
 
-## 1. Bài toán
+Trie lưu từng symbol trên cạnh và prefix trên đường từ root tới node. Hai từ cùng prefix chia sẻ node đầu. Với key dài L, exact lookup/insert cần O(L) symbol steps (giả sử child lookup expected O(1)); autocomplete tìm node prefix O(P), rồi enumerate subtree tương ứng với số node/kết quả cần duyệt. Hash map từ symbol → child tiết kiệm nhánh thưa nhưng tốn metadata; fixed alphabet array nhanh hơn ở alphabet nhỏ, đổi lại nhiều slot rỗng.
 
-Bạn cần xây dựng tính năng "Gợi ý từ khóa" (Autocomplete) cho hàng triệu từ. Nếu dùng `LIKE %keyword%` trong SQL, database sẽ sập ngay.
+## Semantics trước khi lưu key
 
-## 2. Định nghĩa
+Quyết định normalization là một phần của key contract: case folding, Unicode normalization (NFC/NFD), accent sensitivity, whitespace, locale và tokenization. PHP byte indexing không đồng nghĩa Unicode character; phải encode/decode code point/grapheme theo domain. Nếu normalize khác nhau giữa write và query, prefix match sẽ sai.
 
-**Trie** (Prefix Tree) là cấu trúc cây đặc biệt, nơi mỗi nút (node) đại diện cho một ký tự. Các từ có chung tiền tố sẽ chia sẻ các nút chung ở đầu cây.
+Node thường cần `children` và terminal marker/value. Nếu một key vừa là prefix của key khác, terminal marker phân biệt “key hoàn chỉnh” với node trung gian. Xóa key phải bỏ terminal, rồi prune node không còn child và không phải terminal; không xóa shared prefix của key khác.
 
-## 3. Code mẫu đơn giản
+## Autocomplete không chỉ là enumerate
 
-```php
-class TrieNode {
-    public $children = [];
-    public $isEndOfWord = false;
-}
-```
+Trie thuần có thể tìm mọi completion nhưng không tự xếp hạng theo popularity, freshness, locale hay quyền truy cập. Duyệt toàn bộ subtree mỗi keystroke có thể đắt; lưu top-K tại node tăng write/update cost và memory. Với hàng triệu keys, compressed radix tree gộp chuỗi unary, static trie/FST có thể nén tốt hơn, còn search engine/index chuyên dụng có thể phù hợp nếu cần fuzzy search, ranking hoặc distributed updates.
 
-## 4. Ứng dụng & Mẹo
+Trie resident trong một PHP worker nhân memory theo số worker và chứa stale data nếu không có invalidation/versioning. DB B-Tree prefix search có thể đủ cho workload nhỏ; full-text search khác với prefix search và `LIKE '%term%'` thường không dùng plain B-Tree prefix index. Đo memory per key, update rate, p95 query, candidate count và rebuild cost bằng corpus đại diện.
 
-- **Ứng dụng:** Autocomplete, T9 texting, Kiểm tra chính tả, định tuyến IP (Longest Prefix Match).
-- **Mẹo:** Trie chiếm nhiều RAM. Với hệ thống lớn, hãy dùng **Compressed Trie (Radix Tree)** để gộp các nút đơn lẻ.
-
-## 5. Phỏng vấn
-
-**Q: Tại sao Trie nhanh hơn Hash Map khi tìm tiền tố?**
-**A:** Với Hash Map, bạn không thể tìm "mọi từ bắt đầu bằng 'php'". Với Trie, bạn chỉ cần duyệt từ gốc đến nút 'p'->'h'->'p' rồi in ra toàn bộ cây con bên dưới.
-
-**Q: Độ phức tạp là bao nhiêu?**
-**A:** O(L) với L là độ dài từ cần tìm. Cực kỳ hiệu quả vì nó không phụ thuộc vào tổng số từ đang có trong hệ thống.
+Test empty key, key prefix của key khác, duplicate insertion, delete một nhánh chung, case/Unicode normalization, ký tự ngoài alphabet dự kiến và giới hạn số kết quả. Trie giải quyết truy vấn theo prefix; nó không thay thế ranking, authorization hay nguồn dữ liệu chuẩn.

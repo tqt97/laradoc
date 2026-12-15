@@ -1,48 +1,34 @@
 ---
-title: "Thuật toán cho Web Developer: Khi nào cần O(1) thay vì O(n)?"
-excerpt: "Khám phá cách các thuật toán kinh điển như Sorting, HashMap và Caching được ứng dụng thực tế để giải quyết các vấn đề về hiệu năng trong phát triển Web hiện đại."
+title: "Chọn thuật toán cho backend: từ workload tới complexity"
+excerpt: "Không tối ưu theo Big-O riêng lẻ: xác định data shape, memory budget, access pattern và điểm nghẽn DB/network trước khi chọn cấu trúc."
 date: 2025-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-thuat-toan-cho-web-dev.webp
-tags: [algorithms, php, computer-science, problem-solving, performance, hashmap]
+tags: [algorithms, backend, php, performance]
 ---
 
-Nhiều web dev nghĩ rằng thuật toán chỉ để "vượt qua phỏng vấn". Thực tế, thuật toán là công cụ để bạn tối ưu hóa code từ việc xử lý chậm chạp O(n²) xuống O(log n), cứu rỗi server khỏi bị sập khi traffic tăng cao.
+Thuật toán chỉ có ý nghĩa trong một contract: kích thước/dạng input, số lần query, yêu cầu ordering/duplicate, memory budget và latency target. `O(1)` map lookup có thể kém hơn một scan nhỏ nếu set chỉ dùng một lần; `O(n log n)` sort trong DB có index có thể tốt hơn materialize toàn bộ record về PHP. Đo bottleneck trước khi đổi cấu trúc.
 
-## 1. Mảng (Array) vs Hash Map: Cuộc chiến O(n) và O(1)
+## Map workload với pattern phù hợp
 
-Trong PHP, mọi mảng thực chất là một Hash Map (HashTable).
+| Workload backend | Pattern cần xem | Điều kiện/giới hạn |
+| --- | --- | --- |
+| Lặp lookup membership trên tập lớn | Hash set/map | Tính chi phí dựng map, key coercion PHP và memory |
+| Truy vấn prefix/autocomplete | Trie/radix tree hoặc index tìm kiếm | Ranking, update, Unicode normalization và memory per worker |
+| Lấy Top-K từ stream | Min-heap kích thước K | K nhỏ hơn N; tie policy và comparator rõ |
+| Đếm subarray có tổng K | Prefix sum + frequency map | Hỗ trợ số âm; map giữ tần suất prefix |
+| Đoạn liên tiếp có điều kiện monotonic | Sliding window | Thường cần non-negative input để co cửa sổ an toàn |
+| Sort dữ liệu vượt RAM | External merge sort | Temporary storage, số pass, I/O và recovery |
+| Tìm shortest path | BFS/Dijkstra tùy trọng số | BFS chỉ đúng shortest edge-count cho graph unweighted/equal weight |
 
-- **Vấn đề:** Bạn có 10.000 sản phẩm và cần kiểm tra xem sản phẩm có ID là 500 có tồn tại không.
-- **Cách tệ (O(n)):** `in_array(500, $productIds)`. PHP sẽ lặp qua từng phần tử. Nếu xui xẻo, nó phải lặp 10.000 lần.
-- **Cách tốt (O(1)):** `isset($productMap[500])`. PHP sử dụng hàm băm (Hash function) để tìm thẳng đến vị trí bộ nhớ chứa ID đó. 
+Các bài chuyên sâu có link theo từng pattern: [Hash Map và B-Tree](/blogs/algorithms/hashmap-btree-internals), [Heap và K-way merge](/blogs/algorithms/heap-priority-queue), [Top-K](/blogs/algorithms/top-k-elements-heap), [Sliding Window](/blogs/algorithms/sliding-window-pattern), [Prefix Sum](/blogs/algorithms/subarray-sum-k), [External Sorting](/blogs/algorithms/external-sorting), [Graph Traversal](/blogs/algorithms/graph-bfs-dfs) và [Dijkstra](/blogs/algorithms/dijkstra-shortest-path).
 
-*Tip:* Nếu bạn cần lookup dữ liệu lặp đi lặp lại trong một mảng lớn, hãy dùng `array_flip()` để biến Value thành Key và tận dụng tốc độ O(1).
+## Phân tích trước khi đổi code
 
-## 2. Chiến lược Caching: Thuật toán LRU (Least Recently Used)
+1. Xác định N, số lần lặp, distribution, duplicate ratio và worst-case input có thể bị attacker kiểm soát.
+2. Tách CPU, allocation/GC, DB I/O, network latency và lock contention bằng profiling/metrics.
+3. Ước lượng cả time và memory; Big-O không cho biết hệ số, object overhead hoặc cache locality.
+4. Xác nhận semantic: ordering ổn định, equality strict/loose, tie behavior, null/empty input và concurrent updates.
+5. So với baseline bằng workload đại diện; giữ implementation đơn giản nếu improvement không vượt noise hoặc tăng rủi ro vận hành.
 
-Khi bạn cài đặt Redis, bạn thường thấy cấu hình `maxmemory-policy: allkeys-lru`. Đây là một thuật toán cực kỳ quan trọng:
-- **Nguyên lý:** Khi bộ nhớ đầy, hệ thống sẽ xóa đi các phần tử **ít được truy cập nhất** trong thời gian gần đây.
-- **Ứng dụng:** Giúp cache luôn giữ lại những dữ liệu "hot" nhất, tối ưu hóa tỷ lệ Cache Hit.
-
-## 3. Đồ thị (Graph): Xử lý quan hệ "Bạn của bạn"
-
-Trong các hệ thống mạng xã hội hoặc thương mại điện tử (gợi ý sản phẩm), dữ liệu không nằm ở dạng bảng phẳng mà ở dạng đồ thị.
-- **BFS (Breadth-First Search):** Tìm kiếm theo chiều rộng. Thích hợp để tìm những người bạn ở "cấp độ 1" hoặc "cấp độ 2".
-- **DFS (Depth-First Search):** Tìm kiếm theo chiều sâu. Thích hợp để duyệt qua toàn bộ các danh mục sản phẩm lồng nhau nhiều tầng.
-
-## 4. Quizz cho phỏng vấn Senior
-
-**Câu hỏi:** Bạn cần tìm Top 10 bài viết có lượt xem cao nhất từ một mảng gồm 1 triệu bài viết trong bộ nhớ. Bạn sẽ giải quyết thế nào cho tối ưu nhất về RAM?
-
-**Trả lời:**
-Nhiều người sẽ nghĩ ngay đến việc dùng `sort()` toàn bộ mảng. Tuy nhiên, `sort()` tốn O(n log n) và chiếm rất nhiều RAM để copy mảng.
-Giải pháp tối ưu là sử dụng cấu trúc dữ liệu **Min-Heap** (độ lớn 10).
-1. Duyệt qua từng bài viết một (O(n)).
-2. Nếu heap chưa đủ 10 phần tử, thêm vào.
-3. Nếu đã đủ 10, so sánh bài viết hiện tại với phần tử nhỏ nhất trong heap (phần tử ở gốc - O(1)). Nếu lớn hơn, thay thế nó và thực hiện *re-heapify* (O(log 10)).
-Cách này chỉ tốn **O(n log 10)**, cực kỳ tiết kiệm bộ nhớ vì chỉ giữ đúng 10 phần tử trong RAM tại một thời điểm.
-
-## 5. Kết luận
-
-Thuật toán không phải là những công thức khô khan. Hiểu bản chất dữ liệu giúp bạn có tư duy "nguyên tử" về code, từ đó viết ra những hệ thống không chỉ chạy đúng mà còn chạy cực kỳ thanh thoát.
+Complexity amortized/expected cần ghi giả định: hash map expected O(1), dynamic array resize amortized, randomized selection expected linear. Worst-case adversarial input, key collision, memory exhaustion và query plan lệch có thể làm thực tế khác xa. Với dữ liệu đã nằm trong relational DB, tận dụng index/query plan trước khi đưa hàng triệu row qua PHP chỉ để chạy một thuật toán in-memory.

@@ -1,32 +1,33 @@
 ---
-title: "Geohash: Tối ưu bài toán vị trí địa lý"
-excerpt: "Cách biến tọa độ (Latitude, Longitude) thành chuỗi ký tự để thực hiện tìm kiếm gần nhất cực nhanh bằng B-Tree Index."
-date: 2026-01-18
+title: "Geohash: spatial prefilter, boundary cases và exact distance"
+excerpt: "Dùng cell prefix để thu hẹp candidate vị trí, sau đó lọc theo khoảng cách thật; xử lý border, precision và query plan."
+date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-geohash-spatial-indexing.webp
-tags: [algorithms, geohash, spatial-indexing, database, performance]
+tags: [algorithms, geospatial, geohash, database]
 ---
 
-## 1. Bài toán
+Geohash interleave bit của latitude/longitude rồi encode thành chuỗi. Prefix chung biểu thị các điểm nằm trong một cell chung; prefix dài hơn cho cell nhỏ hơn. Nó là spatial index dạng grid để prefilter candidate, không phải phép đo khoảng cách và không đồng nghĩa các điểm gần luôn có prefix gần nhau khi qua ranh cell.
 
-Bạn cần tìm "các cửa hàng trong bán kính 5km" từ vị trí của user. Nếu dùng công thức tính khoảng cách `Haversine` (căn, bình phương, sin, cos) trên 1 triệu record, hệ thống sẽ chết vì I/O.
+## Radius search là hai bước
 
-## 2. Giải pháp: Geohash
+1. Từ center/radius, tính bounding box và tập geohash cell giao với vùng cần tìm, gồm các neighbor cần thiết.
+2. Query candidate theo các prefix/range, rồi tính exact distance (Haversine/geodesic phù hợp) và lọc `distance <= radius`.
 
-Geohash chia trái đất thành một lưới các ô vuông (Grid). Nó chuyển đổi (Lat, Lon) thành một chuỗi ký tự (ví dụ: `w21z`).
+```sql
+-- Minh họa candidate ranges, cách biểu diễn phụ thuộc DB/index.
+SELECT id, latitude, longitude
+FROM locations
+WHERE (geohash >= :prefix_low AND geohash < :prefix_high)
+   OR ...;
+```
 
-- **Nguyên lý:** Chuỗi càng dài, diện tích ô vuông càng nhỏ. Các điểm nằm gần nhau sẽ có chuỗi Geohash bắt đầu giống nhau (Prefix).
+`LIKE 'prefix%'` chỉ dùng index hiệu quả khi collation/operator và query plan phù hợp; nhiều prefix có thể cần range union/temporary table. Kiểm tra `EXPLAIN` của DB cụ thể. Không áp Haversine lên toàn bộ hàng triệu dòng rồi kết luận “không dùng được index”; bounding box cũng có thể dùng latitude/longitude index, còn DB có spatial type/index thường là lựa chọn tốt hơn.
 
-## 3. Ứng dụng
+## Precision, biên và tọa độ
 
-- Lưu Geohash vào DB dưới dạng `string` và đánh **B-Tree Index**.
-- Query: `WHERE geohash LIKE 'w21z%'` (Tìm tất cả điểm trong cùng ô vuông đó). Cực nhanh!
+Precision quyết định kích thước cell theo cả lat/lon, nhưng cell thực địa không vuông cùng diện tích ở mọi latitude vì longitude co lại gần cực. Chọn precision để candidate volume hợp lý, không chỉ theo một số km cố định. Radius lớn có thể cắt nhiều cell; cực địa lý và antimeridian cần bounding geometry đúng.
 
-## 4.Câu hỏi nhanh
+Neighbor query phải xét mọi cell giao bounding box, không mặc định luôn đúng 8 neighbor khi vùng/radius hoặc tọa độ gần biên đặc biệt. Query dư candidate là chấp nhận được vì bước exact filter loại false positive; thiếu cell gây false negative. Validate latitude [-90,90], longitude [-180,180], unit radius và Earth model nhất quán.
 
-**Q: Geohash có bị lỗi ở biên không (Border problem)?**
-**A:** Có. Hai điểm rất gần nhau có thể nằm ở 2 ô Geohash khác nhau hoàn toàn (ví dụ: cạnh đường xích đạo).
-**Giải pháp:** Luôn query thêm 8 ô xung quanh (dùng `WHERE geohash IN (...)`) để đảm bảo không bỏ sót đối tượng.
-
-**Q: Tại sao Geohash lại tốt hơn Haversine trong DB?**
-**A:** Haversine cần tính toán trên từng dòng (O(n)), không dùng được Index. Geohash chuyển bài toán hình học phức tạp thành tìm kiếm chuỗi prefix (O(log n)) trên B-Tree Index.
+Benchmark số candidate, rows examined, latency p95, write amplification và update/delete chi phí theo mật độ dữ liệu thực. Với DB có index không gian native, so sánh geohash với R-tree/GiST/SPATIAL index; chọn theo engine và workload thay vì mặc định geohash luôn nhanh hơn.

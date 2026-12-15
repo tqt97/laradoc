@@ -1,32 +1,42 @@
 ---
-title: "HashMaps & B-Tree: Kiến trúc dữ liệu tối ưu I/O"
-excerpt: "Giải mã bản chất O(1) của Hash Map và O(log n) của B-Tree. Tại sao chúng là nền tảng của mọi Database hiện đại?"
+title: "Hash Map và B-Tree: lookup, range scan và locality"
+excerpt: "So sánh cấu trúc tra cứu trong RAM với index database; phân biệt expected complexity, range semantics và chi phí I/O."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-hashmap-btree-internals.webp
-tags: [algorithms, database, performance, data-structures]
+tags: [algorithms, database, data-structures, indexing]
 ---
 
-## 1. Hash Maps (O(1) - "Thần tốc")
+Hash map và B-Tree tối ưu cho access pattern khác nhau. Hash map ánh xạ key qua hash function vào bucket, hỗ trợ equality lookup expected O(1) dưới giả định phân bố/collision phù hợp; collision handling, resizing và memory overhead vẫn có chi phí. Hashing không giữ thứ tự nên không hỗ trợ range scan theo key.
 
-Mọi mảng trong PHP (`array`) thực chất là một Hash Map (HashTable).
+B-Tree/B+Tree giữ key có thứ tự trong node nhiều nhánh, giảm chiều cao và số page I/O; lookup/range thường O(log n) theo số node, nhưng DB performance phụ thuộc buffer pool, page size, selectivity, row width và query plan. Leaf linkage ở B+Tree hỗ trợ range scan tuần tự. Không quy đổi O(log n) trực tiếp thành số lần đọc disk cố định; cache residency và implementation làm thay đổi số I/O thực tế.
 
-- **Nguyên lý:** Hash function ánh xạ `key` tới một địa chỉ bucket trong RAM.
-- **Tại sao nhanh:** Truy cập vào `isset($map[$key])` không bao giờ phải duyệt danh sách, nó là một phép tính hash đơn giản.
-- **Đánh đổi:** Cần bộ nhớ nhiều hơn để duy trì Hash Table và xử lý **Hash Collision** (va chạm).
-- **Ứng dụng:** Caching (Redis), In-memory lookup, Session handling.
+## Ứng dụng: Two Sum với hash map
 
-## 2. B-Tree (O(log n) - "Người canh cửa Disk")
+Cho mảng chưa sort, duyệt một lần và lưu `value → index` đã thấy. Với mỗi x, tra `target-x` trước khi thêm x để không dùng cùng một phần tử hai lần:
 
-B-Tree (đặc biệt là B+Tree) tối ưu cho việc truy xuất dữ liệu từ ổ cứng (Disk I/O).
+```php
+function twoSum(array $values, int $target): ?array
+{
+    $seen = [];
+    foreach ($values as $index => $value) {
+        $needed = $target - $value;
+        if (array_key_exists($needed, $seen)) {
+            return [$seen[$needed], $index];
+        }
+        $seen[$value] = $index;
+    }
+    return null;
+}
+```
 
-- **Cơ chế:** Nó phân cấp dữ liệu thành nhiều tầng (tầng Root -> Nodes -> Leaves). Với hàng chục triệu bản ghi, bạn chỉ tốn 3-4 lần đọc Disk để tìm thấy dữ liệu.
-- **Tại sao dùng B-Tree mà không dùng Hash:** B-Tree duy trì thứ tự. Nó hỗ trợ tìm kiếm theo khoảng (`WHERE id > 100`) và sắp xếp (`ORDER BY`) - những thứ Hash Map hoàn toàn không thể làm được.
+Expected O(n) time, O(n) extra space. PHP key coercion có thể làm value types đụng nhau; ví dụ này giả định input integer. Nếu giữ duplicate cần index đầu tiên, không ghi đè map; nếu yêu cầu tất cả cặp, cần định nghĩa duplicate/output semantics riêng. Với input sorted, two pointers có thể giảm extra space xuống O(1), nhưng không trả index gốc nếu không lưu mapping khi sort.
 
-## 3. Phỏng vấn Senior
+## Chọn cấu trúc theo truy vấn
 
-**Q: Khi nào B-Tree trở nên chậm?**
-**A:** Khi Index quá lớn (không vừa RAM/Buffer Pool), MySQL phải đọc dữ liệu từ Disk. Nếu Index bị phân mảnh (Fragmentation) do `INSERT` giá trị ngẫu nhiên thay vì tăng dần, performance sẽ giảm mạnh.
+- Equality lookup một key trong RAM: hash map/set.
+- Range predicate, ordered pagination, min/max hoặc prefix scan: B-Tree/index có thứ tự.
+- Database composite index: cột leading và thứ tự sort quyết định query nào tận dụng được; index tăng write/storage cost.
+- Bộ nhớ hạn chế hoặc dataset vượt RAM: cân nhắc disk-backed index/DB thay vì PHP associative array.
 
-**Q: Tại sao Hash Table không dùng cho Range Query?**
-**A:** Vì hàm băm là ngẫu nhiên. Ví dụ hash('A') và hash('B') hoàn toàn khác nhau, không có quan hệ "gần nhau" để duyệt.
+Hash map expected O(1) không đồng nghĩa mọi key access đều nhanh hơn B-Tree; workload, cache locality và allocation quan trọng. Khi chọn index, đọc execution plan và đo actual rows/I/O thay vì chỉ nhìn Big-O.

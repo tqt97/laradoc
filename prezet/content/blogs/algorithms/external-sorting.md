@@ -1,39 +1,31 @@
 ---
-title: "External Sorting: Khi dữ liệu lớn không vừa RAM"
-excerpt: "Giải pháp sắp xếp tập dữ liệu khổng lồ (vượt quá RAM) bằng kỹ thuật chia nhỏ và merge, thường dùng trong xử lý logs/Big Data."
+title: "External Merge Sort: sort dữ liệu lớn hơn RAM"
+excerpt: "Tổ chức run generation và multi-pass merge với budget RAM, file descriptor, I/O, stable ordering và recovery khi job lỗi."
 date: 2026-04-15
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-external-sorting.webp
-tags: [algorithms, sorting, big-data, performance]
+tags: [algorithms, sorting, big-data, performance, storage]
 ---
 
-## 1. Bài toán
+External sorting áp dụng khi dataset không thể giữ trong memory budget của process. Thuật toán không làm disk nhanh hơn; nó biến random/repeated work thành các lần đọc/ghi tuần tự, phù hợp khi storage throughput và temporary space đủ. “File 50GB trên máy 2GB RAM” cần tính buffer, runtime overhead, row width và giới hạn file descriptor, không chia chunk bằng đúng 1GB.
 
-Bạn cần sắp xếp một file log 50GB, nhưng RAM server chỉ có 2GB. Thuật toán sort thông thường (QuickSort, MergeSort in-memory) sẽ gây lỗi OOM ngay lập tức.
+## Run generation
 
-## 2. Giải pháp: External Merge Sort
+1. Đọc record tới khi memory budget an toàn đạt ngưỡng.
+2. Sort run trong RAM bằng comparator đúng contract.
+3. Ghi run ra temp storage theo format có thể parse, kèm key/sequence nếu cần stable ordering.
+4. Lặp đến EOF; kiểm temp space và cleanup nếu job thất bại.
 
-Quy trình "chia để trị" cấp độ đĩa cứng:
+Chunk budget phải chừa headroom cho PHP array/object overhead, sort buffer, input/output buffer và process baseline. Serialize record có thể phình khác kích thước input; dùng streaming parser/packed representation nếu phù hợp. Nếu input có records cùng key và kết quả cần stable, gắn source sequence hoặc tie-breaker vào comparator.
 
-1. **Chia:** Đọc từng phần 1GB của file, sort trong RAM, lưu thành file tạm (`chunk_1.tmp`, `chunk_2.tmp`...).
-2. **Trộn (Merge):** Dùng Priority Queue (Min-Heap) để đọc lần lượt từng dòng từ các file tạm, so sánh và ghi dòng nhỏ nhất vào file kết quả cuối cùng.
+## K-way merge và multi-pass
 
-## 3. Code mẫu (Logic Merge)
+Giữ một head record từ mỗi sorted run trong min-priority queue. Pop nhỏ nhất, ghi output, đọc phần kế tiếp từ cùng run rồi đẩy vào heap. Với N records, K runs: comparison cost `O(N log K)`, heap state `O(K)` cộng buffers. K bị giới hạn bởi RAM dành cho buffers, file descriptor limit và storage concurrency. Nếu runs nhiều hơn safe fan-in, merge theo nhiều pass; mỗi pass đọc và ghi dataset, nên I/O volume chiếm phần lớn cost.
 
-```php
-// Dùng SplPriorityQueue để merge các file đã sort
-$heap = new SplPriorityQueue();
-foreach ($fileHandles as $handle) {
-    $line = fgets($handle);
-    $heap->insert($line, $line); // Priority là giá trị dòng
-}
-// Vòng lặp lấy min từ heap và nạp tiếp từ file tương ứng...
-```
+Priority queue phải là min-heap theo sort key và giữ run ID để biết file nào cần refill. Không dùng `SplPriorityQueue` mặc định rồi giả định nó pop min; PHP priority queue mặc định ưu tiên priority lớn hơn, cần comparator/priority encoding thích hợp. Nếu key có thể trùng, thêm deterministic tie-breaker.
 
-## 4. Câu hỏi nhanh
+## I/O, recovery và khi không nên dùng
 
-**Q: Tại sao phải dùng Priority Queue trong bước Merge?**
-**A:** Để luôn tìm ra phần tử nhỏ nhất từ K file tạm với độ phức tạp O(log K). Nếu quét thủ công qua K file thì sẽ là O(K) cho mỗi bước, rất chậm.
+Tính tổng temp bytes, số pass, read/write throughput, disk quota và chi phí encryption/compression. Ghi output vào file tạm cùng filesystem/storage lifecycle, flush/close, validate row count/checksum rồi publish atomically nếu backend hỗ trợ; không ghi đè artifact tốt trước khi job hoàn tất. Job retry cần run naming/isolation và cleanup để không trộn stale runs.
 
-**Q: Khi nào ứng dụng thực tế?**
-**A:** Export báo cáo hàng triệu dòng, xử lý log để tạo trend, xây dựng index cho tìm kiếm toàn văn.
+External sort hữu ích cho export/report, log pipeline hoặc merge nhiều nguồn sorted khi query/database không thể sort hiệu quả. Nếu dữ liệu đã ở relational DB, index/order by hoặc query spill-to-disk có thể tốt hơn tự kéo dữ liệu qua PHP; kiểm plan và resource limits trước. Với stream đã sorted, dùng bounded k-way merge mà không materialize toàn bộ input. Đo peak RSS, temporary storage, I/O bytes và elapsed time trên data shape đại diện.

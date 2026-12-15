@@ -37,6 +37,14 @@ Nén một chiều thường làm mất thông tin truy vết lựa chọn. Nế
 
 Divide-and-conquer chia thành subproblem độc lập rồi kết hợp; DP thường hưởng lợi khi subproblem overlap và cache tránh tính lặp. Greedy chọn local choice theo một quy tắc; chỉ đúng khi có chứng minh exchange/cut property hoặc cấu trúc tương đương. Không chọn DP chỉ vì bài toán “phức tạp”; đôi khi greedy hoặc shortest path algorithm giải tốt hơn.
 
+## Ví dụ: Longest Common Subsequence
+
+LCS là subsequence chung dài nhất, không yêu cầu ký tự liền nhau; khác longest common substring. Đặt `dp[i][j]` là độ dài LCS của prefix dài i và j. Nếu ký tự cuối bằng nhau, `dp[i][j] = dp[i-1][j-1] + 1`; nếu khác, lấy max của bỏ ký tự cuối phía thứ nhất hoặc thứ hai. Base row/column bằng 0. Có `O(nm)` state/time.
+
+Nếu chỉ cần độ dài, lưu hai row và hoán đổi chiều để dùng `O(min(n,m))` space. Nếu cần reconstruct chuỗi, giữ direction/parent dùng O(nm) bộ nhớ, hoặc dùng divide-and-conquer như Hirschberg để giảm memory với chi phí tính lại. Với text Unicode, xác định đơn vị so sánh (byte/code point/grapheme); `strlen`/string offset PHP mặc định thao tác byte.
+
+LCS cũng giải thích vì sao diff algorithm cần thêm tie-breaking/output policy: nhiều subsequence tối ưu có thể cùng độ dài nhưng sinh patch khác. Không khẳng định mọi hệ thống version control dùng đúng LCS cổ điển; thuật toán thực tế có thể tối ưu theo workload và heuristic.
+
 ## Kiểm chứng recurrence
 
 Với input nhỏ, viết brute-force làm oracle rồi so kết quả DP cho mọi input trong miền nhỏ. Thử n=0/1, giá trị trùng, weight/cost 0, giới hạn đúng bằng capacity và trường hợp không có nghiệm. Kiểm thêm reconstruction: lựa chọn trả về phải hợp lệ và objective tính từ lựa chọn phải bằng `dp`.

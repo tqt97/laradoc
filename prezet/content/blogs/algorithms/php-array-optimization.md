@@ -1,27 +1,34 @@
 ---
-title: "PHP Array Optimization: Bản chất thuật toán của các hàm Core"
-excerpt: "Phân tích độ phức tạp của array_unique, array_intersect và cách sử dụng Hashing để biến bài toán O(n²) thành O(n)."
+title: "PHP Array: complexity, key semantics và tối ưu có đo lường"
+excerpt: "Hiểu PHP array như ordered map, so sánh lookup/scan, type coercion và chi phí bộ nhớ trước khi đổi thuật toán."
 date: 2026-04-18
 category: Algorithms
 image: /prezet/img/ogimages/blogs-algorithms-php-array-optimization.webp
-tags: [algorithms, php, optimization, hashmap]
+tags: [algorithms, php, arrays, performance]
 ---
 
-## 1. Bài toán
+PHP `array` là ordered map dùng hash-table semantics, không phải vector thuần không metadata. Truy cập theo key thường expected O(1); tìm value bằng `in_array` là O(n). Thời gian/bộ nhớ thực tế phụ thuộc PHP version, key/value type, load factor và allocation; không biến expected complexity thành cam kết latency.
 
-Bạn cần lọc trùng 1 triệu ID từ 2 mảng. Nếu dùng `in_array` lồng nhau, bạn sẽ có O(n*m). Nếu dùng `array_intersect`, Laravel/PHP sẽ làm gì?
+## Đổi membership scan thành set lookup
 
-## 2. Bản chất (Hashing)
+```php
+$allowedIds = array_fill_keys($ids, true);
 
-- **`array_unique`:** PHP dùng nội bộ một `HashTable` để theo dõi các giá trị đã gặp. Chỉ tốn O(n).
-- **`array_intersect`:** PHP xây dựng một `HashTable` từ mảng thứ 2, sau đó lặp mảng 1 để kiểm tra sự tồn tại trong `HashTable` đó (O(n+m)).
+foreach ($records as $record) {
+    if (isset($allowedIds[$record['id']])) {
+        // xử lý record thuộc tập id cần thiết
+    }
+}
+```
 
-## 3. Kinh nghiệm thực chiến
+Xây set O(n) expected rồi lookup từng record O(1) expected; tổng O(n+m), đổi lại bộ nhớ O(n). Dùng `array_fill_keys` nếu set membership là ý định. `array_flip` chỉ nhận int/string values và có thể làm mất thông tin khi key collision/coercion; duplicate value bị coalesce. Không dùng nếu cần giữ multiplicity hoặc so sánh strict type.
 
-- Đừng bao giờ lồng `in_array` bên trong `foreach`. Hãy luôn dùng `array_flip` để tạo `Hash Map` trước (biến Value thành Key).
-- Khi xử lý dữ liệu lớn, hãy dùng `Generator` kết hợp với `Hash Map` để tiết kiệm RAM.
+`in_array($needle, $haystack, true)` bảo toàn strict equality nhưng tuyến tính. Với mảng nhỏ hoặc một lần kiểm tra, scan có thể nhanh và ít memory hơn việc dựng set. Nếu có nhiều query trên cùng tập lớn, amortize chi phí tạo map mới đáng kể.
 
-## 4. Câu hỏi nhanh
+## Các built-in không có một complexity chung
 
-**Q: Tại sao `array_flip` lại giúp tăng tốc O(1)?**
-**A:** Vì PHP dùng Hash Table cho Array, truy cập qua Key là O(1), còn qua Value phải quét O(n). Đổi Value thành Key giúp ta sử dụng khả năng truy xuất thần tốc của Hash Table.
+Không suy ra complexity của `array_unique`, `array_intersect`, `sort` hoặc callback từ tên hàm hay cấu trúc bên trong PHP. Semantics phụ thuộc flags, comparator, type juggling và implementation phiên bản. `array_unique` giữ key theo behavior của hàm; `array_intersect` dùng so sánh value theo contract của nó, không tương đương set strict tùy ý. Đọc manual/source cho runtime mục tiêu và benchmark với dữ liệu có phân bố giống production.
+
+Để so sánh, ghi PHP version, OPcache/JIT, input size/type, duplicate ratio, warmup và peak RSS. Benchmark tách construction cost khỏi lookup phase; tránh `microtime` một lượt trên array nhỏ. PHP arrays tiện lợi nhưng associative map có overhead lớn trên mỗi entry; dataset lớn có thể cần generator/stream, database join/index hoặc extension structure thay vì thêm một map nữa.
+
+Chọn đổi thuật toán khi chứng minh bottleneck nằm ở lookup lặp. Test key dạng số-string, `0`, `"0"`, null/false, duplicates và strict comparison để đảm bảo tối ưu không đổi kết quả.
