@@ -1,52 +1,55 @@
 ---
-title: "Zero-Downtime Deployment: Chiến lược Symlink và Blue-Green"
-excerpt: "Làm thế nào để deploy code mới mà người dùng không gặp lỗi 502 hay gián đoạn dịch vụ? Tìm hiểu cách các công cụ như Deployer hay Envoyer vận hành."
+title: "Zero-downtime deployment: release directories, traffic switch và giới hạn rollback"
+excerpt: "Phân tích release symlink và blue-green qua tính tương thích giữa phiên bản, atomic switch, OPcache, queue, schema migration và tiêu chí phục hồi."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-zero-downtime-deployment-symlinks.webp
-tags: [devops, deployment, cicd, laravel, linux, automation]
+tags: [devops, deployment, release, laravel, linux, rollback]
 ---
 
-Nhiều lập trình viên vẫn giữ thói quen `git pull` trực tiếp trên server production. Thao tác này cực kỳ nguy hiểm vì trong vài giây/phút Composer đang cài đặt thư viện hoặc NPM đang build assets, website của bạn sẽ bị "chết" hoặc gặp lỗi không nhất quán. **Zero-Downtime Deployment** là tiêu chuẩn bắt buộc cho các hệ thống chuyên nghiệp.
+“Zero downtime” là thuộc tính của cả request path trong một lần chuyển phiên bản, không phải của riêng lệnh đổi symlink hay load balancer. Mục tiêu thực tế thường là không có lỗi vượt SLO trong cửa sổ deploy; vẫn có thể có request dài, kết nối bị đóng hoặc dependency gián đoạn. Trước khi chọn chiến lược, xác định thời gian gián đoạn cho phép, cách đo, khả năng chạy đồng thời hai phiên bản và giới hạn phục hồi.
 
-## 1. Chiến lược Symlink (Atomic Deployment)
+## 1. Release directory và symlink
 
-Đây là cách các công cụ như **Deployer** (PHP) hoặc **Capistrano** vận hành.
+Mỗi release có thư mục riêng, ví dụ `releases/<release-id>`, được dựng từ artifact bất biến. `shared/` chứa state cần tồn tại qua release như `.env` và storage được mount/link có chủ đích. `current` trỏ đến release đang phục vụ. Quy trình thường là:
 
-- **Cấu trúc thư mục:**
-  - `releases/`: Chứa các bản build khác nhau (ví dụ: `2026041801`, `2026041802`).
-  - `shared/`: Chứa các file dùng chung không thay đổi qua các bản build (như `.env`, `storage/`).
-  - `current`: Một đường dẫn ảo (Symlink) trỏ tới bản build mới nhất trong thư mục `releases/`.
-- **Quy trình:**
-  1. Tạo thư mục release mới.
-  2. Clone code và chạy các bước build (Composer, NPM) trong thư mục đó.
-  3. Khi mọi thứ đã sẵn sàng, thay đổi Symlink `current` trỏ sang thư mục mới. Thao tác đổi link diễn ra trong vài mili giây (Atomic), giúp người dùng không cảm nhận được sự thay đổi.
+1. Tạo release mới và đưa artifact vào đúng vị trí.
+2. Gắn cấu hình/state dùng chung; không copy ngược log hoặc upload giữa các bản release.
+3. Kiểm tra dependency, quyền, cấu hình, asset và khả năng khởi động trước khi nhận traffic.
+4. Chạy migration tương thích ở bước được điều phối riêng; xác nhận kết quả.
+5. Chuyển symlink bằng thao tác rename trong cùng filesystem, hoặc đổi upstream nếu web server trỏ trực tiếp vào release.
+6. Theo dõi metric theo release; giữ một số release trước để phục hồi code.
 
-## 2. Chiến lược Blue-Green
+Rename một symlink có thể là atomic ở mức filesystem khi thao tác đúng trên cùng filesystem, nhưng request đang chạy, nhiều host, cache đường dẫn, PHP-FPM và cấu hình web server vẫn có thể quan sát trạng thái cũ/mới khác nhau. Không dùng quy trình `rm current; ln -s ... current` vì giữa hai lệnh đường dẫn có thể không tồn tại. Nếu nhiều máy phục vụ traffic, cần rollout hoặc điều phối từng máy; đổi link trên một host không chuyển cả cụm.
 
-Phức tạp và tốn kém hơn nhưng an toàn tuyệt đối.
+Storage dùng chung cần kiểm tra ownership và semantics. Release mới ghi trực tiếp vào cùng thư mục upload có thể gây tương thích ngược với code cũ; asset có hash giúp tránh ghi đè file cũ. Giữ `.env` chung không có nghĩa cấu hình cache trong framework tự cập nhật. Sau deploy, cần xác định lệnh config/cache nào chạy trong build và lúc khởi động, tránh chạy lệnh ghi vào shared state từ nhiều host cùng lúc.
 
-- Bạn có 2 cụm server giống hệt nhau: **Blue** (đang chạy) và **Green** (chuẩn bị).
-- Bạn deploy code mới lên cụm Green và test kỹ lưỡng.
-- Sau đó, chỉ việc cấu hình Load Balancer chuyển hướng traffic từ Blue sang Green.
-- Nếu Green có lỗi, bạn switch traffic ngược lại Blue ngay lập tức.
+## 2. OPcache và tiến trình PHP
 
-## 3. Thách thức: Database Migration
+Không mặc định symlink switch luôn đòi restart PHP-FPM, cũng không mặc định OPcache chắc chắn nạp release mới. Hành vi phụ thuộc `opcache.validate_timestamps`, `opcache.revalidate_freq`, `opcache.use_cwd`, realpath cache, cách web server đặt document root và cách PHP resolve đường dẫn. Với timestamp validation bị tắt, code có thể tiếp tục dùng bytecode cũ cho tới khi process/cache được làm mới. Với một số cấu hình, đường dẫn đã resolve qua symlink khiến release mới có cache key khác.
 
-Zero-downtime không chỉ là về Code, mà còn là Database. Nếu bản build mới xóa một cột mà bản build cũ vẫn đang chạy (trong vài giây chuyển đổi), hệ thống sẽ sập.
+Chọn một cơ chế nhất quán: reload/restart PHP-FPM có kiểm soát, deploy mỗi release vào đường dẫn vật lý và cấu hình worker/web server phù hợp, hoặc dùng nền tảng quản lý process/cache đã được kiểm chứng. Reload cần graceful để request đang chạy hoàn tất; thao tác reset OPcache từ một HTTP endpoint công khai vừa không đáng tin giữa nhiều FPM process, vừa tạo rủi ro bảo mật. Diễn tập trên đúng cấu hình production-like và xác minh response mang release ID mới trước khi chuyển toàn bộ traffic.
 
-- **Quy tắc:** Luôn đảm bảo tính tương thích ngược (Backward Compatibility). Migration chỉ nên Thêm, đừng Xóa hoặc Đổi tên cột trong cùng một lần deploy.
+## 3. Blue-green và canary
 
-## 4.Câu hỏi nhanh
+Blue-green duy trì hai môi trường đủ khả năng chạy ứng dụng. Cài release vào Green, kiểm tra qua đường nội bộ, rồi chuyển load balancer hoặc service routing. Cách này cho đường quay lui traffic rõ khi Blue vẫn hoạt động, nhưng cần tài nguyên cho hai phiên bản, dữ liệu/session/cache dùng chung có tương thích, và kiểm tra trạng thái trước/sau switch. Không thể gọi là rollback tức thì nếu request đang chạy, queue đã nhận payload mới hoặc migration đã thay đổi schema.
 
-**Câu hỏi:** Tại sao khi dùng chiến lược Symlink cho Laravel, chúng ta phải khởi động lại (restart) PHP-FPM hoặc clear Opcache sau khi đổi link `current`?
+Canary chuyển một phần traffic trước, theo dõi error rate, latency, saturation và lỗi nghiệp vụ theo release. Chỉ có giá trị nếu định tuyến phân biệt được phiên bản, mẫu traffic đủ đại diện, ngưỡng dừng được định nghĩa trước và có người/cơ chế thực hiện bước kế tiếp. Với ít traffic, khoảng thời gian canary ngắn có thể không phát hiện lỗi hiếm; tăng thời lượng hoặc dùng kiểm thử chủ động thay vì kết luận từ vài request thành công.
 
-**Trả lời:**
-Vì PHP sử dụng **Opcache** để lưu trữ mã máy trong RAM. Opcache thường ghi nhớ đường dẫn tuyệt đối của file. Dù Symlink `current` đã trỏ sang thư mục mới, PHP-FPM có thể vẫn đang thực thi các file cũ nằm trong RAM. Việc restart PHP-FPM hoặc gọi hàm `opcache_reset()` giúp ép buộc PHP đọc lại mã nguồn từ thư mục release mới nhất.
+## 4. Schema migration và rollback code
 
-**Câu hỏi mẹo:** Làm thế nào để xử lý các Job đang chạy trong Queue khi thực hiện Deploy mới?
-**Trả lời:** Chúng ta nên gửi tín hiệu `SIGTERM` (qua lệnh `php artisan queue:restart`) cho các worker. Worker sẽ kết thúc nốt Job hiện tại rồi mới tự đóng và khởi động lại với code mới. Tuyệt đối không dùng `kill -9` vì sẽ làm mất dữ liệu Job đang xử lý.
+Trong lúc chuyển traffic có thể cùng lúc tồn tại request từ code cũ và mới. Dùng expand-contract: thêm cấu trúc mới mà code cũ bỏ qua; deploy code tương thích; backfill theo batch; chuyển reader/writer; kiểm tra không còn caller cũ; xóa cột/bảng ở một release sau. Đánh giá lock, thời gian DDL, dung lượng log và replication lag theo DB engine/version thực tế.
 
-## 5. Kết luận
+Rollback code chỉ an toàn khi schema và dữ liệu vẫn tương thích với release cũ. Nếu release mới ghi định dạng mà code cũ không đọc được, traffic switch ngược có thể làm lỗi nặng hơn. Với migration phá hủy dữ liệu, xác định trước forward-fix, restore và RPO/RTO; backup chưa được restore thử không phải bằng chứng rằng có thể phục hồi trong thời gian yêu cầu.
 
-Zero-downtime không chỉ là về công cụ, nó là về **quy trình**. Hãy đầu tư vào tự động hóa deploy để bạn có thể yên tâm "bấm nút" vào bất kỳ thời điểm nào trong ngày mà không sợ làm phiền khách hàng.
+## 5. Queue, scheduler và side effect
+
+`php artisan queue:restart` yêu cầu worker Laravel đang chạy kiểm tra tín hiệu restart theo cơ chế framework và thoát sau job hiện tại; process manager phải khởi tạo worker mới từ release cần thiết. Lệnh này không tự đảm bảo mọi worker nhận tín hiệu, cũng không dừng ngay job treo. Đặt timeout, retry_after/visibility timeout và shutdown grace period theo queue driver; tránh để một job bị worker mới nhận khi worker cũ còn tiếp tục xử lý.
+
+Queue có thể chứa payload do phiên bản trước tạo. Giữ schema payload tương thích qua thời gian lưu job, dùng version rõ ràng khi cần và triển khai consumer hiểu cả dạng cũ/mới trước khi producer chuyển hẳn. Các side effect ngoài DB cần idempotency hoặc cơ chế đối soát; deploy/rollback không đảm bảo một email, webhook hay thanh toán chỉ xảy ra một lần. Scheduler cần một cơ chế lock/leader phù hợp nếu chạy trên nhiều replica, không khởi chạy cron độc lập trên mọi container mà thiếu điều phối.
+
+## 6. Tiêu chí xác nhận một chiến lược
+
+Trước rollout, ghi nhận release ID hiện tại, metric nền, trạng thái migration và số job đang chạy. Chuyển một phạm vi nhỏ, gọi smoke test qua đường traffic thực, xác nhận release ID và theo dõi ngưỡng đã chọn. Sau switch, xác nhận mọi instance đã hội tụ, worker mới đã nhận job, queue age không tăng bất thường và lỗi nghiệp vụ không vượt ngưỡng. Chỉ dọn release cũ khi hết cửa sổ phục hồi và biết chắc request/process nào còn tham chiếu đến nó.
+
+Symlink giảm thời gian thay code trên một host; blue-green giảm blast radius khi chuyển traffic; canary cung cấp tín hiệu trên một phần tải. Không chiến lược nào thay thế schema tương thích, observability và diễn tập phục hồi. Bài [CI/CD Laravel](/blogs/devops/cicd-github-actions) đi sâu vào policy pipeline và artifact; phần này tập trung vào semantics runtime của lần chuyển release.

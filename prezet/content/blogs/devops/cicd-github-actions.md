@@ -1,34 +1,58 @@
 ---
-title: "CI/CD cho Laravel với Github Actions: Tự động hóa quy trình Deploy"
-excerpt: "Hướng dẫn xây dựng Pipeline CI/CD chuyên nghiệp cho ứng dụng Laravel bằng Github Actions, từ bước chạy Unit Test đến tự động Deploy lên Server qua SSH."
+title: "CI/CD cho Laravel với GitHub Actions: pipeline có kiểm soát rủi ro"
+excerpt: "Thiết kế pipeline Laravel từ pull request đến production: trust boundary, artifact bất biến, migration tương thích, concurrency, rollout và bằng chứng phục hồi."
 date: 2026-04-18
 category: DevOps
 image: /prezet/img/ogimages/blogs-devops-cicd-github-actions.webp
-tags: [devops, github-actions, cicd, laravel, automation, deployment]
+tags: [devops, github-actions, cicd, laravel, deployment, supply-chain]
 ---
 
-Bạn vẫn đang dùng FTP để upload code lên server? Hay phải SSH vào server và gõ `git pull` thủ công mỗi khi có thay đổi? Đã đến lúc để **Github Actions** lo việc đó. Một quy trình CI/CD chuẩn sẽ giúp bạn yên tâm hơn mỗi khi bấm nút "Merge".
+Một workflow xanh chỉ chứng minh các lệnh trong workflow đã thành công. Nó không chứng minh code đã được kiểm tra đủ, artifact trên production đúng với artifact đã test, hay hệ thống có thể phục hồi sau một lần phát hành lỗi. Pipeline đáng tin cậy phải xác định rõ điều gì được chạy ở mỗi trust boundary, artifact nào được promote, và ai chịu trách nhiệm chuyển traffic.
 
-## CI là cổng chất lượng có điều kiện
+## 1. Pull request là ranh giới tin cậy
 
-CI nên chạy trên pull request và commit được merge: cài dependency theo lock file, kiểm syntax/static analysis, test, build assets và đóng gói artifact. Branch protection phải yêu cầu đúng status checks; chỉ workflow xanh không tự ngăn merge nếu repository không bật policy đó. Tách unit/feature/integration job để biết failure domain và có thể cache dependency mà không cache secret/artifact sinh từ untrusted PR.
+Với pull request, đặc biệt là pull request từ fork, coi source và dữ liệu build là không đáng tin. Chạy dependency install, static analysis, test và asset build trong runner không có quyền deploy production. Không đưa secret vào job có thể thực thi code do contributor kiểm soát. Tránh cấp `write-all`; khai báo permission nhỏ nhất cần dùng ở cấp workflow hoặc job, rồi tách job có quyền ghi/publish khỏi job kiểm tra source.
 
-## Build một lần, promote cùng artifact
+Một pipeline Laravel thường cần các lớp kiểm tra sau:
 
-Không build lại source khác nhau ở mỗi môi trường. Tạo image/artifact immutable từ commit đã kiểm tra, gắn commit digest và promote artifact đó qua staging/production. Nếu cần SSH, deploy user chỉ có quyền thao tác release cần thiết; không chạy script tùy ý với credential production cho workflow từ fork hoặc branch chưa tin cậy. Pin third-party Actions theo full commit SHA, giới hạn `permissions`, bảo vệ environment bằng reviewer/ruleset và ưu tiên short-lived credentials/OIDC khi hạ tầng hỗ trợ.
+1. **Cấu trúc và chất lượng:** Composer validation, formatter/linter, static analysis và kiểm tra cấu hình.
+2. **Hành vi:** unit test cho logic thuần; feature test cho HTTP, authorization và transaction; integration test cho DB/cache/queue khi hợp đồng phụ thuộc dịch vụ đó.
+3. **Đóng gói:** build frontend, tạo image hoặc archive, kiểm tra dependency và quét artifact theo policy của dự án.
+4. **Tích hợp:** kiểm tra migration trên schema đại diện, khởi động ứng dụng từ artifact cuối và chạy smoke test.
 
-## Deploy Laravel mà giữ đường phục hồi
+Chạy job độc lập khi chúng có thể cho kết quả song song và failure domain khác nhau. Cache dependency chỉ là tối ưu thời gian, không phải nguồn dữ liệu đáng tin; cache key cần phản ánh lock file, runtime và nền tảng. Branch protection/ruleset phải yêu cầu đúng status check. Workflow xanh tự nó không ngăn merge.
 
-Deploy release mới vào thư mục/image riêng, chuẩn bị vendor/assets/config, health-check trước khi nhận traffic rồi chuyển traffic/symlink. Giữ release trước để rollback code. Không chạy `artisan down` trong quy trình cần zero downtime; không chạy nhiều migration song song từ từng replica. Chọn một migration job duy nhất, có lock/ownership và quyền DB tách biệt nếu cần.
+## 2. Build một lần, promote cùng digest
 
-Schema phải dùng expand-contract: thêm cấu trúc tương thích với code cũ, deploy code đọc/ghi tương thích, backfill theo batch, chuyển caller, rồi xóa cột cũ ở release sau. Rollback code không thể tự rollback migration đã làm mất dữ liệu. Queue worker cần restart có kiểm soát sau deploy; payload job cũ và mới có thể cùng tồn tại trong queue nên serialization/schema phải tương thích.
+Không build lại source riêng cho staging rồi production. Tạo artifact từ commit đã qua kiểm tra, lưu commit SHA và digest bất biến, sau đó promote cùng artifact qua các môi trường. Nếu mỗi môi trường build lại, khác biệt dependency, base image hoặc thời điểm tải package có thể khiến production không còn là thứ đã được kiểm tra.
 
-## Pipeline cần có policy và observability
+Artifact nên chứa ứng dụng và dependency cần thiết; cấu hình môi trường, credential và secret được cấp lúc chạy. Không đưa `.env`, token, SSH key, file log hoặc dữ liệu production vào image. Bảo vệ provenance và quyền publish registry theo mức rủi ro của hệ thống; pin Action bên thứ ba theo full commit SHA để tránh tag có thể bị di chuyển. Đây là kiểm soát chuỗi cung ứng, không thay thế việc cập nhật Action có chủ đích.
 
-- Dùng concurrency group để không cho deploy cũ ghi đè release mới hơn.
-- Ghi commit/artifact digest, migration version, release ID và người phê duyệt.
-- Smoke test health/readiness cùng một đường nghiệp vụ đại diện; health endpoint không chỉ trả 200 khi dependency chết.
-- Chỉ chuyển traffic sau khi readiness đạt; theo dõi error rate/latency sau chuyển và có ngưỡng tự dừng/rollback.
-- Giữ secret ngoài log và artifact; rotate credential khi runner hoặc deploy host bị lộ.
+Trong GitHub Actions, đặt permission tối thiểu như `contents: read`; chỉ cấp quyền ghi cho job thực sự publish/deploy. Dùng protected environment để áp dụng reviewer và giới hạn branch/tag. Ưu tiên credential ngắn hạn qua OIDC khi cloud/provider hỗ trợ; nếu dùng SSH key dài hạn, giới hạn user, host và lệnh deploy, đồng thời có lịch rotate và quy trình thu hồi.
 
-Zero downtime là mục tiêu của toàn bộ app, DB, queue và dependency chain, không phải thuộc tính tự có từ thao tác symlink. Chọn chiến lược theo khả năng chạy hai phiên bản cùng lúc, thời gian migration, session/job compatibility và yêu cầu rollback.
+## 3. Serialize deploy và kiểm soát thứ tự
+
+Hai pipeline cùng deploy có thể làm release cũ ghi đè release mới, hoặc migration và chuyển traffic chạy sai thứ tự. Dùng concurrency group theo ứng dụng/môi trường để chỉ có một deploy hoạt động tại một thời điểm. Hủy một workflow đang chờ chỉ an toàn khi pipeline có thể tạo lại deploy từ artifact đã xác định; không hủy giữa một bước migration không thể đảo ngược rồi giả định môi trường vẫn sạch.
+
+Tách quyền và trách nhiệm theo giai đoạn: kiểm tra source ở pull request; publish artifact sau khi merge vào nhánh được bảo vệ; deploy staging tự động; production cần điều kiện phê duyệt phù hợp với mức độ ảnh hưởng. Lưu release ID, commit, artifact digest, người phê duyệt, migration đã chạy và thời điểm chuyển traffic để có thể trả lời “production đang chạy chính xác thứ gì?”.
+
+## 4. Migration là một phần của rollout
+
+Không chạy migration từ entrypoint của mọi replica: scale từ 1 lên nhiều instance có thể khởi chạy nhiều migration đồng thời. Cũng không mặc định `flock` trên một host bảo vệ được nhiều host; lock chỉ có tác dụng trong phạm vi cơ chế chia sẻ và filesystem thực tế. Chạy migration như một bước duy nhất có ownership rõ ràng, quan sát được và có quyền DB phù hợp.
+
+Dùng expand-contract để phiên bản cũ và mới có thể cùng tồn tại:
+
+1. Thêm bảng/cột/index theo cách code cũ vẫn hoạt động; đánh giá lock, thời gian chạy và khả năng DDL online của đúng DB engine/version.
+2. Deploy code đọc được schema cũ/mới, ghi theo chiến lược chuyển tiếp và có thể chạy đồng thời với phiên bản trước.
+3. Backfill theo batch có checkpoint, giới hạn tải, khả năng tiếp tục và metric tiến độ; tránh transaction khổng lồ gây lock hoặc replication lag.
+4. Chuyển toàn bộ caller, xác nhận không còn đọc/ghi cấu trúc cũ, rồi xóa cấu trúc đó trong một release sau.
+
+Rollback code không phục hồi dữ liệu đã bị migration xóa hay biến đổi. Với thay đổi không đảo ngược, kế hoạch phục hồi có thể là forward-fix, khôi phục từ backup theo RPO/RTO hoặc chuyển traffic về phiên bản còn tương thích; phải diễn tập đường đó trước khi cần dùng.
+
+## 5. Readiness, rollout và rollback
+
+Health endpoint cần phân biệt process còn sống với instance đủ điều kiện nhận traffic. Liveness thất bại có thể khiến orchestrator restart; readiness thất bại nên loại instance khỏi traffic. Không để probe phụ thuộc mọi dịch vụ tùy chọn theo cách tạo restart storm khi một dependency chập chờn. Smoke test nên kiểm một đường nghiệp vụ đại diện và xác nhận kết quả, không chỉ nhận HTTP 200.
+
+Sau khi chuyển traffic, theo dõi error rate, latency, saturation, queue age và lỗi theo release ID. Định nghĩa trước ngưỡng dừng rollout và rollback; canary chỉ có ý nghĩa khi traffic được giới hạn, metric có thể phân biệt phiên bản và người trực biết hành động tiếp theo. Queue worker phải được triển khai cùng kế hoạch tương thích payload: producer mới có thể tạo job mà worker cũ chưa hiểu, còn job cũ có thể sống qua nhiều lần release.
+
+SLO, thời gian migration, khả năng chạy song song hai phiên bản và mục tiêu phục hồi quyết định mức tự động hóa cần thiết. Pipeline tốt làm rủi ro nhìn thấy và đường phục hồi kiểm chứng được; nó không biến mọi deploy thành an toàn chỉ vì nút “Deploy” màu xanh.
