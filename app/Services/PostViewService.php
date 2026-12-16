@@ -20,9 +20,13 @@ class PostViewService
      */
     public function track(PrezetDocument $doc): void
     {
-        if (in_array(request()->ip(), config('analytics.excluded_ips', []), true)) {
+        $ip = request()->ip() ?? '';
+
+        if (in_array($ip, config('analytics.excluded_ips', []), true)) {
             return;
         }
+
+        $ipKey = hash_hmac('sha256', $ip, (string) config('app.key'));
 
         // 1. Bot Detection: Bỏ qua nếu là bot hoặc crawler
         if ($this->isBot()) {
@@ -30,14 +34,14 @@ class PostViewService
         }
 
         // 2. Anti-Spam: Sử dụng Rate Limiter để giới hạn 10 requests mỗi phút cho mỗi IP/bài viết
-        $limiterKey = 'view_limit:'.$doc->id.':'.request()->ip();
+        $limiterKey = 'view_limit:'.$doc->id.':'.$ipKey;
         if (RateLimiter::tooManyAttempts($limiterKey, 10)) {
             return;
         }
         RateLimiter::hit($limiterKey, 60);
 
         // 3. Deduplication: Sử dụng Cache TTL để tránh tăng view khi F5 liên tục
-        $cacheKey = "post_viewed:{$doc->id}:".request()->ip();
+        $cacheKey = "post_viewed:{$doc->id}:{$ipKey}";
         if (Cache::has($cacheKey)) {
             return;
         }
