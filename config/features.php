@@ -95,7 +95,7 @@ return [
     ],
 
     'snippets' => [
-        'enabled' => env('FEATURE_SNIPPETS_ENABLED', true),
+        'enabled' => env('FEATURE_SNIPPETS_ENABLED', false),
         'show_in_header' => env('FEATURE_SNIPPETS_SHOW_IN_HEADER', false),
         'roles' => [],
         'show' => true,
@@ -109,7 +109,7 @@ return [
     ],
 
     'ideas' => [
-        'enabled' => env('FEATURE_IDEAS_ENABLED', false),
+        'enabled' => env('FEATURE_IDEAS_ENABLED', true),
         'roles' => [],
         'show' => false,
         'location' => 'header-left',
@@ -123,32 +123,32 @@ return [
 
     // --- Restricted Features ---
 
-    'gallery' => [
-        'enabled' => env('FEATURE_GALLERY_ENABLED', true),
-        'roles' => ['super-admin'],
-        'show' => true,
-        'location' => 'header-left',
-        'description' => 'Visual media and image gallery.',
-        'ui' => [
-            'text' => 'Thư viện',
-            'route' => 'gallery.index',
-            'icon' => 'prezet.icon-gallery',
-            'special_classes' => 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400',
-        ],
-    ],
+    // 'gallery' => [
+    //     'enabled' => env('FEATURE_GALLERY_ENABLED', false),
+    //     'roles' => ['super-admin'],
+    //     'show' => false,
+    //     'location' => 'header-left',
+    //     'description' => 'Visual media and image gallery.',
+    //     'ui' => [
+    //         'text' => 'Thư viện',
+    //         'route' => 'gallery.index',
+    //         'icon' => 'prezet.icon-gallery',
+    //         'special_classes' => 'bg-primary-50 text-primary-600 dark:bg-primary-900/20 dark:text-primary-400',
+    //     ],
+    // ],
 
-    'portfolio' => [
-        'enabled' => env('FEATURE_PORTFOLIO_ENABLED', true),
-        'roles' => ['super-admin'],
-        'show' => true,
-        'location' => 'header-left',
-        'description' => 'Project showcase and professional highlights.',
-        'ui' => [
-            'text' => 'Portfolio',
-            'route' => 'portfolio.index',
-            'icon' => 'prezet.icon-portfolio',
-            'special_classes' => 'text-pink-600 dark:text-pink-400',
-        ],
-    ],
+    // 'portfolio' => [
+    //     'enabled' => env('FEATURE_PORTFOLIO_ENABLED', false),
+    //     'roles' => ['super-admin'],
+    //     'show' => false,
+    //     'location' => 'header-left',
+    //     'description' => 'Project showcase and professional highlights.',
+    //     'ui' => [
+    //         'text' => 'Portfolio',
+    //         'route' => 'portfolio.index',
+    //         'icon' => 'prezet.icon-portfolio',
+    //         'special_classes' => 'text-pink-600 dark:text-pink-400',
+    //     ],
+    // ],
 
 ];
