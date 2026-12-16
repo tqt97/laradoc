@@ -34,6 +34,38 @@
         <button class="min-h-11 rounded-lg bg-zinc-900 px-5 text-sm font-bold text-white hover:bg-primary-700 dark:bg-white dark:text-zinc-900">Lọc dữ liệu</button>
     </form>
 
+    <section class="mb-6 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="views-chart-heading">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <h3 id="views-chart-heading" class="text-lg font-bold text-zinc-900 dark:text-white">{{ $chartTitle }}</h3>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ $rangeLabel }}</p>
+            </div>
+            <p class="text-xs font-semibold text-zinc-500 dark:text-zinc-400">Cao nhất: {{ number_format($chartMax) }}</p>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+            <figure role="img" aria-label="{{ $chartTitle }} trong {{ $rangeLabel }}; tổng {{ number_format($stats->total_views) }} lượt truy cập">
+                <div class="flex h-52 min-w-[680px] items-end gap-1 border-b border-zinc-200 px-1 dark:border-zinc-700" aria-hidden="true">
+                    @foreach ($chart as $point)
+                        <div class="group relative flex h-full flex-1 items-end justify-center" title="{{ $point['label'] }} · {{ number_format($point['visits']) }} lượt">
+                            @if ($point['visits'] > 0)
+                                <div class="w-full max-w-8 rounded-t bg-primary-500 transition-colors group-hover:bg-primary-400" style="height: {{ $point['height'] }}%"></div>
+                            @else
+                                <div class="h-px w-full max-w-8 bg-zinc-300 dark:bg-zinc-700"></div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                <div class="flex min-w-[680px] gap-1 px-1 pt-2 text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400" aria-hidden="true">
+                    @foreach ($chart as $point)
+                        <span class="flex-1 text-center">{{ $point['label'] }}</span>
+                    @endforeach
+                </div>
+                <figcaption class="sr-only">Biểu đồ cột lượt truy cập theo thời gian. Tổng {{ number_format($stats->total_views) }} lượt.</figcaption>
+            </figure>
+        </div>
+    </section>
+
     <div class="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <div class="overflow-x-auto">
             <table class="w-full text-left">
