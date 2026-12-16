@@ -259,18 +259,6 @@
                                 Out</button>
                         </form>
                     </div>
-                @elseif (Route::has('register'))
-                    <div class="grid grid-cols-1 gap-3">
-                        <a href="{{ route('register') }}"
-                            class="group flex items-center justify-center gap-2.5 h-14 rounded-2xl bg-primary-500 text-white shadow-[0_3px_0_0_rgba(194,65,12,1)] active:translate-y-[1.5px] active:shadow-[0_1.5px_0_0_rgba(194,65,12,1)] transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5"
-                                stroke="currentColor" class="size-5 group-hover:scale-110 transition-transform">
-                                <path stroke-linecap="round" stroke-linejoin="round"
-                                    d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z" />
-                            </svg>
-                            <span class="text-[11px] font-black uppercase tracking-wider">Register</span>
-                        </a>
-                    </div>
                 @endauth
             </div>
 
