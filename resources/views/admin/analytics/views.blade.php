@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h2 class="text-2xl font-black tracking-tight text-zinc-900 dark:text-white">Tổng quan lượt truy cập</h2>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Đã loại IP cấu hình và bot nhận diện qua User-Agent. Bộ lọc thời gian tính từ khi bật ghi nhận sự kiện.</p>
+            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Đã loại IP cấu hình và bot nhận diện qua User-Agent. Cùng IP và bài viết được gộp trong 60 phút; số lượt không đại diện số người duy nhất.</p>
         </div>
     </x-slot>
 
@@ -10,6 +10,23 @@
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <p class="text-sm font-semibold text-zinc-500 dark:text-zinc-400">Lượt truy cập · {{ $rangeLabel }}</p>
             <p class="mt-2 text-3xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($stats->total_views) }}</p>
+            @if ($comparison)
+                <p class="mt-2 text-sm font-semibold {{ $comparison['difference'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($comparison['difference'] < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-500 dark:text-zinc-400') }}">
+                    @if ($comparison['difference'] > 0)
+                        Tăng {{ number_format($comparison['difference']) }} lượt
+                    @elseif ($comparison['difference'] < 0)
+                        Giảm {{ number_format(abs($comparison['difference'])) }} lượt
+                    @else
+                        Không đổi
+                    @endif
+                    so với kỳ trước
+                    @if ($comparison['percent'] !== null)
+                        ({{ $comparison['percent'] > 0 ? '+' : '' }}{{ $comparison['percent'] }}%)
+                    @elseif ($comparison['difference'] > 0)
+                        (kỳ trước không có lượt)
+                    @endif
+                </p>
+            @endif
         </div>
         <div class="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
             <p class="text-sm font-semibold text-zinc-500 dark:text-zinc-400">Bài có lượt truy cập</p>
@@ -17,8 +34,21 @@
         </div>
     </div>
 
-    <form method="GET" action="{{ route('admin.analytics.views') }}" class="mb-6 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-end">
-        <label class="flex-1 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+    <form method="GET" action="{{ route('admin.analytics.views') }}" class="mb-6 grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-2 xl:grid-cols-5 xl:items-end">
+        <label class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            Tìm bài viết
+            <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Tiêu đề hoặc slug" class="mt-1 block min-h-11 w-full rounded-lg border-zinc-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-950">
+        </label>
+        <label class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+            Danh mục
+            <select name="category" class="mt-1 block min-h-11 w-full rounded-lg border-zinc-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-950">
+                <option value="">Tất cả danh mục</option>
+                @foreach ($categories as $item)
+                    <option value="{{ $item }}" @selected($category === $item)>{{ $item }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
             Khoảng thời gian
             <select name="period" class="mt-1 block min-h-11 w-full rounded-lg border-zinc-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-950">
                 <option value="day" @selected($period === 'day')>Ngày</option>
@@ -27,7 +57,7 @@
                 <option value="all" @selected($period === 'all')>Toàn thời gian</option>
             </select>
         </label>
-        <label class="flex-1 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+        <label class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
             Ngày / mốc lọc
             <input type="date" name="date" value="{{ $date }}" class="mt-1 block min-h-11 w-full rounded-lg border-zinc-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-950">
         </label>
@@ -64,6 +94,19 @@
                 <figcaption class="sr-only">Biểu đồ cột lượt truy cập theo thời gian. Tổng {{ number_format($stats->total_views) }} lượt.</figcaption>
             </figure>
         </div>
+        <details class="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+            <summary class="cursor-pointer text-sm font-semibold text-primary-700 dark:text-primary-300">Xem số liệu chi tiết</summary>
+            <div class="mt-3 overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead><tr class="text-left text-xs uppercase tracking-wide text-zinc-500"><th class="py-2">Mốc</th><th class="py-2 text-right">Lượt truy cập</th></tr></thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                        @foreach ($chart as $point)
+                            <tr><td class="py-2 text-zinc-700 dark:text-zinc-300">{{ $point['label'] }}</td><td class="py-2 text-right font-mono tabular-nums text-zinc-900 dark:text-white">{{ number_format($point['visits']) }}</td></tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </details>
     </section>
 
     <div class="overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
