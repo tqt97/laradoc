@@ -252,6 +252,12 @@
                             <a href="{{ route('profile.edit') }}"
                                 class="flex items-center justify-center h-12 rounded-2xl bg-white dark:bg-zinc-800 text-sm font-bold text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700 shadow-sm active:scale-95 transition-all">Profile</a>
                         </div>
+                        @role('super-admin')
+                            <a href="{{ route('admin.analytics.views') }}" @click="showSidebar = false"
+                                class="mt-3 flex min-h-11 items-center justify-center rounded-2xl bg-primary-50 text-sm font-bold text-primary-700 transition-colors hover:bg-primary-100 dark:bg-primary-900/20 dark:text-primary-300 dark:hover:bg-primary-900/40">
+                                Lượt truy cập
+                            </a>
+                        @endrole
                         <form method="POST" action="{{ route('logout') }}" class="mt-3">
                             @csrf
                             <button type="submit"
