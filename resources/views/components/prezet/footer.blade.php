@@ -16,16 +16,21 @@
                     </p>
                 </div>
 
-                <div class="flex items-center gap-8 text-sm font-bold device-x">
-                    <a href="{{ route('prezet.index') }}"
-                        class="text-zinc-400 hover:text-primary-500 transition-colors hover:cursor-pointer">Bài viết</a>
-                    <a href="{{ route('prezet.series.index') }}"
-                        class="text-zinc-400 hover:text-primary-500 transition-colors hover:cursor-pointer">Chuỗi bài viết</a>
-                    <a href="{{ route('links.index') }}"
-                        class="text-zinc-400 hover:text-primary-500 transition-colors hover:cursor-pointer">Liên kết</a>
-                    <a href="{{ route('snippets.index') }}"
-                        class="text-zinc-400 hover:text-primary-500 transition-colors hover:cursor-pointer">Snippets</a>
-                </div>
+                <nav aria-label="Điều hướng cuối trang" class="flex flex-wrap justify-center gap-x-6 gap-y-3 text-sm font-bold device-x">
+                    @foreach ($navigationItems as $navItem)
+                        <a href="{{ $navItem['href'] }}"
+                            @class([
+                                'inline-flex items-center gap-2 transition-colors hover:cursor-pointer',
+                                'text-primary-500' => $navItem['isActive'],
+                                'text-zinc-400 hover:text-primary-500' => !$navItem['isActive'],
+                            ])>
+                            @if ($navItem['icon'])
+                                <x-dynamic-component :component="$navItem['icon']" class="size-4" />
+                            @endif
+                            {{ $navItem['text'] }}
+                        </a>
+                    @endforeach
+                </nav>
             </div>
         </div>
     </div>
