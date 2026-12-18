@@ -26,6 +26,7 @@ class ArticleController extends Controller
     {
         $category = $request->input('category');
         $tag = $request->input('tag');
+        $search = $request->string('q')->trim()->limit(120)->toString();
         $page = $request->input('page', 1);
 
         $version = PrezetCache::version();
@@ -66,8 +67,8 @@ class ArticleController extends Controller
         });
 
         // Chỉ cache kết quả bài viết theo trang và filter
-        $paginator = Cache::remember("prezet_v{$version}_articles_p{$page}_c{$category}_t{$tag}", 86400, function () use ($category, $tag) {
-            return $this->articleService->getPaginatedArticles($category, $tag);
+        $paginator = Cache::remember("prezet_v{$version}_articles_p{$page}_c{$category}_t{$tag}_q".md5($search), 86400, function () use ($category, $tag, $search) {
+            return $this->articleService->getPaginatedArticles($category, $tag, 10, $search ?: null);
         });
 
         // UI Titles logic
@@ -97,6 +98,7 @@ class ArticleController extends Controller
             'postsByYear' => $paginator->getCollection()->groupBy(fn ($post) => $post->data->createdAt->format('Y'))->sortKeysDesc(),
             'currentTag' => $tag,
             'currentCategory' => $category,
+            'search' => $search,
         ]));
     }
 }

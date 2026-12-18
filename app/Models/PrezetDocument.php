@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 use Prezet\Prezet\Models\Document;
 use Prezet\Prezet\Models\Tag;
 
@@ -78,9 +79,12 @@ class PrezetDocument extends Document
             return $query;
         }
 
-        return $query->where(function ($q) use ($term) {
-            $q->where('frontmatter->title', 'like', "%{$term}%")
-                ->orWhere('content', 'like', "%{$term}%");
-        });
+        $normalizedTerm = mb_strtolower($term);
+        $likeTerm = '%'.strtr($normalizedTerm, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        $contentMatches = DB::connection('prezet')->table('document_search_index')
+            ->select('document_id')
+            ->whereRaw("normalized_content LIKE ? ESCAPE '!'", [$likeTerm]);
+
+        return $query->whereIn('id', $contentMatches);
     }
 }

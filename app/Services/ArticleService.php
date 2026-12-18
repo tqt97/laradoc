@@ -29,9 +29,13 @@ class ArticleService
     /**
      * Get paginated articles with optional filtering.
      */
-    public function getPaginatedArticles(?string $category = null, ?string $tag = null, int $perPage = 10): LengthAwarePaginator
+    public function getPaginatedArticles(?string $category = null, ?string $tag = null, int $perPage = 10, ?string $search = null): LengthAwarePaginator
     {
         $query = PrezetDocument::active()->blogs();
+
+        if ($search) {
+            $query->search($search);
+        }
 
         if ($category) {
             $query->whereRaw('LOWER(category) = ?', [strtolower($category)]);

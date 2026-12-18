@@ -45,6 +45,7 @@
     "scripts": {
         "prezet-index": [
             "@php artisan prezet:index",
+            "@php artisan content:search-index",
             "@php artisan idea:sync-published",
             "php artisan db:seed --class=FeatureSeeder && php artisan cache:forget app_features_all"
         ],
@@ -53,6 +54,8 @@
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan key:generate",
             "@php artisan migrate --force",
+            "@php artisan prezet:index",
+            "@php artisan content:search-index",
             "npm install",
             "npm run build",
             "@php artisan ide-helper:generate",

@@ -15,7 +15,9 @@
 <x-prezet.template>
     @seo($seo)
 
-    <x-prezet.subpage-header :title="$headerTitle" :subtitle="$headerSubtitle" />
+    <x-prezet.subpage-header :title="$headerTitle" :subtitle="$headerSubtitle">
+        <x-prezet.index-search :action="route('prezet.articles')" :value="$search ?? ''" placeholder="Tìm trong tiêu đề, nội dung, thẻ và code..." />
+    </x-prezet.subpage-header>
 
     <div id="articles" class="py-12 lg:py-24 scroll-mt-24">
         <div id="articles-content" class="grid grid-cols-1 lg:grid-cols-12 gap-12 xl:gap-16 min-h-[60vh]">

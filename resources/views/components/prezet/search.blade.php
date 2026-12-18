@@ -8,11 +8,16 @@
     resetOnOpen: true,
     closeOnSelection: true,
     loading: false,
+    searchType: '',
+    searchSeries: '',
 
     async performSearch(query) {
         this.loading = true;
         try {
-            const response = await fetch(`{{ route('prezet.search') }}?q=${encodeURIComponent(query)}`, {
+            const params = new URLSearchParams({q: query});
+            if (this.searchType) params.set('type', this.searchType);
+            if (this.searchSeries) params.set('series', this.searchSeries);
+            const response = await fetch(`{{ route('prezet.search') }}?${params}`, {
                 headers: {
                     'Content-Type': 'application/json'
                 }
@@ -92,11 +97,11 @@
 
     // Filter functionality
     async filter() {
-        if (this.filterTerm === '') {
+        if (this.filterTerm.length < 2) {
             this.filterResults = this.options;
+            if (this.filterTerm.length === 1) this.filterResults = [];
         } else {
             this.filterResults = await this.performSearch(this.filterTerm);
-            this.options = this.filterResults;
         }
 
         // Refresh highlighted array index (the results have been updated)
@@ -235,6 +240,10 @@
                             class="w-full border-none bg-transparent py-3 text-sm placeholder:text-zinc-500 focus:ring-0 focus:outline-hidden dark:placeholder:text-zinc-400"
                             placeholder="Tìm kiếm..." tabindex="0" role="combobox" aria-expanded="true"
                             aria-autocomplete="list" />
+                        <select x-model="searchType" @change="if (searchType !== 'series') searchSeries = ''; filterTerm.length >= 2 && filter()" aria-label="Lọc loại nội dung" class="rounded-lg border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                            <option value="">Mọi loại nội dung</option><option value="article">Bài viết</option><option value="series">Series</option><option value="knowledge">Kiến thức</option><option value="snippets">Code snippets</option>
+                        </select>
+                        <input x-show="searchType === 'series'" x-model="searchSeries" @input.debounce.250ms="filterTerm.length >= 2 && filter()" type="search" aria-label="Lọc theo series" placeholder="Slug series" class="w-32 rounded-lg border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                         <svg x-show="loading" class="inline-block size-6 animate-spin opacity-50"
                             xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor"
