@@ -31,6 +31,18 @@ class ContentValidator
                 $issues[] = $this->issue('error', $relativePath, 'Missing required frontmatter field: excerpt or description');
             }
 
+            foreach (['verified_at', 'examples_verified_at'] as $dateField) {
+                $verificationDate = trim((string) ($document['frontmatter'][$dateField] ?? ''));
+                if ($verificationDate !== '' && strtotime($verificationDate) === false) {
+                    $issues[] = $this->issue('error', $relativePath, "Frontmatter {$dateField} must be a valid date.");
+                }
+            }
+
+            $version = trim((string) ($document['frontmatter']['laravel_version'] ?? ''));
+            if ($version !== '' && ! preg_match('/^\d+(?:\.\d+){0,2}(?:\+)?$/', $version)) {
+                $issues[] = $this->issue('warning', $relativePath, 'laravel_version should use a version such as 12 or 12.1.');
+            }
+
             $title = trim((string) ($document['frontmatter']['title'] ?? ''));
             if ($title !== '') {
                 $titles[mb_strtolower($title)][] = $relativePath;

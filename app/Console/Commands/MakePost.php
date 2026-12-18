@@ -126,10 +126,15 @@ EOT;
         $this->info("Category: {$category}");
         $this->info("Author: {$author}");
 
+        if ($this->confirm('Find related documents for this draft?', true)) {
+            $this->call('content:suggest-links', ['file' => str_replace(base_path().'/', '', $filePath)]);
+        }
+
         // 5. Default to update index
         if ($this->confirm('Update the Prezet index?', true)) {
             $this->info('Updating index...');
             $this->call('prezet:index');
+            $this->call('content:search-index');
             PrezetCache::invalidate();
         }
 

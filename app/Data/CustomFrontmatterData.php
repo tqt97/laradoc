@@ -22,6 +22,27 @@ class CustomFrontmatterData extends FrontmatterData
     #[Rules(['bool'])]
     public bool $locked = false;
 
+    #[Rules(['nullable', 'string'])]
+    public ?string $laravel_version;
+
+    #[Rules(['nullable', 'string'])]
+    public ?string $verified_at;
+
+    #[Rules(['nullable', 'string'])]
+    public ?string $examples_verified_at;
+
+    #[Rules(['nullable'])]
+    public mixed $prerequisites;
+
+    #[Rules(['nullable', 'array'])]
+    public ?array $outcomes;
+
+    #[Rules(['nullable', 'array'])]
+    public ?array $related;
+
+    #[Rules(['nullable', 'string'])]
+    public ?string $replaces;
+
     /**
      * Override defaults method
      */
@@ -33,6 +54,13 @@ class CustomFrontmatterData extends FrontmatterData
             'type' => 'free',
             'level' => null,
             'locked' => false,
+            'laravel_version' => null,
+            'verified_at' => null,
+            'examples_verified_at' => null,
+            'prerequisites' => [],
+            'outcomes' => [],
+            'related' => [],
+            'replaces' => null,
         ]);
     }
 }

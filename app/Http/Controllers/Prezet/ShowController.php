@@ -70,6 +70,18 @@ class ShowController extends Controller
             ->get()
             ->map(fn ($d) => $this->articleService->mapToArticleData($d));
 
+        $explicitRelated = collect((array) ($docData->frontmatter->related ?? []))
+            ->map(fn ($related) => trim((string) $related, '/'))
+            ->filter()
+            ->map(fn ($related) => str_starts_with($related, 'blogs/') ? $related : 'blogs/'.$related)
+            ->unique()
+            ->all();
+        if ($explicitRelated) {
+            $curated = PrezetDocument::active()->whereIn('slug', $explicitRelated)->get()
+                ->map(fn ($related) => $this->articleService->mapToArticleData($related));
+            $relatedPosts = $curated->concat($relatedPosts)->unique(fn ($post) => $post->data->slug)->take(4)->values();
+        }
+
         return view('prezet.show', array_merge([
             'document' => $docData,
             'views' => $doc->views,

@@ -63,7 +63,7 @@ class KnowledgeService
 
         $query = PrezetDocument::active()
             ->inPath('knowledge')
-            ->where('slug', '!=', 'knowledge/'.$knowledge->slug);
+            ->where('slug', '!=', $knowledge->slug);
 
         if (! empty($tags)) {
             $query->where(function ($q) use ($tags) {
@@ -73,9 +73,16 @@ class KnowledgeService
             });
         }
 
-        return $query->inRandomOrder()
-            ->limit($limit)
-            ->get()
+        $relatedSlugs = collect((array) ($knowledge->frontmatter->related ?? []))
+            ->map(fn ($slug) => trim((string) $slug, '/'))
+            ->map(fn ($slug) => str_starts_with($slug, 'knowledge/') ? $slug : 'knowledge/'.$slug)
+            ->unique();
+        $curated = $relatedSlugs->isNotEmpty()
+            ? PrezetDocument::active()->inPath('knowledge')->whereIn('slug', $relatedSlugs)->get()
+            : collect();
+
+        return $curated->concat($query->inRandomOrder()->limit($limit)->get())
+            ->unique('slug')->take($limit)
             ->map(function ($doc) {
                 $docData = app(DocumentData::class)::fromModel($doc);
                 $docData->frontmatter->image = PrezetHelper::checkImageExists($docData->frontmatter->image);

@@ -20,6 +20,17 @@
         {{-- Article Header --}}
         <x-prezet.article-header :document="$document" :readingTime="$readingTime" :views="$views" class="mb-10" />
 
+        @if(!empty($document->frontmatter->prerequisites))
+            <aside class="mb-8 rounded-2xl border border-primary-200 bg-primary-50 p-5 text-sm dark:border-primary-900 dark:bg-primary-950/30">
+                <h2 class="mb-2 font-bold">Kiến thức nên biết trước</h2>
+                <div class="flex flex-wrap gap-2">
+                    @foreach(collect((array) $document->frontmatter->prerequisites)->filter(fn ($value) => is_string($value) && trim($value) !== '') as $prerequisite)
+                        <a class="underline underline-offset-4" href="{{ str_starts_with($prerequisite, 'http') ? $prerequisite : url($prerequisite) }}">{{ str_starts_with($prerequisite, '/') ? Str::afterLast($prerequisite, '/') : $prerequisite }}</a>
+                    @endforeach
+                </div>
+            </aside>
+        @endif
+
         <x-prezet.alpine class="flex flex-col lg:flex-row gap-8 lg:gap-12">
 
             {{-- Left Sidebar: Series Navigation --}}

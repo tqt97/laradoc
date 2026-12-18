@@ -56,6 +56,20 @@
         </div>
     </div>
 
+    @if(!empty($document->frontmatter->laravel_version) || !empty($document->frontmatter->verified_at) || !empty($document->frontmatter->examples_verified_at))
+        <div class="mt-4 flex flex-wrap gap-2 text-xs">
+            @if(!empty($document->frontmatter->laravel_version))
+                <span class="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Phiên bản: {{ $document->frontmatter->laravel_version }}</span>
+            @endif
+            @if(!empty($document->frontmatter->verified_at))
+                <time datetime="{{ $document->frontmatter->verified_at }}" class="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Nội dung rà soát {{ $document->frontmatter->verified_at }}</time>
+            @endif
+            @if(!empty($document->frontmatter->examples_verified_at))
+                <time datetime="{{ $document->frontmatter->examples_verified_at }}" class="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">Ví dụ đã kiểm tra {{ $document->frontmatter->examples_verified_at }}</time>
+            @endif
+        </div>
+    @endif
+
     {{-- Hero Image --}}
     @if ($hideImage && $document->frontmatter->image)
         <div class="mt-8">

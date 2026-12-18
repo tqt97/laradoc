@@ -27,6 +27,17 @@
         <p class="text-zinc-500 dark:text-zinc-400 text-sm leading-relaxed line-clamp-3 mb-8">
             {{ $series->data->frontmatter->excerpt ?? 'Khám phá chuỗi bài viết chi tiết về ' . ($series->data->frontmatter->title ?? $series->title) }}
         </p>
+        @if(!empty($series->data->frontmatter->outcomes) && is_array($series->data->frontmatter->outcomes))
+            <div class="mb-6 text-sm text-zinc-600 dark:text-zinc-300">
+                <p class="mb-2 font-bold">Sau lộ trình, bạn có thể</p>
+                <ul class="list-disc pl-5 space-y-1">
+                    @foreach(array_slice($series->data->frontmatter->outcomes, 0, 3) as $outcome)<li>{{ $outcome }}</li>@endforeach
+                </ul>
+            </div>
+        @endif
+        @if(!empty($series->data->frontmatter->prerequisites))
+            <p class="mb-5 text-xs text-zinc-500"><strong>Kiến thức cần có:</strong> {{ is_array($series->data->frontmatter->prerequisites) ? implode(', ', $series->data->frontmatter->prerequisites) : $series->data->frontmatter->prerequisites }}</p>
+        @endif
     </div>
 
     <div class="pt-6 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between mt-auto">

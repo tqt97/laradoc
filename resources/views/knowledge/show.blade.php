@@ -80,6 +80,31 @@
                         {{ $knowledge->frontmatter->title }}
                     </h1>
 
+                    @if(!empty($knowledge->frontmatter->laravel_version) || !empty($knowledge->frontmatter->verified_at) || !empty($knowledge->frontmatter->examples_verified_at))
+                        <div class="mb-6 flex flex-wrap gap-2 text-xs">
+                            @if(!empty($knowledge->frontmatter->laravel_version))
+                                <span class="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Phiên bản: {{ $knowledge->frontmatter->laravel_version }}</span>
+                            @endif
+                            @if(!empty($knowledge->frontmatter->verified_at))
+                                <time datetime="{{ $knowledge->frontmatter->verified_at }}" class="rounded-full bg-zinc-100 px-3 py-1 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Nội dung rà soát {{ $knowledge->frontmatter->verified_at }}</time>
+                            @endif
+                            @if(!empty($knowledge->frontmatter->examples_verified_at))
+                                <time datetime="{{ $knowledge->frontmatter->examples_verified_at }}" class="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">Ví dụ đã kiểm tra {{ $knowledge->frontmatter->examples_verified_at }}</time>
+                            @endif
+                        </div>
+                    @endif
+
+                    @if(!empty($knowledge->frontmatter->prerequisites))
+                        <aside class="mb-8 rounded-2xl border border-primary-200 bg-primary-50 p-5 text-sm dark:border-primary-900 dark:bg-primary-950/30">
+                            <h2 class="mb-2 font-bold">Kiến thức nên biết trước</h2>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach(collect((array) $knowledge->frontmatter->prerequisites)->filter(fn ($value) => is_string($value) && trim($value) !== '') as $prerequisite)
+                                    <a class="underline underline-offset-4" href="{{ str_starts_with($prerequisite, 'http') ? $prerequisite : url($prerequisite) }}">{{ str_starts_with($prerequisite, '/') ? Str::afterLast($prerequisite, '/') : $prerequisite }}</a>
+                                @endforeach
+                            </div>
+                        </aside>
+                    @endif
+
                     <div class="flex flex-wrap items-center justify-between gap-6 mb-8">
                         <div class="flex flex-wrap items-center gap-8 text-xs font-bold text-zinc-500">
                             <div class="flex items-center gap-2.5">
@@ -137,6 +162,13 @@
                     prose-code:text-primary-600 dark:prose-code:text-primary-400 prose-code:bg-primary-500/5 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded-md prose-code:before:content-none prose-code:after:content-none
                     knowledge-content">
                     {!! $body !!}
+                </div>
+
+                <div class="mt-8 flex flex-wrap gap-3 text-sm">
+                    <a class="rounded-xl border border-zinc-200 px-4 py-2 hover:border-primary-500 dark:border-zinc-700" href="mailto:{{ config('mail.from.address') }}?subject={{ rawurlencode('Góp ý bài viết: '.$knowledge->frontmatter->title) }}&body={{ rawurlencode('URL: '.request()->url()."\n\nNội dung góp ý:") }}">Báo lỗi / góp ý</a>
+                    @if(!empty($knowledge->frontmatter->replaces))
+                        <a class="rounded-xl border border-zinc-200 px-4 py-2 hover:border-primary-500 dark:border-zinc-700" href="{{ str_starts_with($knowledge->frontmatter->replaces, 'http') ? $knowledge->frontmatter->replaces : url($knowledge->frontmatter->replaces) }}">Bài viết thay thế</a>
+                    @endif
                 </div>
 
                 {{-- Tags Section --}}

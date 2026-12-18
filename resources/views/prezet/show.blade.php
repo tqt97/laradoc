@@ -35,10 +35,27 @@
 
                 {{-- Main Content --}}
                 <div class="col-span-12 lg:col-span-12">
+                    @if(!empty($document->frontmatter->prerequisites))
+                        <aside class="mb-8 rounded-2xl border border-primary-200 bg-primary-50 p-5 text-sm dark:border-primary-900 dark:bg-primary-950/30">
+                            <h2 class="mb-2 font-bold">Kiến thức nên biết trước</h2>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach(collect((array) $document->frontmatter->prerequisites)->filter(fn ($value) => is_string($value) && trim($value) !== '') as $prerequisite)
+                                    <a class="underline underline-offset-4" href="{{ str_starts_with($prerequisite, 'http') ? $prerequisite : url($prerequisite) }}">{{ str_starts_with($prerequisite, '/') ? Str::afterLast($prerequisite, '/') : $prerequisite }}</a>
+                                @endforeach
+                            </div>
+                        </aside>
+                    @endif
                     <article
                         class="prose-pre:rounded-3xl prose-headings:font-display prose prose-zinc prose-a:border-b prose-a:border-dashed prose-a:border-black/30 prose-a:font-semibold prose-a:no-underline prose-a:hover:border-solid prose-img:rounded-3xl dark:prose-invert max-w-none">
                         {!! $body !!}
                     </article>
+
+                    <div class="mt-8 flex flex-wrap gap-3 text-sm">
+                        <a class="rounded-xl border border-zinc-200 px-4 py-2 hover:border-primary-500 dark:border-zinc-700" href="mailto:{{ config('mail.from.address') }}?subject={{ rawurlencode('Góp ý bài viết: '.$document->frontmatter->title) }}&body={{ rawurlencode('URL: '.request()->url()."\n\nNội dung góp ý:") }}">Báo lỗi / góp ý</a>
+                        @if(!empty($document->frontmatter->replaces))
+                            <a class="rounded-xl border border-zinc-200 px-4 py-2 hover:border-primary-500 dark:border-zinc-700" href="{{ str_starts_with($document->frontmatter->replaces, 'http') ? $document->frontmatter->replaces : url($document->frontmatter->replaces) }}">Bài viết thay thế</a>
+                        @endif
+                    </div>
 
                     <div
                         class="my-12 flex flex-col justify-start gap-y-5 border-t border-zinc-200 pt-10 dark:border-zinc-800">
